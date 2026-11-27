@@ -146,14 +146,15 @@ export function tablixHierarchy(tablix: RdlcNode, axis: 'row' | 'column'): RdlcN
 
 /** Miembro en `path` (índices entre hermanos `TablixMember` en cada nivel). */
 export function memberAt(root: RdlcNode, path: number[]): RdlcNode | undefined {
-  let container = root;
+  let container: RdlcNode | undefined = root;
   let member: RdlcNode | undefined;
 
   for (const index of path) {
+    // Bajo una hoja no hay nivel: seguir en el mismo contenedor daría una hermana.
+    if (!container) return undefined;
     member = memberChildren(container)[index];
     if (!member) return undefined;
-    const nested = member.child('TablixMembers');
-    if (nested) container = nested;
+    container = member.child('TablixMembers');
   }
 
   return member;

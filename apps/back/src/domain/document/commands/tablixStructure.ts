@@ -231,7 +231,11 @@ export function applyAddRowInsideGroup(
     command.height,
     above ? 'next' : 'previous',
   );
-  if (outcome.isLeft()) return outcome;
+  if (outcome.isLeft()) {
+    // Un rechazo no pasa por el journal: el grupo hoja vuelve a quedar como estaba.
+    for (const node of created) node.remove();
+    return outcome;
+  }
 
   // El inverso quita también el contenedor creado al convertir el grupo hoja.
   return right({
@@ -410,11 +414,13 @@ function performAddRow(
     reference === undefined ? undefined : formatSourceAt(rows, reference, column, columns.length),
   );
 
-  const changes: TextChange[] = [];
-  const covered = coverByRowSpan(rows, plan.row, columns.length, changes);
+  const { covered, spanning } = coverByRowSpan(rows, plan.row, columns.length);
   if (covered.every(Boolean)) {
     return left(CommandRejectedError.of('rowCoveredByMergedCells'));
   }
+  // Superado el rechazo, los `RowSpan` que pasan por la fila nueva se alargan.
+  const changes: TextChange[] = [];
+  for (const entry of spanning) writeSpan(entry.cell, 'RowSpan', entry.rowSpan + 1, changes);
 
   // Fila nueva (vacía) con una celda por columna descubierta.
   const created: RdlcNode[] = [];
@@ -547,18 +553,26 @@ export function applyAddColumn(
   const formats = rows.map((_, rowIndex) =>
     reference === undefined ? undefined : formatSourceAt(rows, rowIndex, reference, columnCount),
   );
-  rows.forEach((row, rowIndex) => {
+  // Las decisiones leen filas de arriba, así que se toman todas sobre la rejilla
+  // intacta: una fila ya mutada se malinterpreta con el recuento viejo.
+  const decisions = rows.map((row, rowIndex) => {
     // Las columnas que un `RowSpan` de arriba cubre en esta fila son las que
     // delatan la convención SSRS/BC aunque no haya `ColSpan` que desborde.
     const covered = rowSpanCoverage(rows, rowIndex, columnCount);
-    const slot = usesSlotCells(row, columnCount, covered);
-    const containing = positionedCells(row, columnCount, covered).find(
-      (entry) =>
-        !entry.placeholder &&
-        entry.colSpan > 1 &&
-        entry.col < command.column &&
-        command.column < entry.col + entry.colSpan,
-    );
+    return {
+      slot: usesSlotCells(row, columnCount, covered),
+      containing: positionedCells(row, columnCount, covered).find(
+        (entry) =>
+          !entry.placeholder &&
+          entry.colSpan > 1 &&
+          entry.col < command.column &&
+          command.column < entry.col + entry.colSpan,
+      ),
+      underRowSpan: coveredAtColumn(rows, rowIndex, command.column, columnCount),
+    };
+  });
+  rows.forEach((row, rowIndex) => {
+    const { slot, containing, underRowSpan } = decisions[rowIndex]!;
 
     if (containing) {
       writeSpan(containing.cell, 'ColSpan', containing.colSpan + 1, changes);
@@ -573,7 +587,7 @@ export function applyAddColumn(
       return;
     }
 
-    if (coveredAtColumn(rows, rowIndex, command.column, columnCount)) {
+    if (underRowSpan) {
       // La columna nueva cae dentro de un `RowSpan` de arriba: en las filas
       // SSRS/BC nace su celda de relleno (una `TablixCell` por columna).
       if (slot) {
@@ -651,10 +665,10 @@ export function applyDeleteColumn(
   }
 
   const columnCount = columns.length;
-  const changes: TextChange[] = [];
-  const removedCells: { node: RdlcNode; restore: Detached }[] = [];
+  // Todas las filas se validan **antes** de tocar ninguna: un rechazo no pasa
+  // por el journal y lo ya borrado no se podría deshacer.
+  const targets: { row: RdlcNode; entry: PositionedCell }[] = [];
   for (const row of rows) {
-    const slot = usesSlotCells(row, columnCount);
     const entry = cellCovering(row, command.column, columnCount);
     if (!entry) {
       return left(
@@ -664,11 +678,18 @@ export function applyDeleteColumn(
         }),
       );
     }
+    if (entry.colSpan === 1 && entry.rowSpan > 1) {
+      return left(CommandRejectedError.of('columnHasVerticalMerge'));
+    }
+    targets.push({ row, entry });
+  }
+
+  const changes: TextChange[] = [];
+  const removedCells: { node: RdlcNode; restore: Detached }[] = [];
+  for (const { row, entry } of targets) {
+    const slot = usesSlotCells(row, columnCount);
 
     if (entry.colSpan === 1) {
-      if (entry.rowSpan > 1) {
-        return left(CommandRejectedError.of('columnHasVerticalMerge'));
-      }
       removedCells.push({ node: entry.cell, restore: detach(entry.cell) });
       continue;
     }
@@ -990,24 +1011,27 @@ function tablixParts(ctx: CommandContext, id: string): Either<DomainError, Tabli
   });
 }
 
-/** Columnas cubiertas por un `RowSpan` que llega a la fila `row` (y los alarga). */
+/**
+ * Columnas cubiertas por un `RowSpan` que llega a la fila `row`, y las celdas
+ * que habría que alargar. Solo lee: el llamador puede rechazar sin haber mutado.
+ */
 function coverByRowSpan(
   rows: RdlcNode[],
   row: number,
   columnCount: number,
-  changes: TextChange[],
-): boolean[] {
+): { covered: boolean[]; spanning: PositionedCell[] } {
   const covered = new Array<boolean>(columnCount).fill(false);
+  const spanning: PositionedCell[] = [];
   for (let index = 0; index < row; index += 1) {
     for (const entry of positionedCells(rows[index]!, columnCount)) {
       if (entry.placeholder || entry.rowSpan <= 1 || index + entry.rowSpan <= row) continue;
       for (let column = entry.col; column < entry.col + entry.colSpan; column += 1) {
         covered[column] = true;
       }
-      writeSpan(entry.cell, 'RowSpan', entry.rowSpan + 1, changes);
+      spanning.push(entry);
     }
   }
-  return covered;
+  return { covered, spanning };
 }
 
 /** true si un `RowSpan` de una fila anterior cubre esa columna en la fila dada. */

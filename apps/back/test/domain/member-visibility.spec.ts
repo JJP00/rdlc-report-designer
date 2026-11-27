@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { RdlcCommand } from '@rdlc-designer/contracts';
 import { undoAll } from './command-test-utils.js';
 import { applyCommand } from '../../src/domain/document/commands/applyCommand.js';
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
@@ -190,5 +191,130 @@ describe('F2 · setMemberVisibility', () => {
     if (empty.isLeft()) expect(empty.value.reason).toBe('visibilityExpressionEmpty');
 
     expect(adapter.serialize(doc)).toBe(xml);
+  });
+});
+
+describe('setMemberToggleItem · forma del XML, no-ops y rechazos', () => {
+  /** Tablix mínimo: un solo miembro de fila con el contenido dado. */
+  function openMember(inner: string) {
+    const doc = adapter.parse(`<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
+  <ReportSections><ReportSection><Body><ReportItems><Tablix Name="T"><TablixRowHierarchy><TablixMembers><TablixMember>${inner}</TablixMember></TablixMembers></TablixRowHierarchy></Tablix></ReportItems></Body></ReportSection></ReportSections>
+</Report>`);
+    const ctx = { root: doc.root, index: DocumentIndex.build(doc.root) };
+    const member = (): RdlcNode => memberAt(memberRoot(ctx.index.get('T'), 'row'), [0])!;
+    return { doc, ctx, member, before: adapter.serialize(doc) };
+  }
+
+  const toggle = (item: string | null): RdlcCommand => ({
+    cmd: 'setMemberToggleItem',
+    id: 'T',
+    axis: 'row',
+    path: [0],
+    item,
+  });
+
+  /** Hijos del miembro en orden; de `Visibility`, sus hijos como `tag=texto`. */
+  const shape = (member: RdlcNode): (string | string[])[] =>
+    member
+      .children()
+      .map((child) =>
+        child.tagName === 'Visibility'
+          ? child.children().map((node) => `${node.tagName}=${node.text()}`)
+          : child.tagName,
+      );
+
+  it.each([
+    [
+      'con Hidden: ToggleItem (recortado) va detrás',
+      '<Visibility><Hidden>true</Hidden></Visibility>',
+      ' Caja ',
+      [['Hidden=true', 'ToggleItem=Caja']],
+    ],
+    [
+      'con otro ToggleItem: cambia su texto',
+      '<Visibility><ToggleItem>Vieja</ToggleItem><Hidden>true</Hidden></Visibility>',
+      'Caja',
+      [['ToggleItem=Caja', 'Hidden=true']],
+    ],
+    [
+      'quitar el único hijo quita también Visibility',
+      '<Visibility><ToggleItem>Caja</ToggleItem></Visibility><KeepWithGroup>After</KeepWithGroup>',
+      null,
+      ['KeepWithGroup'],
+    ],
+    [
+      'una cadena en blanco también lo quita',
+      '<Visibility><Hidden>true</Hidden><ToggleItem>Caja</ToggleItem></Visibility>',
+      '   ',
+      [['Hidden=true']],
+    ],
+  ])('%s (y el undo es byte-exacto)', (_, inner, item, expected) => {
+    const { doc, ctx, member, before } = openMember(inner);
+    const applied = applyCommand(ctx, toggle(item));
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    expect(shape(member())).toEqual(expected);
+    expect(applied.value.snapshotOut).toBe(true);
+
+    expect(undoAll(ctx, applied.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(before);
+  });
+
+  it.each([
+    ['TablixHeader', '<TablixHeader><Size>1cm</Size><CellContents /></TablixHeader>'],
+    ['TablixMembers', '<TablixMembers><TablixMember /></TablixMembers>'],
+    ['CustomProperties', '<CustomProperties />'],
+    ['FixedData', '<FixedData>true</FixedData>'],
+  ])('una Visibility nueva queda detrás de %s y el undo la quita', (tag, previous) => {
+    const { doc, ctx, member, before } = openMember(
+      `${previous}<KeepWithGroup>After</KeepWithGroup>`,
+    );
+    const applied = applyCommand(ctx, toggle('Caja'));
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    expect(shape(member())).toEqual([tag, ['ToggleItem=Caja'], 'KeepWithGroup']);
+    expect(applied.value.snapshotOut).toBe(true);
+    expect(undoAll(ctx, applied.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(before);
+  });
+
+  it.each([
+    ['quitarlo sin Visibility', '<Group Name="G" />', null],
+    [
+      'quitarlo con Visibility sin ToggleItem',
+      '<Visibility><Hidden>true</Hidden></Visibility>',
+      '',
+    ],
+    ['repetir el item actual', '<Visibility><ToggleItem>Caja</ToggleItem></Visibility>', ' Caja'],
+  ])('no-op: %s', (_, inner, item) => {
+    const { doc, ctx, before } = openMember(inner);
+    const applied = applyCommand(ctx, toggle(item));
+
+    expect(applied.isRight() && applied.value).toEqual({ inverse: [] });
+    expect(adapter.serialize(doc)).toBe(before);
+  });
+
+  describe.each([
+    ['setMemberToggleItem', { cmd: 'setMemberToggleItem', item: 'Caja' } as const],
+    ['setMemberVisibility', { cmd: 'setMemberVisibility', hidden: true } as const],
+  ])('%s · miembro no localizado', (_, command) => {
+    it.each([
+      ['item inexistente', 'X', 'row', [0], 'itemMissing', { id: 'X' }],
+      ['sin jerarquía de columnas', 'T', 'column', [0], 'tablixHasNoColumnHierarchy', { id: 'T' }],
+      ['ruta inexistente', 'T', 'row', [4, 2], 'rowPathMissing', { id: 'T', path: '4.2' }],
+    ] as const)('%s', (_name, id, axis, path, reason, params) => {
+      const { doc, ctx, before } = openMember('<Group Name="G" />');
+      const result = applyCommand(ctx, { ...command, id, axis, path: [...path] });
+
+      expect(result.isLeft() && result.value).toMatchObject({
+        code: 'E_COMMAND_REJECTED',
+        reason,
+        params,
+      });
+      expect(adapter.serialize(doc)).toBe(before);
+    });
   });
 });

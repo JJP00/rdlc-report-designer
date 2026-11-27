@@ -133,7 +133,7 @@ describe('G8 · insertar en cabecera/esquina del Tablix', () => {
   });
 
   it('rechaza una cabecera que no existe (miembro sin TablixHeader)', () => {
-    const { doc, index } = open('SalesInvoiceESP.rdlc');
+    const { xml, doc, index } = open('SalesInvoiceESP.rdlc');
     const applied = applyCommand(
       { root: doc.root, index },
       {
@@ -144,6 +144,9 @@ describe('G8 · insertar en cabecera/esquina del Tablix', () => {
       },
     );
     expect(applied.isLeft()).toBe(true);
+    if (applied.isLeft()) expect(applied.value.reason).toBe('scopeContainerMissing');
+    // No se crea la cabecera ni nada a medias.
+    expect(xmlAdapter.serialize(doc)).toBe(xml);
   });
 
   it('la proyección expone el miembro (path/start/span) de cada celda de banda', () => {

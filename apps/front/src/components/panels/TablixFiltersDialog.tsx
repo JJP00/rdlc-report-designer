@@ -72,7 +72,8 @@ export function TablixFiltersDialog({
 
   const valid = drafts.every((draft) => {
     const expression = draft.expression.trim();
-    return expression !== '' && expression !== '=';
+    // Sin valores el XML sería inválido (y el back lo rechaza).
+    return expression !== '' && expression !== '=' && draft.valuesText.trim() !== '';
   });
 
   const apply = (): void => {

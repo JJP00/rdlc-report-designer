@@ -106,26 +106,41 @@ describe('F2 · resizeColumn / resizeRow', () => {
     if (row.isLeft()) expect(row.value.reason).toBe('tablixHasNoRow');
   });
 
-  it('no baja del tamaño mínimo', () => {
+  it('una columna o fila por debajo del mínimo se queda en 0.05cm', () => {
     const { doc, index } = open('SalesInvoiceESP.rdlc');
+    const ctx = { root: doc.root, index };
 
-    applyCommand(
-      { root: doc.root, index },
-      { cmd: 'resizeColumn', id: 'Tablix2', column: 0, width: { value: -5, unit: 'cm' } },
-    );
-    expect(columnWidths(index.get('Tablix2'))[0]).toBeGreaterThanOrEqual(0.05);
+    const column = applyCommand(ctx, {
+      cmd: 'resizeColumn',
+      id: 'Tablix2',
+      column: 0,
+      width: { value: -5, unit: 'cm' },
+    });
+    const row = applyCommand(ctx, {
+      cmd: 'resizeRow',
+      id: 'Tablix2',
+      row: 0,
+      height: { value: 0.1, unit: 'mm' },
+    });
+
+    expect([column.isRight(), row.isRight()]).toEqual([true, true]);
+    expect(columnWidths(index.get('Tablix2'))[0]).toBe(0.05);
+    expect(rowHeights(index.get('Tablix2'))[0]).toBe(0.05);
   });
 });
 
 describe('F2 · resizeTable (tiradores de la tabla)', () => {
   it('reparte el ancho entre las columnas y el alto entre las filas manteniendo la suma', () => {
     const { doc, index } = open('SalesInvoiceESP.rdlc');
+    const widthsBefore = columnWidths(index.get('LinesTable2'));
+    const heightsBefore = rowHeights(index.get('LinesTable2'));
+    expect([widthsBefore.length, heightsBefore.length]).toEqual([4, 5]);
 
     const applied = applyCommand(
       { root: doc.root, index },
       {
         cmd: 'resizeTable',
-        id: 'Tablix2',
+        id: 'LinesTable2',
         top: { value: 0, unit: 'cm' },
         left: { value: 0, unit: 'cm' },
         width: { value: 10, unit: 'cm' },
@@ -135,12 +150,16 @@ describe('F2 · resizeTable (tiradores de la tabla)', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    const columns = columnWidths(index.get('Tablix2'));
-    const rows = rowHeights(index.get('Tablix2'));
-    expect(columns.reduce((acc, value) => acc + value, 0)).toBeCloseTo(10, 3);
-    expect(rows.reduce((acc, value) => acc + value, 0)).toBeCloseTo(20, 3);
-    // Todas las columnas participan del reparto.
-    expect(columns.every((width) => width > 0)).toBe(true);
+    // La suma es la pedida y cada columna/fila conserva su peso relativo.
+    for (const [sizes, before, target] of [
+      [columnWidths(index.get('LinesTable2')), widthsBefore, 10],
+      [rowHeights(index.get('LinesTable2')), heightsBefore, 20],
+    ] as const) {
+      expect(sizes).toHaveLength(before.length);
+      expect(sizes.reduce((acc, value) => acc + value, 0)).toBeCloseTo(target, 3);
+      const factor = target / before.reduce((acc, value) => acc + value, 0);
+      sizes.forEach((size, i) => expect(size).toBeCloseTo(before[i]! * factor, 4));
+    }
   });
 
   it('el undo de la tabla entera es exacto y en un paso (aunque toque la posición)', () => {
@@ -209,6 +228,7 @@ describe('F2 · resizeTable (tiradores de la tabla)', () => {
       },
     );
     expect(applied.isLeft()).toBe(true);
+    if (applied.isLeft()) expect(applied.value.reason).toBe('notATablix');
   });
 });
 
@@ -427,7 +447,7 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
   });
 
   it('resizeTable también ajusta el contenido declarado de las celdas', () => {
-    const { doc, index } = open('SalesInvoiceESP.rdlc');
+    const { xml, doc, index } = open('SalesInvoiceESP.rdlc');
     const ctx = { root: doc.root, index };
     const tablix = index.get('Tablix2');
     const cell = positionedCells(tablixRows(tablix!)[0]!)[0]!.cell;
@@ -461,6 +481,7 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
     expect(undoAll(ctx, applied.value).isRight()).toBe(true);
     expect(undoAll(ctx, inserted).isRight()).toBe(true);
     expect(undoAll(ctx, del.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(xml);
   });
 
   it('el documento con contenidos ajustados sigue validando el XSD', () => {
@@ -470,20 +491,22 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
     const cell = positionedCells(tablixRows(tablix!)[0]!)[0]!.cell;
 
     const originalId = contentOfCell(cell)!.attribute('Name')!;
-    applyCommand(ctx, { cmd: 'deleteItem', id: originalId });
+    expect(applyCommand(ctx, { cmd: 'deleteItem', id: originalId }).isRight()).toBe(true);
     insertTextboxIn(ctx, { kind: 'tablixCell', id: 'Tablix2', row: 0, col: 0 }, 2, 0.6);
-    applyCommand(ctx, {
+    const column = applyCommand(ctx, {
       cmd: 'resizeColumn',
       id: 'Tablix2',
       column: 0,
       width: { value: 5, unit: 'cm' },
     });
-    applyCommand(ctx, {
+    const row = applyCommand(ctx, {
       cmd: 'resizeRow',
       id: 'Tablix2',
       row: 0,
       height: { value: 1.5, unit: 'cm' },
     });
+    // Sin esto el XSD validaría el original y la prueba pasaría en vacío.
+    expect([column.isRight(), row.isRight()]).toEqual([true, true]);
 
     const result = validator.validate(adapter.serialize(doc));
     expect(result.problems, result.problems.join(' | ')).toEqual([]);

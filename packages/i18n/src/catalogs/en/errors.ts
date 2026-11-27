@@ -75,6 +75,7 @@ export const errors = {
   /* Visibility and filters */
   visibilityExpressionEmpty: 'The visibility expression cannot be empty',
   filterExpressionEmpty: 'The filter expression cannot be empty',
+  filterValuesEmpty: 'Each filter needs at least one value',
   /* Tablix groups */
   groupExpressionsMultiple: 'The group has multiple expressions: edit them in Group Properties',
   groupExpressionEmpty: 'The group expression cannot be empty',

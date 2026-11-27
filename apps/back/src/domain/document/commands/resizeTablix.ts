@@ -41,13 +41,12 @@ export function applyResizeColumn(
     );
   }
 
-  const previous = readLength(column, 'Width') ?? { value: 0, unit: 'cm' };
   const created: RdlcNode[] = [];
-  writeLengthTracking(column, 'Width', clampWidth(command.width), created);
+  const previousTexts: TrackedText[] = [];
+  writeGridLength(column, 'Width', clampWidth(command.width), created, previousTexts);
 
   // El contenido declarado de las celdas cubiertas pasa al nuevo ancho (un
   // textbox mide lo mismo que su celda); el resto hereda la celda como pueda.
-  const previousTexts: TrackedText[] = [];
   const columns = tablixColumns(tablix);
   syncColumnContents(tablix, command.column, columns, previousTexts);
   syncHeaderContents(tablix, 'column', columns, 'Width', previousTexts);
@@ -56,7 +55,6 @@ export function applyResizeColumn(
     inverse: [
       ...created.map((child) => ({ cmd: 'removeNode', node: child }) as const),
       ...previousTexts.map(({ node, value }) => ({ cmd: 'setNodeText' as const, node, value })),
-      { cmd: 'resizeColumn', id: command.id, column: command.column, width: previous },
     ],
     applied: [{ id: command.id, values: {} }],
     snapshotOut: true,
@@ -75,11 +73,10 @@ export function applyResizeRow(
     return left(CommandRejectedError.of('tablixHasNoRow', { id: command.id, row: command.row }));
   }
 
-  const previous = readLength(row, 'Height') ?? { value: 0, unit: 'cm' };
   const created: RdlcNode[] = [];
-  writeLengthTracking(row, 'Height', clampWidth(command.height), created);
-
   const previousTexts: TrackedText[] = [];
+  writeGridLength(row, 'Height', clampWidth(command.height), created, previousTexts);
+
   const rows = tablixRows(tablix);
   syncRowContents(tablix, command.row, rows, previousTexts);
   syncHeaderContents(tablix, 'row', rows, 'Height', previousTexts);
@@ -88,7 +85,6 @@ export function applyResizeRow(
     inverse: [
       ...created.map((child) => ({ cmd: 'removeNode', node: child }) as const),
       ...previousTexts.map(({ node, value }) => ({ cmd: 'setNodeText' as const, node, value })),
-      { cmd: 'resizeRow', id: command.id, row: command.row, height: previous },
     ],
     applied: [{ id: command.id, values: {} }],
     snapshotOut: true,
@@ -135,9 +131,11 @@ export function applyResizeTable(
   const nextRows = scaleToSum(previousRows, command.height);
 
   columns.forEach((column, index) =>
-    writeLengthTracking(column, 'Width', nextColumns[index]!, created),
+    writeGridLength(column, 'Width', nextColumns[index]!, created, previousTexts),
   );
-  rows.forEach((row, index) => writeLengthTracking(row, 'Height', nextRows[index]!, created));
+  rows.forEach((row, index) =>
+    writeGridLength(row, 'Height', nextRows[index]!, created, previousTexts),
+  );
 
   // 3) Si el Tablix declara caja propia, se mantiene en sync (nunca se crea).
   const declaredWidth = tablix.child('Width');
@@ -168,18 +166,6 @@ export function applyResizeTable(
         node,
         value,
       })),
-      ...previousColumns.map((width, column) => ({
-        cmd: 'resizeColumn' as const,
-        id: command.id,
-        column,
-        width,
-      })),
-      ...previousRows.map((height, row) => ({
-        cmd: 'resizeRow' as const,
-        id: command.id,
-        row,
-        height,
-      })),
     ],
     applied: [{ id: command.id, values: {} }],
     // La rejilla no viaja en `applied`: el front refresca con la proyección.
@@ -195,6 +181,23 @@ const ZERO: Length = { value: 0, unit: 'cm' };
 interface TrackedText {
   node: RdlcNode;
   value: string;
+}
+
+/**
+ * Escribe el `Width`/`Height` de una columna o fila anotando el **texto exacto**
+ * anterior: el inverso no puede reescribir la longitud ya parseada (perdería el
+ * formato, p. ej. `1.50cm`, y subiría al mínimo las que estén por debajo).
+ */
+function writeGridLength(
+  node: RdlcNode,
+  tag: 'Width' | 'Height',
+  next: Length,
+  created: RdlcNode[],
+  previousTexts: TrackedText[],
+): void {
+  const existing = node.child(tag);
+  if (existing) previousTexts.push({ node: existing, value: existing.text() ?? '' });
+  writeLengthTracking(node, tag, next, created);
 }
 
 /**

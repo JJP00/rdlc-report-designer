@@ -1,9 +1,13 @@
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { ItemDto, TablixDto } from '@rdlc-designer/contracts';
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../../src/domain/document/commands/applyCommand.js';
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
+import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueFormatProjectionAdapter.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
+import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 import { undoAll } from './command-test-utils.js';
 
@@ -15,6 +19,12 @@ import { undoAll } from './command-test-utils.js';
 
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
+const validator = new LibXml2SchemaValidatorAdapter(
+  resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    '../../resources/rdl2016/ReportDefinition2016.xsd',
+  ),
+);
 
 function open(name: string): {
   xml: string;
@@ -44,12 +54,15 @@ describe('G10 · setTablixFilters', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    const output = xmlAdapter.serialize(doc);
-    expect(output).toContain('<FilterExpression>=Fields!VATIdentifier_.Value</FilterExpression>');
-    expect(output).toContain('<Operator>Like</Operator>');
-    expect(output).toContain('<FilterValue>ES*</FilterValue>');
-    expect(output).toContain('<Operator>Between</Operator>');
-    expect((output.match(/<Filter>/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    // La lista queda tal cual, en orden, en un único bloque `Filters` del Tablix.
+    expect(index.get('Tablix7')!.children('Filters').map(filtersOf)).toEqual([
+      [
+        ['=Fields!VATIdentifier_.Value', 'Like', ['ES*']],
+        ['=Fields!VATPct.Value', 'Between', ['1', '27']],
+      ],
+    ]);
+    expect(applied.value.snapshotOut).toBe(true);
+    expect(validator.validate(xmlAdapter.serialize(doc)).problems).toEqual([]);
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
@@ -68,6 +81,8 @@ describe('G10 · setTablixFilters', () => {
     if (!applied.isRight()) return;
 
     expect((xmlAdapter.serialize(doc).match(/<Filters>/g) ?? []).length).toBe(before - 1);
+    expect(index.get('Tablix7')!.child('Filters')).toBeUndefined();
+    expect(applied.value.snapshotOut).toBe(true);
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
@@ -89,11 +104,41 @@ describe('G10 · setTablixFilters', () => {
     if (!applied.isRight()) return;
 
     const tablix = index.get('Tablix4')!;
-    expect(tablix.child('Filters')).toBeDefined();
+    expect(tablix.children('Filters').map(filtersOf)).toEqual([
+      [['=Fields!Item_No.Value', 'NotEqual', ['']]],
+    ]);
+    expect(applied.value.snapshotOut).toBe(true);
+    expect(validator.validate(xmlAdapter.serialize(doc)).problems).toEqual([]);
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
     expect(xmlAdapter.serialize(doc)).toBe(xml);
+  });
+
+  it('el bloque nuevo va detrás de las jerarquías y delante de RepeatRowHeaders', () => {
+    const { doc, index } = open('SalesCreditMemoESP.rdlc');
+    expect(index.get('LinesTable')!.child('Filters')).toBeUndefined();
+
+    const applied = applyCommand(
+      { root: doc.root, index },
+      {
+        cmd: 'setTablixFilters',
+        id: 'LinesTable',
+        filters: [{ expression: '=Fields!LineNo.Value', operator: 'Equal', values: ['1'] }],
+      },
+    );
+    expect(applied.isRight()).toBe(true);
+
+    const tags = index
+      .get('LinesTable')!
+      .children()
+      .map((child) => child.tagName);
+    const at = tags.indexOf('Filters');
+    expect(tags.slice(at - 1, at + 2)).toEqual([
+      'TablixRowHierarchy',
+      'Filters',
+      'RepeatRowHeaders',
+    ]);
   });
 
   it('rechaza expresiones vacías y elementos que no son Tablix', () => {
@@ -115,7 +160,71 @@ describe('G10 · setTablixFilters', () => {
       { cmd: 'setTablixFilters', id: 'Textbox25', filters: [] },
     );
     expect(notTablix.isLeft()).toBe(true);
-    if (notTablix.isLeft()) expect(notTablix.value.reason).toBe('notATablix');
+    if (notTablix.isLeft()) {
+      expect(notTablix.value).toMatchObject({ reason: 'notATablix', params: { id: 'Textbox25' } });
+    }
+  });
+
+  it.each(['', ' = '])('la expresión «%s» en cualquier filtro rechaza la lista entera', (blank) => {
+    const { xml, doc, index } = open('SalesCreditMemoESP.rdlc');
+    const result = applyCommand(
+      { root: doc.root, index },
+      {
+        cmd: 'setTablixFilters',
+        id: 'Tablix7',
+        filters: [
+          { expression: '=Fields!A.Value', operator: 'Equal', values: ['1'] },
+          { expression: blank, operator: 'Equal', values: ['2'] },
+        ],
+      },
+    );
+
+    expect(result.isLeft() && result.value.reason).toBe('filterExpressionEmpty');
+    expect(xmlAdapter.serialize(doc)).toBe(xml);
+  });
+
+  it('vaciar un Tablix sin filtros no cambia nada', () => {
+    const { xml, doc, index } = open('PalletOutput.rdlc');
+    const applied = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setTablixFilters', id: 'Tablix4', filters: [] },
+    );
+
+    expect(applied.isRight() && applied.value.inverse).toEqual([]);
+    expect(xmlAdapter.serialize(doc)).toBe(xml);
+  });
+
+  it('rechaza un id que no existe', () => {
+    const { doc, index } = open('PalletOutput.rdlc');
+    const result = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setTablixFilters', id: 'NoExiste', filters: [] },
+    );
+
+    expect(result.isLeft() && result.value).toMatchObject({
+      reason: 'itemMissing',
+      params: { id: 'NoExiste' },
+    });
+  });
+
+  // El contrato admite `values: []`, pero el XSD exige un `FilterValue`.
+  it('rechaza un filtro sin valores sin tocar el documento', () => {
+    const { doc, index } = open('PalletOutput.rdlc');
+    const before = xmlAdapter.serialize(doc);
+    const result = applyCommand(
+      { root: doc.root, index },
+      {
+        cmd: 'setTablixFilters',
+        id: 'Tablix4',
+        filters: [
+          { expression: '=Fields!Item_No.Value', operator: 'Equal', values: ['1'] },
+          { expression: '=Fields!Item_No.Value', operator: 'Equal', values: [] },
+        ],
+      },
+    );
+
+    expect(result.isLeft() && result.value).toMatchObject({ reason: 'filterValuesEmpty' });
+    expect(xmlAdapter.serialize(doc)).toBe(before);
   });
 
   it('la proyección lee los filtros del Tablix', () => {
@@ -136,6 +245,18 @@ describe('G10 · setTablixFilters', () => {
     ]);
   });
 });
+
+/** `[expresión, operador, valores]` de cada `Filter` del bloque. */
+function filtersOf(filters: RdlcNode) {
+  return filters.children('Filter').map((filter) => [
+    filter.child('FilterExpression')?.text(),
+    filter.child('Operator')?.text(),
+    filter
+      .child('FilterValues')
+      ?.children('FilterValue')
+      .map((value) => value.text() ?? ''),
+  ]);
+}
 
 function findTablix(
   projection: ReturnType<TrueFormatProjectionAdapter['project']>,

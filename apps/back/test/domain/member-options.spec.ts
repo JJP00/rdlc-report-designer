@@ -326,3 +326,66 @@ describe('setMemberOptions', () => {
     expect(applied.value).toMatchObject({ reason: 'noOptionToChange' });
   });
 });
+
+describe('setMemberOptions · solo toca las opciones presentes', () => {
+  const ALL = `<RepeatOnNewPage>true</RepeatOnNewPage>
+                  <KeepWithGroup>Before</KeepWithGroup>
+                  <KeepTogether>true</KeepTogether>`;
+  const optionsOf = (index: DocumentIndex): (string | undefined)[] =>
+    ['RepeatOnNewPage', 'KeepWithGroup', 'KeepTogether'].map((tag) =>
+      rowMember(index, [0])?.child(tag)?.text(),
+    );
+
+  it.each([
+    [{ repeatOnNewPage: false }, [undefined, 'Before', 'true']],
+    [{ keepWithGroup: 'None' as const }, ['true', undefined, 'true']],
+    [{ keepTogether: false }, ['true', 'Before', undefined]],
+  ])('%j deja intactas las otras dos', (options, expected) => {
+    const { doc, index } = openXml(tablixXml(ALL));
+    const applied = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setMemberOptions', id: 'T', axis: 'row', path: [0], ...options },
+    );
+
+    expect(applied.isRight()).toBe(true);
+    expect(optionsOf(index)).toEqual(expected);
+  });
+
+  it('apagar opciones que no están declaradas no genera cambios', () => {
+    const { doc, index } = openXml(tablixXml());
+    const baseline = adapter.serialize(doc);
+    const applied = applyCommand(
+      { root: doc.root, index },
+      {
+        cmd: 'setMemberOptions',
+        id: 'T',
+        axis: 'row',
+        path: [0],
+        repeatOnNewPage: false,
+        keepWithGroup: 'None',
+        keepTogether: false,
+      },
+    );
+
+    expect(applied.isRight() && applied.value.inverse).toEqual([]);
+    expect(adapter.serialize(doc)).toBe(baseline);
+  });
+
+  it('una etiqueta nueva se intercala antes de las que la siguen en el orden canónico', () => {
+    const { doc, index } = openXml(
+      tablixXml('<DataElementName>d</DataElementName><KeepTogether>true</KeepTogether>'),
+    );
+    const applied = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setMemberOptions', id: 'T', axis: 'row', path: [0], repeatOnNewPage: true },
+    );
+
+    expect(applied.isRight()).toBe(true);
+    expect(childTags(rowMember(index, [0]))).toEqual([
+      'Group',
+      'RepeatOnNewPage',
+      'DataElementName',
+      'KeepTogether',
+    ]);
+  });
+});

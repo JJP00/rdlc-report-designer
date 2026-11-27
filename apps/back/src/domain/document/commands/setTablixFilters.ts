@@ -29,6 +29,10 @@ export function applySetTablixFilters(
     if (expression === '' || expression === '=') {
       return left(CommandRejectedError.of('filterExpressionEmpty'));
     }
+    // El XSD exige al menos un `FilterValue` dentro de `FilterValues`.
+    if (filter.values.length === 0) {
+      return left(CommandRejectedError.of('filterValuesEmpty'));
+    }
   }
 
   const existing = tablix.child('Filters');

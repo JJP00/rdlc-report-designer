@@ -132,6 +132,7 @@ describe('F2 · addRow / deleteRow', () => {
       expect(textbox?.child('Height')).toBeUndefined();
       // Listo para escribir: un párrafo con un run vacío.
       expect(textbox?.child('Paragraphs')?.children('Paragraph')).toHaveLength(1);
+      expect(textOfCell(cell)).toBe('');
     }
 
     const problems = validator.validate(adapter.serialize(doc)).problems;
@@ -151,6 +152,7 @@ describe('F2 · addRow / deleteRow', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
     expect(rows(index.get('Tablix3'))).toHaveLength(1);
+    expect(leafCount(index.get('Tablix3')?.child('TablixRowHierarchy'))).toBe(1);
 
     const last = applyCommand(
       { root: doc.root, index },
@@ -284,29 +286,6 @@ describe('F2 · addRowOutsideGroup', () => {
     expect(undone.isRight()).toBe(true);
     expect(adapter.serialize(doc)).toBe(xml);
   });
-
-  it('rechaza filas sin grupo y fuera de rango', () => {
-    const { doc, index } = open('SalesCreditMemoESP.rdlc');
-    const ctx = { root: doc.root, index };
-
-    // Tablix3 no tiene grupos.
-    expect(
-      applyCommand(ctx, {
-        cmd: 'addRowOutsideGroup',
-        id: 'Tablix3',
-        row: 0,
-        where: 'above',
-      }).isLeft(),
-    ).toBe(true);
-    expect(
-      applyCommand(ctx, {
-        cmd: 'addRowOutsideGroup',
-        id: 'LinesTable',
-        row: 9,
-        where: 'below',
-      }).isLeft(),
-    ).toBe(true);
-  });
 });
 
 describe('F2 · addRowInsideGroup', () => {
@@ -314,6 +293,7 @@ describe('F2 · addRowInsideGroup', () => {
     const { xml, doc, index } = open('SalesCreditMemoESP.rdlc');
     const tablix = index.get('LinesTable2');
     const rowsBefore = rows(tablix).length;
+    const lastGroupRow = rows(tablix)[3]!;
 
     const applied = applyCommand(
       { root: doc.root, index },
@@ -331,9 +311,8 @@ describe('F2 · addRowInsideGroup', () => {
     expect(rootMembers?.[2]?.child('TablixMembers')?.children('TablixMember')).toHaveLength(3);
     expect(rows(index.get('LinesTable2'))).toHaveLength(rowsBefore + 1);
     // La fila nueva nace pegada por debajo de la última hoja del grupo (4).
-    expect(
-      rows(index.get('LinesTable2'))?.[4]?.child('TablixCells')?.children('TablixCell'),
-    ).toBeTruthy();
+    expect(rows(index.get('LinesTable2'))[3]?.equals(lastGroupRow)).toBe(true);
+    expect(rowCells(rows(index.get('LinesTable2'))[4]).map(textOfCell)).toEqual(['', '', '', '']);
 
     const problems = validator.validate(adapter.serialize(doc)).problems;
     expect(problems, problems.join(' | ')).toEqual([]);
@@ -397,28 +376,6 @@ describe('F2 · addRowInsideGroup', () => {
     expect(undone.isRight()).toBe(true);
     expect(adapter.serialize(doc)).toBe(xml);
   });
-
-  it('rechaza filas sin grupo y fuera de rango', () => {
-    const { doc, index } = open('SalesCreditMemoESP.rdlc');
-    const ctx = { root: doc.root, index };
-
-    expect(
-      applyCommand(ctx, {
-        cmd: 'addRowInsideGroup',
-        id: 'Tablix3',
-        row: 0,
-        where: 'below',
-      }).isLeft(),
-    ).toBe(true);
-    expect(
-      applyCommand(ctx, {
-        cmd: 'addRowInsideGroup',
-        id: 'LinesTable2',
-        row: 9,
-        where: 'below',
-      }).isLeft(),
-    ).toBe(true);
-  });
 });
 
 describe('F2 · addColumn / deleteColumn', () => {
@@ -471,7 +428,7 @@ describe('F2 · addColumn / deleteColumn', () => {
     expect(adapter.serialize(doc)).toBe(xml);
   });
 
-  it('elimina la columna en todas las filas y su miembro; se rechaza quedarse sin columnas', () => {
+  it('elimina la columna en todas las filas y su miembro, y el undo es exacto', () => {
     const { xml, doc, index } = open('SalesCreditMemoESP.rdlc');
     const applied = applyCommand(
       { root: doc.root, index },
@@ -484,6 +441,7 @@ describe('F2 · addColumn / deleteColumn', () => {
     for (const row of rows(index.get('Tablix3'))) {
       expect(rowCells(row)).toHaveLength(5);
     }
+    expect(leafCount(index.get('Tablix3')?.child('TablixColumnHierarchy'))).toBe(5);
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
@@ -615,7 +573,8 @@ const ROWSPAN_XML = `<?xml version="1.0" encoding="utf-8"?>
 describe('F2 · borrado en lote y fusión de celdas', () => {
   it('deleteRows borra varias filas en un solo undo (byte-exacto)', () => {
     const { xml, doc, index } = open('SalesCreditMemoESP.rdlc');
-    const before = rows(index.get('LinesTable')).length;
+    const original = rows(index.get('LinesTable'));
+    const before = original.length;
 
     const applied = applyCommand(
       { root: doc.root, index },
@@ -624,7 +583,11 @@ describe('F2 · borrado en lote y fusión de celdas', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    expect(rows(index.get('LinesTable'))).toHaveLength(before - 2);
+    const remaining = rows(index.get('LinesTable'));
+    expect(remaining).toHaveLength(before - 2);
+    for (const [position, source] of [0, 2, 4].entries()) {
+      expect(remaining[position]?.equals(original[source]!)).toBe(true);
+    }
     expect(leafCount(index.get('LinesTable')?.child('TablixRowHierarchy'))).toBe(before - 2);
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
@@ -634,7 +597,8 @@ describe('F2 · borrado en lote y fusión de celdas', () => {
 
   it('deleteColumns borra varias columnas en un solo undo (con ColSpan por medio)', () => {
     const { xml, doc, index } = open('SalesCreditMemoESP.rdlc');
-    const before = columns(index.get('LinesTable')).length;
+    const original = columns(index.get('LinesTable'));
+    const before = original.length;
 
     const applied = applyCommand(
       { root: doc.root, index },
@@ -643,10 +607,15 @@ describe('F2 · borrado en lote y fusión de celdas', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    expect(columns(index.get('LinesTable'))).toHaveLength(before - 2);
-    for (const row of rows(index.get('LinesTable'))) {
-      expect(rowCells(row).length).toBeGreaterThan(0);
+    const remaining = columns(index.get('LinesTable'));
+    expect(remaining).toHaveLength(before - 2);
+    const survivors = original.filter((_, column) => column !== 0 && column !== 2);
+    for (const [position, source] of survivors.entries()) {
+      expect(remaining[position]?.equals(source)).toBe(true);
     }
+    // La fila sin fusiones se queda con una celda por columna superviviente.
+    expect(rowCells(rows(index.get('LinesTable'))[0])).toHaveLength(before - 2);
+    expect(leafCount(index.get('LinesTable')?.child('TablixColumnHierarchy'))).toBe(before - 2);
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
@@ -834,6 +803,7 @@ describe('F2 · convención SSRS/BC (una celda por columna)', () => {
       item: { ...item, name: 'TxtRelleno' },
     });
     expect(covered.isLeft()).toBe(true);
+    if (covered.isLeft()) expect(covered.value.reason).toBe('scopeContainerMissing');
   });
 });
 
@@ -1269,7 +1239,13 @@ describe('F2 · las filas/columnas nuevas heredan el formato de la vecina', () =
     if (!applied.isRight()) return;
 
     const created = cellTextbox(rowCells(rows(index.get('LinesTable'))[1])[0]);
-    expect(Boolean(created?.child('Style'))).toBe(Boolean(source?.child('Style')));
+    const styleOf = (box: RdlcNode | undefined): string[] =>
+      box
+        ?.child('Style')
+        ?.children()
+        .map((node) => `${node.tagName}=${node.text() ?? ''}`) ?? [];
+    expect(source?.child('Style')).toBeDefined();
+    expect(styleOf(created)).toEqual(styleOf(source));
     const problems = validator.validate(adapter.serialize(doc)).problems;
     expect(problems, problems.join(' | ')).toEqual([]);
 

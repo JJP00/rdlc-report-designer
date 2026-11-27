@@ -57,6 +57,7 @@ export const ERROR_REASONS = [
   'bodyMissing',
   'visibilityExpressionEmpty',
   'filterExpressionEmpty',
+  'filterValuesEmpty',
   'groupExpressionsMultiple',
   'groupExpressionEmpty',
   'groupResetPageNumberNeedsBreak',
