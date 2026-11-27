@@ -119,3 +119,117 @@ describe('F1 · auto-crecimiento del contenedor', () => {
     expect(grownWidth).toBeGreaterThan(before);
   });
 });
+
+describe('F1 · auto-crecimiento · ejes y límites', () => {
+  /** Rectángulo `Caja` con las medidas dadas y un hijo de 1 × 1 cm. */
+  function openBox(size: string): {
+    ctx: { root: ReturnType<TrueFormatXmlAdapter['parse']>['root']; index: DocumentIndex };
+  } {
+    const doc = adapter.parse(
+      '<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">' +
+        '<ReportSections><ReportSection><Body><ReportItems><Rectangle Name="Caja"><ReportItems>' +
+        '<Textbox Name="Hijo"><Top>0cm</Top><Left>0cm</Left><Height>1cm</Height><Width>1cm</Width></Textbox>' +
+        `</ReportItems>${size}</Rectangle></ReportItems><Height>20cm</Height></Body><Width>20cm</Width>` +
+        '</ReportSection></ReportSections></Report>',
+    );
+    return { ctx: { root: doc.root, index: DocumentIndex.build(doc.root) } };
+  }
+
+  /** Mueve el hijo y devuelve el tamaño anunciado del contenedor (si creció). */
+  function moveChild(ctx: Parameters<typeof applyCommand>[0], top: number, left: number) {
+    const applied = applyCommand(ctx, {
+      cmd: 'setLocation',
+      id: 'Hijo',
+      top: { value: top, unit: 'cm' },
+      left: { value: left, unit: 'cm' },
+    });
+    expect(applied.isRight()).toBe(true);
+    return applied.isRight() ? appliedOf(applied.value, 'Caja') : undefined;
+  }
+
+  const cm = (value: number): { value: number; unit: 'cm' } => ({ value, unit: 'cm' });
+  const EXPLICIT = '<Height>3cm</Height><Width>4cm</Width>';
+
+  it.each([
+    ['hacia la derecha solo crece el ancho', 0, 5, { width: cm(6), height: cm(3) }],
+    ['hacia abajo solo crece el alto', 5, 0, { width: cm(4), height: cm(6) }],
+    ['en diagonal crecen los dos', 5, 5, { width: cm(6), height: cm(6) }],
+  ])('%s', (_name, top, left, expected) => {
+    expect(moveChild(openBox(EXPLICIT).ctx, top, left)).toEqual(expected);
+  });
+
+  it('un hijo justo en el borde no cambia el contenedor', () => {
+    expect(moveChild(openBox(EXPLICIT).ctx, 2, 3)).toBeUndefined();
+  });
+
+  it.each([
+    ['ancho 0', '<Height>3cm</Height><Width>0cm</Width>'],
+    ['alto 0', '<Height>0cm</Height><Width>4cm</Width>'],
+    ['sin ancho', '<Height>3cm</Height>'],
+    ['sin alto', '<Width>4cm</Width>'],
+  ])('un contenedor implícito (%s) no crece', (_name, size) => {
+    const { ctx } = openBox(size);
+
+    expect(moveChild(ctx, 8, 8)).toBeUndefined();
+    const box = ctx.index.get('Caja')!;
+    const written = box
+      .children()
+      .filter((child) => child.tagName === 'Width' || child.tagName === 'Height')
+      .map((child) => `<${child.tagName}>${child.text()}</${child.tagName}>`)
+      .join('');
+    expect(written).toBe(size);
+  });
+});
+
+describe('F1 · auto-crecimiento · contenedores defectuosos e inverso', () => {
+  function openRectangle(rectangle: string) {
+    const xml =
+      '<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">' +
+      `<ReportSections><ReportSection><Body><ReportItems>${rectangle}</ReportItems><Height>20cm</Height></Body><Width>20cm</Width>` +
+      '</ReportSection></ReportSections></Report>';
+    const doc = adapter.parse(xml);
+    return { xml, doc, ctx: { root: doc.root, index: DocumentIndex.build(doc.root) } };
+  }
+
+  const CHILD =
+    '<Textbox Name="Hijo"><Top>0cm</Top><Left>0cm</Left><Height>1cm</Height><Width>1cm</Width></Textbox>';
+  const SIZE = '<Height>3cm</Height><Width>4cm</Width>';
+  const far = {
+    cmd: 'setLocation',
+    id: 'Hijo',
+    top: { value: 8, unit: 'cm' },
+    left: { value: 8, unit: 'cm' },
+  } as const;
+
+  it.each([
+    // Sin nombre no habría forma de deshacer el crecimiento.
+    ['sin `Name`', `<Rectangle><ReportItems>${CHILD}</ReportItems>${SIZE}</Rectangle>`],
+    ['sin `ReportItems`', `<Rectangle Name="R">${CHILD}${SIZE}</Rectangle>`],
+  ])('un rectángulo %s no crece y el undo sigue siendo exacto', (_name, rectangle) => {
+    const { xml, doc, ctx } = openRectangle(rectangle);
+
+    const applied = applyCommand(ctx, far);
+
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+    expect(applied.value.applied?.map((entry) => entry.id)).toEqual(['Hijo']);
+    expect(adapter.serialize(doc)).toContain(SIZE);
+    expect(undoAll(ctx, applied.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(xml);
+  });
+
+  // BUG: el inverso del crecimiento es un `setSize`, que reescribe el tamaño
+  // anterior en formato canónico (`4.00cm` vuelve como `4cm`).
+  it.fails('el undo del crecimiento conserva el texto original del tamaño', () => {
+    const { xml, doc, ctx } = openRectangle(
+      `<Rectangle Name="R"><ReportItems>${CHILD}</ReportItems><Height>3.00cm</Height><Width>4.00cm</Width></Rectangle>`,
+    );
+
+    const applied = applyCommand(ctx, far);
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+    expect(undoAll(ctx, applied.value).isRight()).toBe(true);
+
+    expect(adapter.serialize(doc)).toBe(xml);
+  });
+});

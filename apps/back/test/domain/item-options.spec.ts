@@ -38,6 +38,16 @@ function optionOf(index: DocumentIndex, id: string, tag: string): string | undef
   return child ? (child.text() ?? '') : undefined;
 }
 
+/** Informe de laboratorio con los items indicados en el cuerpo. */
+function openLab(items: string) {
+  const source = `<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
+  <ReportSections><ReportSection><Body><ReportItems>${items}</ReportItems></Body></ReportSection></ReportSections>
+</Report>`;
+  const doc = adapter.parse(source);
+  return { source, doc, ctx: { root: doc.root, index: DocumentIndex.build(doc.root) } };
+}
+
 describe('F1 · setItemOptions', () => {
   it('enciende KeepTogether en orden canónico (tras CanGrow y antes de Paragraphs)', () => {
     const { xml, doc, index } = open('BTCWhseShipment.rdlc');
@@ -211,7 +221,77 @@ describe('F1 · setItemOptions', () => {
       keepTogether: true,
     });
     expect(missing.isLeft()).toBe(true);
-    if (missing.isLeft()) expect(missing.value.reason).toBe('itemMissing');
+    expect(missing.value).toMatchObject({ reason: 'itemMissing', params: { id: 'NoExiste' } });
+  });
+
+  it.each(['Image', 'Line'])('KeepTogether no se admite en %s y no se escribe', (tag) => {
+    const { source, doc, ctx } = openLab(`<${tag} Name="X" />`);
+
+    const result = applyCommand(ctx, { cmd: 'setItemOptions', id: 'X', keepTogether: true });
+
+    expect(result.isLeft()).toBe(true);
+    expect(result.value).toMatchObject({
+      reason: 'itemOptionsUnsupported',
+      params: { id: 'X' },
+    });
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+
+  const ALL_ON = {
+    KeepTogether: 'true',
+    RepeatColumnHeaders: 'true',
+    RepeatRowHeaders: 'true',
+    NoRowsMessage: 'Vacío',
+  };
+
+  it.each([
+    ['KeepTogether', { keepTogether: false }],
+    ['RepeatColumnHeaders', { repeatColumnHeaders: false }],
+    ['RepeatRowHeaders', { repeatRowHeaders: false }],
+    ['NoRowsMessage', { noRowsMessage: '' }],
+  ])('apagar solo %s deja intactas las demás opciones', (tag, change) => {
+    const tags = Object.entries(ALL_ON)
+      .map(([name, value]) => `<${name}>${value}</${name}>`)
+      .join('');
+    const { source, doc, ctx } = openLab(`<Tablix Name="X">${tags}</Tablix>`);
+
+    const applied = applyCommand(ctx, { cmd: 'setItemOptions', id: 'X', ...change });
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    const left = Object.fromEntries(
+      ctx.index
+        .get('X')!
+        .children()
+        .map((child) => [child.tagName, child.text()]),
+    );
+    const expected: Record<string, string> = { ...ALL_ON };
+    delete expected[tag];
+    expect(left).toEqual(expected);
+
+    expect(undoAll(ctx, applied.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+
+  it('cambiar KeepTogether en un Textbox no toca CanGrow', () => {
+    const { ctx } = openLab('<Textbox Name="T"><CanGrow>true</CanGrow></Textbox>');
+
+    expect(
+      applyCommand(ctx, { cmd: 'setItemOptions', id: 'T', keepTogether: true }).isRight(),
+    ).toBe(true);
+
+    expect(optionOf(ctx.index, 'T', 'CanGrow')).toBe('true');
+  });
+
+  it('apagar lo que no está declarado no cambia nada', () => {
+    const { source, doc, ctx } = openLab('<Textbox Name="T" />');
+
+    const applied = applyCommand(ctx, { cmd: 'setItemOptions', id: 'T', canGrow: false });
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    expect(applied.value.inverse).toEqual([]);
+    expect(adapter.serialize(doc)).toBe(source);
   });
 });
 
@@ -226,3 +306,21 @@ function textTablixChildren(output: string, id: string): string {
   const start = output.indexOf(`<Tablix Name="${id}"`);
   return output.slice(start, output.indexOf('</Tablix>', start));
 }
+
+describe('setItemOptions · pedir lo que ya hay', () => {
+  it('no marca el documento como modificado', () => {
+    const { source, doc, ctx } = openLab(
+      '<Tablix Name="X"><NoRowsMessage>Sin &quot;datos&quot;</NoRowsMessage></Tablix>',
+    );
+
+    const applied = applyCommand(ctx, {
+      cmd: 'setItemOptions',
+      id: 'X',
+      noRowsMessage: 'Sin "datos"',
+    });
+
+    expect(applied.isRight()).toBe(true);
+    expect(doc.isDirty()).toBe(false);
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+});

@@ -315,6 +315,27 @@ describe('setStyle · quitar TextAlign (null)', () => {
     expect(adapter.serialize(doc)).toBe(mixed);
   });
 
+  it('en un item sin párrafos quita el <TextAlign> de su <Style> y el undo lo devuelve', () => {
+    const source = reportWith(`<Textbox Name="Vacio">
+              <Style><TextAlign>Center</TextAlign><FontFamily>Arial</FontFamily></Style>
+            </Textbox>`);
+    const doc = adapter.parse(source);
+    const index = DocumentIndex.build(doc.root);
+
+    const applied = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setStyle', id: 'Vacio', style: { textAlign: null } },
+    );
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+    expect(appliedOf(applied.value, 'Vacio')).toEqual({ style: { fontFamily: 'Arial' } });
+    expect(adapter.serialize(doc)).not.toContain('<TextAlign>');
+
+    const undone = undoAll({ root: doc.root, index }, applied.value);
+    expect(undone.isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+
   it('en el corpus quita el <TextAlign> del textbox sin tocar los demás', () => {
     const { xml, doc, index } = open('SalesInvoiceESP.rdlc');
     // Textbox146 nace con <TextAlign> en su párrafo.

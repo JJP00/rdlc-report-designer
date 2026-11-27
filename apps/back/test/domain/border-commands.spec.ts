@@ -88,6 +88,10 @@ describe('G2 · setStyle · border', () => {
     expect(item).toMatch(
       /<BottomBorder>\s*<Color>Red<\/Color>\s*<Style>Dashed<\/Style>\s*<Width>2pt<\/Width>\s*<\/BottomBorder>/,
     );
+    // Se reescribe el override que había: no se duplica.
+    expect(item.split('<BottomBorder>')).toHaveLength(2);
+    const problems = validator.validate(xmlAdapter.serialize(doc)).problems;
+    expect(problems, problems.join(' | ')).toEqual([]);
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
@@ -131,6 +135,34 @@ describe('G2 · setStyle · border', () => {
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
     expect(xmlAdapter.serialize(doc)).toBe(xml);
+  });
+
+  it('border a null quita las cinco declaraciones y deja el resto del <Style>', () => {
+    const declarations = ['Border', 'TopBorder', 'BottomBorder', 'LeftBorder', 'RightBorder']
+      .map((tag) => `<${tag}><Style>Solid</Style></${tag}>`)
+      .join('');
+    const source = `<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
+  <ReportSections><ReportSection><Body><ReportItems>
+    <Rectangle Name="R"><Style><BackgroundColor>Red</BackgroundColor>${declarations}</Style></Rectangle>
+  </ReportItems></Body></ReportSection></ReportSections>
+</Report>`;
+    const doc = xmlAdapter.parse(source);
+    const index = DocumentIndex.build(doc.root);
+
+    const applied = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setStyle', id: 'R', style: { border: null } },
+    );
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+    expect(xmlAdapter.serialize(doc)).toContain(
+      '<Style><BackgroundColor>Red</BackgroundColor></Style>',
+    );
+
+    const undone = undoAll({ root: doc.root, index }, applied.value);
+    expect(undone.isRight()).toBe(true);
+    expect(xmlAdapter.serialize(doc)).toBe(source);
   });
 
   it('el borde escrito valida contra el XSD', () => {

@@ -36,4 +36,49 @@ describe('lintReportItemMissing', () => {
     });
     expect(lintReportItemMissing(root).map((f) => f.params)).toEqual([{ name: 'Gone' }]);
   });
+
+  it('reporta cada nombre una sola vez por expresión, sin distinguir mayúsculas', () => {
+    const root = reportRoot({
+      items: textbox(
+        'T1',
+        '=ReportItems!Nope.Value &amp; ReportItems!NOPE.Value &amp; ReportItems!Other.Value',
+      ),
+    });
+    expect(lintReportItemMissing(root).map((f) => f.params)).toEqual([
+      { name: 'Nope' },
+      { name: 'Other' },
+    ]);
+  });
+
+  it('no confunde Fields! con un item de informe', () => {
+    const root = reportRoot({ items: textbox('T1', '=Fields!NoExisteComoItem.Value') });
+    expect(lintReportItemMissing(root)).toEqual([]);
+  });
+
+  it('un campo del DataSet no cuenta como item de informe', () => {
+    const root = reportRoot({
+      dataSets:
+        '<DataSet Name="D"><Fields><Field Name="Total"><Value>=ReportItems!Total.Value</Value></Field></Fields></DataSet>',
+    });
+    // Fuera de un item de informe el hallazgo no lleva `itemId`.
+    expect(lintReportItemMissing(root)).toStrictEqual([
+      {
+        rule: 'reportItemMissing',
+        severity: 'error',
+        location: 'Value',
+        params: { name: 'Total' },
+      },
+    ]);
+  });
+
+  // El índice del documento compara en minúsculas: `ß` y `SS` son nombres distintos.
+  it('no funde dos nombres que el índice del documento distingue', () => {
+    const root = reportRoot({
+      items: textbox('T1', '=ReportItems!"Maß".Value &amp; ReportItems!"MASS".Value'),
+    });
+    expect(lintReportItemMissing(root).map((f) => f.params)).toEqual([
+      { name: 'Maß' },
+      { name: 'MASS' },
+    ]);
+  });
 });

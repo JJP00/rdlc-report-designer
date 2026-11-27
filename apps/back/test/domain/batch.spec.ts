@@ -1,6 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CommandService } from '../../src/application/services/CommandService.js';
+import { applyCommand } from '../../src/domain/document/commands/applyCommand.js';
+import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
+import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
+import { undoAll } from './command-test-utils.js';
 import { makeService, cleanupTempDirs, writeFixture } from '../application/test-utils.js';
 
 /** U3 · comando `batch`: varios comandos en un solo paso de undo. */
@@ -81,5 +85,88 @@ describe('U3 · batch (edición en lote)', () => {
     expect(target.value.index.get('Textbox25')?.child('Style')?.child('Color')?.text()).toBe(
       '#ff0000',
     );
+  });
+});
+
+/** Informe de laboratorio con los items indicados en el cuerpo. */
+function openLab(items: string) {
+  const source = `<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
+  <ReportSections><ReportSection><Body><ReportItems>${items}</ReportItems></Body></ReportSection></ReportSections>
+</Report>`;
+  const doc = new TrueFormatXmlAdapter().parse(source);
+  return { source, doc, ctx: { root: doc.root, index: DocumentIndex.build(doc.root) } };
+}
+
+describe('U3 · batch en el dominio', () => {
+  const adapter = new TrueFormatXmlAdapter();
+  const ITEMS = `<Textbox Name="T"><Paragraphs><Paragraph><TextRuns><TextRun><Value>original</Value></TextRun></TextRuns></Paragraph></Paragraphs></Textbox>`;
+
+  it('reúne los `applied` en orden, pide snapshot y no inventa ids creados', () => {
+    const { source, doc, ctx } = openLab(ITEMS);
+
+    const applied = applyCommand(ctx, {
+      cmd: 'batch',
+      commands: [
+        { cmd: 'setZIndex', id: 'T', zIndex: 2 },
+        { cmd: 'setName', id: 'T', name: 'U' },
+      ],
+    });
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    expect(applied.value.applied).toEqual([
+      { id: 'T', values: { zIndex: 2 } },
+      { id: 'T', values: { id: 'U' } },
+    ]);
+    expect(applied.value.createdIds).toBeUndefined();
+    expect(applied.value.snapshotOut).toBe(true);
+
+    expect(
+      undoAll({ root: doc.root, index: DocumentIndex.build(doc.root) }, applied.value).isRight(),
+    ).toBe(true);
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+
+  it('devuelve los ids creados por cada duplicado, sin repetir nombre', () => {
+    const { source, doc, ctx } = openLab(ITEMS);
+
+    const applied = applyCommand(ctx, {
+      cmd: 'batch',
+      commands: [
+        { cmd: 'setZIndex', id: 'T', zIndex: 2 },
+        { cmd: 'duplicateItem', id: 'T' },
+        { cmd: 'duplicateItem', id: 'T' },
+      ],
+    });
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    const ids = applied.value.createdIds ?? [];
+    expect(ids).toHaveLength(2);
+    expect(new Set([...ids, 'T']).size).toBe(3);
+    const index = DocumentIndex.build(doc.root);
+    expect(ids.map((id) => index.get(id)?.tagName)).toEqual(['Textbox', 'Textbox']);
+
+    expect(undoAll({ root: doc.root, index }, applied.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+
+  it('un fallo revierte en orden inverso lo ya aplicado y devuelve su motivo', () => {
+    const { source, doc, ctx } = openLab(ITEMS);
+
+    // Dos renombrados encadenados: revertirlos en orden de aplicación dejaría 'U'.
+    const applied = applyCommand(ctx, {
+      cmd: 'batch',
+      commands: [
+        { cmd: 'setName', id: 'T', name: 'U' },
+        { cmd: 'setName', id: 'U', name: 'V' },
+        { cmd: 'setZIndex', id: 'NoExiste', zIndex: 1 },
+      ],
+    });
+
+    expect(applied.isLeft()).toBe(true);
+    expect(applied.value).toMatchObject({ reason: 'itemMissing', params: { id: 'NoExiste' } });
+    expect(adapter.serialize(doc)).toBe(source);
   });
 });

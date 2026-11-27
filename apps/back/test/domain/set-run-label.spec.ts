@@ -141,18 +141,52 @@ describe('setRunLabel · etiqueta de diseñador del run', () => {
     expect(adapter.serialize(doc)).toBe(SOURCE);
   });
 
-  it('rechaza elementos y runs inexistentes', () => {
+  it('repetir la etiqueta actual es un no-op sin inversos', () => {
     const { doc, index } = parse(SOURCE);
-    const ctx = { root: doc.root, index };
+    const applied = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setRunLabel', id: 'T', p: 0, r: 0, label: 'Old' },
+    );
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+    expect(applied.value.inverse).toEqual([]);
+    expect(adapter.serialize(doc)).toBe(SOURCE);
+  });
 
-    for (const command of [
-      { cmd: 'setRunLabel' as const, id: 'Nope', p: 0, r: 0, label: 'X' },
-      { cmd: 'setRunLabel' as const, id: 'T', p: 9, r: 0, label: 'X' },
-    ]) {
-      const result = applyCommand(ctx, command);
-      expect(result.isLeft()).toBe(true);
-      if (result.isLeft()) expect(result.value.code).toBe('E_COMMAND_REJECTED');
-    }
+  it('una cadena vacía quita la etiqueta (no escribe <Label></Label>)', () => {
+    const { doc, index } = parse(SOURCE);
+    const applied = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setRunLabel', id: 'T', p: 0, r: 0, label: '' },
+    );
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+    expect(adapter.serialize(doc)).toBe(SOURCE.replace('<Label>Old</Label>', ''));
+    expect(undoAll({ root: doc.root, index }, applied.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(SOURCE);
+  });
+
+  it.each([
+    ['un item inexistente', 'Nope', 0, 0],
+    ['un item sin párrafos', 'R', 0, 0],
+    ['un párrafo que no existe', 'T', 9, 0],
+    ['un run que no existe', 'T', 0, 9],
+  ])('rechaza %s sin tocar el documento', (_title, id, p, r) => {
+    const source = SOURCE.replace('</ReportItems>', '<Rectangle Name="R" /></ReportItems>');
+    const { doc, index } = parse(source);
+
+    const result = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setRunLabel', id, p, r, label: 'X' },
+    );
+
+    expect(result.isLeft()).toBe(true);
+    expect(result.value).toMatchObject({
+      code: 'E_COMMAND_REJECTED',
+      reason: 'runMissing',
+      params: { id, p, r },
+    });
+    expect(adapter.serialize(doc)).toBe(source);
   });
 
   it('sobre un Textbox real del corpus (validación XSD incluida)', () => {
@@ -174,5 +208,27 @@ describe('setRunLabel · etiqueta de diseñador del run', () => {
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
     expect(adapter.serialize(doc)).toBe(xml);
+  });
+});
+
+describe('setRunLabel · textbox incompleto', () => {
+  it.each([
+    ['un párrafo sin <TextRuns>', '<Paragraph />'],
+    ['un run sin <Value>', '<Paragraph><TextRuns><TextRun /></TextRuns></Paragraph>'],
+  ])('rechaza %s sin tocar el documento', (_title, paragraph) => {
+    const source = SOURCE.replace(
+      '</ReportItems>',
+      `<Textbox Name="Roto"><Paragraphs>${paragraph}</Paragraphs></Textbox></ReportItems>`,
+    );
+    const { doc, index } = parse(source);
+
+    const result = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setRunLabel', id: 'Roto', p: 0, r: 0, label: 'X' },
+    );
+
+    expect(result.isLeft()).toBe(true);
+    expect(result.value).toMatchObject({ reason: 'runMissing', params: { id: 'Roto' } });
+    expect(adapter.serialize(doc)).toBe(source);
   });
 });

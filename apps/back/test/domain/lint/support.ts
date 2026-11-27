@@ -49,6 +49,22 @@ export function reportRoot(parts: ReportParts = {}): RdlcNode {
   return adapter.parse(xml).root;
 }
 
+/**
+ * `<Report>` con exactamente el contenido indicado: para informes sin
+ * `DataSets` o sin `Code`, o con un orden de bloques concreto.
+ */
+export function rawReport(inner: string): RdlcNode {
+  return adapter.parse(
+    `<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">${inner}</Report>`,
+  ).root;
+}
+
+/** `ReportSections` con los items indicados en el `<Body>`. */
+export function bodySection(items: string): string {
+  return `<ReportSections><ReportSection><Body><ReportItems>${items}</ReportItems></Body></ReportSection></ReportSections>`;
+}
+
 /** `DataSet` con los campos indicados (sin consulta). */
 export function dataSet(name: string, fields: string[]): string {
   const list = fields.map((f) => `<Field Name="${f}"><DataField>${f}</DataField></Field>`).join('');

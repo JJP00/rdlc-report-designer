@@ -101,7 +101,6 @@ describe('F1 · setLocation', () => {
     const moved = adapter.serialize(doc);
     expect(moved).toContain('<Top>2.1cm</Top>');
     expect(moved).toContain('<Left>1.4cm</Left>');
-    expect(moved.length).toBeGreaterThan(0);
     expect(moved).not.toBe(xml);
 
     // Deshacer = aplicar la inversa.
@@ -187,7 +186,7 @@ describe('F1 · setText', () => {
       { root: doc.root, index },
       { cmd: 'setText', id, p: 99, r: 99, value: 'x' },
     );
-    expect(result.isLeft()).toBe(true);
+    expect(result.isLeft() && result.value.reason).toBe('runMissing');
   });
 });
 
@@ -285,9 +284,17 @@ describe('F1 · límites de región (invariante: no salir del body/cabecera/pie)
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
+    // El alto se lee del XML (no del índice, que es lo que se está probando).
+    const declared = doc.root
+      .child('ReportSections')!
+      .child('ReportSection')!
+      .child('Page')!
+      .child('PageHeader')!
+      .child('Height')!
+      .text()!;
     const top = parseExpected(index.get(id)!.child('Top')!.text()!);
     const height = parseExpected(index.get(id)!.child('Height')!.text()!);
-    expect(top.value + height.value).toBeLessThanOrEqual(bounds!.height.value + 1e-6);
+    expect(top.value + height.value).toBeCloseTo(parseExpected(declared).value, 5);
   });
 
   it('setSize no deja que el item se salga de su región', () => {
@@ -341,6 +348,27 @@ describe('F1 · límites de región (invariante: no salir del body/cabecera/pie)
     expect(negative.isRight()).toBe(true);
     expect(index.get(id)!.child('Top')!.text()).toBe('0cm');
     expect(index.get(id)!.child('Left')!.text()).toBe('0cm');
+  });
+});
+
+describe('F1 · inserción de nodos sin orden obligado por el XSD', () => {
+  it('el `Visibility` nuevo de un miembro queda tras su cabecera y antes de `KeepWithGroup`', () => {
+    const doc = adapter.parse(
+      '<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">' +
+        '<ReportSections><ReportSection><Body><ReportItems><Textbox Name="Boton" /><Tablix Name="T">' +
+        '<TablixRowHierarchy><TablixMembers><TablixMember><TablixHeader /><KeepWithGroup>After</KeepWithGroup></TablixMember></TablixMembers></TablixRowHierarchy>' +
+        '</Tablix></ReportItems></Body></ReportSection></ReportSections></Report>',
+    );
+
+    const applied = applyCommand(
+      { root: doc.root, index: DocumentIndex.build(doc.root) },
+      { cmd: 'setMemberToggleItem', id: 'T', axis: 'row', path: [0], item: 'Boton' },
+    );
+
+    expect(applied.isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toContain(
+      '<TablixHeader /><Visibility><ToggleItem>Boton</ToggleItem></Visibility><KeepWithGroup>',
+    );
   });
 });
 

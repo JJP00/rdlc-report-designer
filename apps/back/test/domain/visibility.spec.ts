@@ -113,11 +113,43 @@ describe('F1 · setVisibility', () => {
     if (!applied.isRight()) return;
 
     expect(index.get('BTC_PickUpGroupKeyCtx')?.child('Visibility')).toBeUndefined();
+    expect(applied.value.applied).toEqual([{ id: 'BTC_PickUpGroupKeyCtx', values: {} }]);
     expectValid(doc);
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
     expect(adapter.serialize(doc)).toBe(xml);
+  });
+
+  it.each([
+    ['sin Visibility', ''],
+    ['solo con ToggleItem', '<Visibility><ToggleItem>X</ToggleItem></Visibility>'],
+  ])('null sobre un item %s no cambia nada ni deja nada que deshacer', (_title, inner) => {
+    const source = `<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
+  <ReportSections><ReportSection><Body><ReportItems><Rectangle Name="R">${inner}</Rectangle></ReportItems></Body></ReportSection></ReportSections>
+</Report>`;
+    const { doc, index } = openXml(source);
+
+    const applied = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setVisibility', id: 'R', hidden: null },
+    );
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    expect(applied.value.inverse).toEqual([]);
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+
+  it('rechaza un item inexistente con su id', () => {
+    const { doc, index } = open('SalesCreditMemoESP.rdlc');
+    const applied = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setVisibility', id: 'NoExiste', hidden: true },
+    );
+    expect(applied.isLeft()).toBe(true);
+    expect(applied.value).toMatchObject({ reason: 'itemMissing', params: { id: 'NoExiste' } });
   });
 
   it('rechaza una expresión vacía sin tocar el documento', () => {
@@ -181,8 +213,33 @@ describe('F1 · setVisibility con ToggleItem', () => {
     // Deshacer en orden inverso: vuelve el Hidden y luego todo el XML.
     const undoClear = undoAll({ root: doc.root, index }, cleared.value);
     expect(undoClear.isRight()).toBe(true);
+    expect(hiddenNode(index.get('T'))?.text()).toBe('=Fields!X.Value > 3');
     const undoWrite = undoAll({ root: doc.root, index }, applied.value);
     expect(undoWrite.isRight()).toBe(true);
     expect(adapter.serialize(doc)).toBe(before);
   });
+});
+
+describe('setVisibility sobre un <Hidden> vacío', () => {
+  it.each(['<Hidden></Hidden>', '<Hidden />'])(
+    '%s recibe el valor y el undo lo deja vacío otra vez',
+    (hidden) => {
+      const source = `<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
+  <ReportSections><ReportSection><Body><ReportItems><Rectangle Name="R"><Visibility>${hidden}</Visibility></Rectangle></ReportItems></Body></ReportSection></ReportSections>
+</Report>`;
+      const { doc, index } = openXml(source);
+
+      const applied = applyCommand(
+        { root: doc.root, index },
+        { cmd: 'setVisibility', id: 'R', hidden: true },
+      );
+      expect(applied.isRight()).toBe(true);
+      if (!applied.isRight()) return;
+      expect(adapter.serialize(doc)).toContain('<Hidden>true</Hidden>');
+
+      expect(undoAll({ root: doc.root, index }, applied.value).isRight()).toBe(true);
+      expect(adapter.serialize(doc)).toBe(source);
+    },
+  );
 });

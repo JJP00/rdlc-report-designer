@@ -106,7 +106,7 @@ describe('F1 · setName', () => {
       { cmd: 'setName', id: 'Textbox4', name: 'Tablix2' },
     );
     expect(duplicate.isLeft()).toBe(true);
-    if (duplicate.isLeft()) expect(duplicate.value.reason).toBe('nameTaken');
+    expect(duplicate.value).toMatchObject({ reason: 'nameTaken', params: { name: 'Tablix2' } });
 
     const empty = applyCommand(
       { root: doc.root, index },
@@ -139,6 +139,38 @@ describe('F1 · setName', () => {
     expect(cased.isRight()).toBe(true);
     if (!cased.isRight()) return;
     expect(rebuild(doc).get('TextBox3')?.attribute('Name')).toBe('TextBox3');
+  });
+
+  it('rechaza un item inexistente con su id', () => {
+    const { doc, index } = open('SalesCreditMemoESP.rdlc');
+    const result = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setName', id: 'NoExiste', name: 'Otro' },
+    );
+    expect(result.isLeft()).toBe(true);
+    expect(result.value).toMatchObject({ reason: 'itemMissing', params: { id: 'NoExiste' } });
+  });
+
+  it('recorta el nombre y no toca otros hijos cuyo texto coincide con el anterior', () => {
+    const source = `<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <ReportSections><ReportSection><Body><ReportItems><Rectangle Name="R"><rd:DefaultName>R</rd:DefaultName><ToolTip>R</ToolTip></Rectangle></ReportItems></Body></ReportSection></ReportSections>
+</Report>`;
+    const doc = adapter.parse(source);
+    const index = DocumentIndex.build(doc.root);
+
+    const applied = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setName', id: 'R', name: '  Caja  ' },
+    );
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    expect(adapter.serialize(doc)).toContain(
+      '<Rectangle Name="Caja"><rd:DefaultName>Caja</rd:DefaultName><ToolTip>R</ToolTip></Rectangle>',
+    );
+    expect(undoAll({ root: doc.root, index: rebuild(doc) }, applied.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(source);
   });
 
   it('renombrar al mismo nombre no escribe nada', () => {

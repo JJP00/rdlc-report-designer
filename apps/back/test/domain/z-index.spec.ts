@@ -24,6 +24,16 @@ function open(name: string): {
   return { xml, doc, index: DocumentIndex.build(doc.root) };
 }
 
+/** Informe de laboratorio con los items indicados en el cuerpo. */
+function openLab(items: string) {
+  const source = `<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
+  <ReportSections><ReportSection><Body><ReportItems>${items}</ReportItems></Body></ReportSection></ReportSections>
+</Report>`;
+  const doc = adapter.parse(source);
+  return { source, doc, ctx: { root: doc.root, index: DocumentIndex.build(doc.root) } };
+}
+
 /** Subárbol XML del Textbox (del `Name` a su cierre). */
 function textboxSlice(output: string, id: string): string {
   const start = output.indexOf(`Name="${id}"`);
@@ -63,6 +73,10 @@ describe('F1 · setZIndex', () => {
     if (!applied.isRight()) return;
 
     expect(textboxSlice(adapter.serialize(doc), 'Textbox17')).not.toContain('<ZIndex>');
+    // Es un 0, no un «enviar atrás»: los hermanos no se tocan.
+    expect(textboxSlice(adapter.serialize(doc), 'Textbox4')).not.toContain('<ZIndex>');
+    expect(applied.value.applied).toEqual([{ id: 'Textbox17', values: { zIndex: 0 } }]);
+    expect(applied.value.snapshotOut).toBeUndefined();
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
@@ -101,6 +115,66 @@ describe('F1 · setZIndex', () => {
       { cmd: 'setZIndex', id: 'NoExiste', zIndex: 1 },
     );
     expect(result.isLeft()).toBe(true);
-    if (result.isLeft()) expect(result.value.reason).toBe('itemMissing');
+    expect(result.value).toMatchObject({ reason: 'itemMissing', params: { id: 'NoExiste' } });
+  });
+
+  it.each([
+    ['cambia el valor existente', '<ZIndex>1</ZIndex>', 5, '<ZIndex>5</ZIndex>'],
+    ['repetir el valor no cambia nada', '<ZIndex>1</ZIndex>', 1, '<ZIndex>1</ZIndex>'],
+    ['0 sobre un item sin ZIndex no cambia nada', '', 0, ''],
+  ])('%s, con undo exacto', (_title, before, zIndex, after) => {
+    const { source, doc, ctx } = openLab(`<Rectangle Name="R">${before}</Rectangle>`);
+
+    const applied = applyCommand(ctx, { cmd: 'setZIndex', id: 'R', zIndex });
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+    expect(adapter.serialize(doc)).toContain(`<Rectangle Name="R">${after}</Rectangle>`);
+
+    expect(undoAll(ctx, applied.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+
+  it.each([
+    ['el item', 3, 'R'],
+    ['los hermanos al enviar atrás', -1, 'S'],
+  ])('el ZIndex nuevo nace en orden canónico (%s)', (_title, zIndex, created) => {
+    const item = (name: string) =>
+      `<Rectangle Name="${name}"><Width>1cm</Width><Visibility><Hidden>true</Hidden></Visibility></Rectangle>`;
+    const { ctx } = openLab(item('R') + item('S'));
+
+    expect(applyCommand(ctx, { cmd: 'setZIndex', id: 'R', zIndex }).isRight()).toBe(true);
+
+    expect(
+      ctx.index
+        .get(created)
+        ?.children()
+        .map((child) => child.tagName),
+    ).toEqual(['Width', 'ZIndex', 'Visibility']);
+  });
+
+  it('enviar atrás un item que ya no cuelga del documento se rechaza', () => {
+    const { ctx } = openLab('<Rectangle Name="R" />');
+    // Índice obsoleto: aún resuelve un nodo ya desprendido.
+    ctx.index.get('R')!.remove();
+
+    const result = applyCommand(ctx, { cmd: 'setZIndex', id: 'R', zIndex: -1 });
+
+    expect(result.isLeft()).toBe(true);
+    expect(result.value).toMatchObject({ reason: 'itemHasNoContainer', params: { id: 'R' } });
+  });
+});
+
+describe('setZIndex · cuando no hay nada que cambiar', () => {
+  it.each([
+    ['repetir el valor actual', '<Rectangle Name="R"><ZIndex>3</ZIndex></Rectangle>', 3],
+    ['enviar atrás un item sin hermanos ni ZIndex', '<Rectangle Name="R" />', -1],
+  ])('%s no marca el documento como modificado', (_title, items, zIndex) => {
+    const { source, doc, ctx } = openLab(items);
+
+    const applied = applyCommand(ctx, { cmd: 'setZIndex', id: 'R', zIndex });
+
+    expect(applied.isRight()).toBe(true);
+    expect(doc.isDirty()).toBe(false);
+    expect(adapter.serialize(doc)).toBe(source);
   });
 });
