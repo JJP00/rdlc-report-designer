@@ -46,7 +46,8 @@ export function applySetReportCode(
   // Si el bloque no existía, el inverso lo quita (y no deja uno vacío).
   return right({
     inverse: existing
-      ? { cmd: 'setReportCode', code: previous }
+      ? // Texto anterior tal cual: un `<Code></Code>` que ya existía se conserva.
+        { cmd: 'setNodeText', node: existing, value: previous }
       : { cmd: 'removeNode', node: code },
   });
 }

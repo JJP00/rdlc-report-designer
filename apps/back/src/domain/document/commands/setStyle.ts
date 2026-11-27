@@ -116,14 +116,17 @@ export function applyStyleToNode(
   };
   const runs = textRuns(node);
 
+  // Índices prístinos compartidos por todos los borrados del comando, leídos
+  // **antes de cualquier cambio**: una inserción previa desplazaría el undo.
+  const indexesOf = createOriginalIndexes();
+  snapshotIndexes(node, indexesOf);
+
   // El `<Style>` del item solo se crea si algo lo necesita: un `format` que va
-  // a los runs no debe dejar un `<Style />` vacío en el fichero.
+  // a los runs, o quitar lo que no existe, no debe dejar un `<Style />` vacío.
   const styleExisted = node.child('Style') !== undefined;
   let style = node.child('Style');
-  if (Object.keys(stylePatch).length > 0 && !style) style = childOrCreate(node, 'Style');
+  if (writesSomething(stylePatch) && !style) style = childOrCreate(node, 'Style');
 
-  // Índices prístinos compartidos por todos los borrados del comando.
-  const indexesOf = createOriginalIndexes();
   const { previous, removed, changes } = style
     ? writeStylePatch(style, stylePatch, indexesOf)
     : {
@@ -220,6 +223,31 @@ function createOriginalIndexes(): OriginalIndexes {
     entries.push({ container: parent, map });
     return map;
   };
+}
+
+/** Contenedores de los que un parche de estilo puede quitar hijos. */
+const REMOVAL_CONTAINERS = new Set([
+  'Style',
+  'Paragraph',
+  'Border',
+  'TopBorder',
+  'BottomBorder',
+  'LeftBorder',
+  'RightBorder',
+]);
+
+function snapshotIndexes(node: RdlcNode, indexesOf: OriginalIndexes): void {
+  for (const child of node.children()) {
+    if (REMOVAL_CONTAINERS.has(child.tagName)) indexesOf(child);
+    snapshotIndexes(child, indexesOf);
+  }
+}
+
+/** true si el parche escribe algún valor (no son solo `null`, a cualquier nivel). */
+function writesSomething(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value !== 'object') return true;
+  return Object.values(value).some(writesSomething);
 }
 
 /**
@@ -685,16 +713,24 @@ function writeTextAlign(
 ): void {
   const paragraphs = item.child('Paragraphs')?.children('Paragraph') ?? [];
   if (paragraphs.length === 0) {
+    if (value === null) {
+      const current = item.child('Style');
+      if (current) removeTagNode(current, 'TextAlign', removed, indexesOf);
+      return;
+    }
     const style = item.child('Style') ?? childOrCreate(item, 'Style');
-    if (value === null) removeTagNode(style, 'TextAlign', removed, indexesOf);
-    else changes.push(...writeTag(style, 'TextAlign', value));
+    changes.push(...writeTag(style, 'TextAlign', value));
     return;
   }
 
   for (const paragraph of paragraphs) {
+    if (value === null) {
+      const current = paragraph.child('Style');
+      if (current) removeTagNode(current, 'TextAlign', removed, indexesOf);
+      continue;
+    }
     const style = paragraph.child('Style') ?? ensureStyle(paragraph, changes);
-    if (value === null) removeTagNode(style, 'TextAlign', removed, indexesOf);
-    else changes.push(...writeTag(style, 'TextAlign', value));
+    changes.push(...writeTag(style, 'TextAlign', value));
   }
 
   // Legado: `<TextAlign>` en el item → se sincroniza con el de los párrafos

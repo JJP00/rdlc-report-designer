@@ -1,15 +1,16 @@
 import type { RdlcCommand } from '@rdlc-designer/contracts';
 import { left, right, type Either } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
-import { childOrCreate, readLength, writeLength } from '../geometry/geometry.js';
+import { childOrCreate } from '../geometry/geometry.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
+import { writeLengthUndoable } from './nodeChanges.js';
 
 export type SetPageSizeCommand = Extract<RdlcCommand, { cmd: 'setPageSize' }>;
 
 /**
  * Tamaño de página (orientación = intercambio de ancho/alto en el front).
  * Si el fichero no trae `<Page>` (BC a veces lo omite) se crea en su sitio
- * canónico. Ojo: en ese caso la inversa no puede des-crear el nodo.
+ * canónico. El undo es byte-exacto: lo creado (incluido `<Page>`) se quita.
  */
 export function applySetPageSize(
   ctx: CommandContext,
@@ -20,18 +21,14 @@ export function applySetPageSize(
     return left(CommandRejectedError.of('reportSectionMissing'));
   }
 
+  const pageExisted = section.child('Page') !== undefined;
   const page = childOrCreate(section, 'Page');
-  const previousWidth = readLength(page, 'PageWidth') ?? { value: 21, unit: 'cm' };
-  const previousHeight = readLength(page, 'PageHeight') ?? { value: 29.7, unit: 'cm' };
-
-  writeLength(page, 'PageWidth', command.width);
-  writeLength(page, 'PageHeight', command.height);
 
   return right({
-    inverse: {
-      cmd: 'setPageSize',
-      width: previousWidth,
-      height: previousHeight,
-    },
+    inverse: [
+      ...(pageExisted ? [] : [{ cmd: 'removeNode' as const, node: page }]),
+      writeLengthUndoable(page, 'PageWidth', command.width),
+      writeLengthUndoable(page, 'PageHeight', command.height),
+    ],
   });
 }

@@ -111,8 +111,10 @@ function inheritItemTextStyle(textbox: RdlcNode, paragraphs: RdlcNode): void {
     for (const run of paragraph.child('TextRuns')?.children('TextRun') ?? []) {
       let style: RdlcNode | undefined;
       for (const tag of INHERITED_TEXT_TAGS) {
-        const value = itemStyle.child(tag)?.text();
-        if (value === undefined) continue;
+        const inherited = itemStyle.child(tag)?.text();
+        if (inherited === undefined) continue;
+        // Lo que declara el propio párrafo manda sobre el item.
+        const value = paragraph.child('Style')?.child(tag)?.text() ?? inherited;
         style ??= run.child('Style') ?? appendStyle(run);
         if (!style.child(tag)) style.appendChild(style.createElement(tag, value));
       }

@@ -41,13 +41,19 @@ export function applySetRegionHeight(
   }
 
   const tag = regionTag(command.region);
+  const pageExisted = section.child('Page') !== undefined;
   const page = childOrCreate(section, 'Page');
   const existing = page.child(tag);
   if (!existing) {
     const created = page.createElement(tag);
     created.appendChild(created.createElement('Height', formatLength(command.height)));
     insertCanonical(page, tag, created);
-    return right({ inverse: [{ cmd: 'removeNode', node: created }] });
+    return right({
+      inverse: [
+        ...(pageExisted ? [] : [{ cmd: 'removeNode' as const, node: page }]),
+        { cmd: 'removeNode', node: created },
+      ],
+    });
   }
 
   return right(writeHeight(existing, clampBandHeight(existing, command.height)));

@@ -7,6 +7,7 @@ import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js'
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
+import type { ParagraphDto } from '@rdlc-designer/contracts';
 
 /**
  * `setParagraphs` (editor de texto): reemplaza los párrafos de un Textbox con
@@ -30,6 +31,21 @@ function open(name: string): {
   const { xml } = corpusByName(name);
   const doc = adapter.parse(xml);
   return { xml, doc, index: DocumentIndex.build(doc.root) };
+}
+
+/** Informe de laboratorio con los items indicados en el cuerpo. */
+function openLab(items: string) {
+  const source = `<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
+  <ReportSections><ReportSection><Body><ReportItems>${items}</ReportItems></Body></ReportSection></ReportSections>
+</Report>`;
+  const doc = adapter.parse(source);
+  return { source, doc, ctx: { root: doc.root, index: DocumentIndex.build(doc.root) } };
+}
+
+/** Textbox `T` de laboratorio con `<Style>` de item opcional. */
+function lab(paragraphStyle: string, itemStyle: string): string {
+  return `<Textbox Name="T"><Paragraphs><Paragraph><TextRuns><TextRun><Value>x</Value></TextRun></TextRuns>${paragraphStyle}</Paragraph></Paragraphs>${itemStyle}</Textbox>`;
 }
 
 describe('setParagraphs · texto mixto', () => {
@@ -176,5 +192,120 @@ describe('setParagraphs · texto mixto', () => {
     );
     expect(noParagraphs.isLeft()).toBe(true);
     if (noParagraphs.isLeft()) expect(noParagraphs.value.reason).toBe('paragraphsEmpty');
+  });
+
+  it.each([
+    ['un item inexistente', 'Nope', 'itemMissing'],
+    ['un item que no es Textbox', 'R', 'notATextbox'],
+    ['un Textbox sin <Paragraphs>', 'Hueco', 'paragraphsMissing'],
+  ])('rechaza %s con su id y no toca el documento', (_title, id, reason) => {
+    const { source, doc, ctx } = openLab('<Rectangle Name="R" /><Textbox Name="Hueco" />');
+
+    const result = applyCommand(ctx, {
+      cmd: 'setParagraphs',
+      id,
+      paragraphs: [{ runs: [{ value: 'x' }] }],
+    });
+
+    expect(result.isLeft()).toBe(true);
+    expect(result.value).toMatchObject({ code: 'E_COMMAND_REJECTED', reason, params: { id } });
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+
+  it('indica qué párrafo se quedó sin runs (contando desde 1)', () => {
+    const { source, doc, ctx } = openLab(lab('', ''));
+
+    const result = applyCommand(ctx, {
+      cmd: 'setParagraphs',
+      id: 'T',
+      paragraphs: [{ runs: [{ value: 'a' }] }, { runs: [] }],
+    });
+
+    expect(result.value).toMatchObject({ reason: 'paragraphWithoutRuns', params: { index: 2 } });
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+
+  it.each<[string, ParagraphDto, string]>([
+    [
+      'etiqueta y estilos vacíos no escriben nada',
+      { style: {}, runs: [{ value: 'a', label: '', style: {} }] },
+      '<Paragraph><TextRuns><TextRun><Value>a</Value></TextRun></TextRuns></Paragraph>',
+    ],
+    [
+      'un estilo de párrafo solo con listStyle no crea <Style>',
+      { style: { listStyle: 'Numbered' }, runs: [{ value: 'a' }] },
+      '<Paragraph><TextRuns><TextRun><Value>a</Value></TextRun></TextRuns><ListStyle>Numbered</ListStyle></Paragraph>',
+    ],
+  ])('%s', (_title, dto, expected) => {
+    const { doc, ctx } = openLab(lab('', ''));
+
+    const applied = applyCommand(ctx, { cmd: 'setParagraphs', id: 'T', paragraphs: [dto] });
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    expect(adapter.serialize(doc)).toContain(`<Paragraphs>${expected}</Paragraphs>`);
+    expect(applied.value.snapshotOut).toBe(true);
+  });
+
+  it('el formato propio del run gana al del item y solo se completa lo que falta', () => {
+    const { source, doc, ctx } = openLab(
+      lab('', '<Style><FontWeight>Normal</FontWeight><FontSize>9pt</FontSize></Style>'),
+    );
+
+    const applied = applyCommand(ctx, {
+      cmd: 'setParagraphs',
+      id: 'T',
+      paragraphs: [{ runs: [{ value: 'a', style: { fontWeight: 'Bold' } }] }],
+    });
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    expect(adapter.serialize(doc)).toContain(
+      '<TextRun><Value>a</Value><Style><FontWeight>Bold</FontWeight><FontSize>9pt</FontSize></Style></TextRun>',
+    );
+    expect(undoAll(ctx, applied.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+
+  /*
+   * Regresión, antes del arreglo: `inheritItemTextStyle` copia al run las fuentes del ITEM
+   * aunque el PÁRRAFO declare otra. Por la precedencia RDL (run > párrafo >
+   * item) el estilo de párrafo pedido queda anulado. `setStyle` sí usa el valor
+   * efectivo (`párrafo ?? item`).
+   */
+  it('regresión: la herencia del item no anula el estilo pedido para el párrafo', () => {
+    const { ctx } = openLab(lab('', '<Style><FontWeight>Normal</FontWeight></Style>'));
+
+    const applied = applyCommand(ctx, {
+      cmd: 'setParagraphs',
+      id: 'T',
+      paragraphs: [{ style: { fontWeight: 'Bold' }, runs: [{ value: 'a' }] }],
+    });
+    expect(applied.isRight()).toBe(true);
+
+    const paragraph = ctx.index.get('T')?.child('Paragraphs')?.child('Paragraph');
+    const effective =
+      paragraph?.child('TextRuns')?.child('TextRun')?.child('Style')?.child('FontWeight')?.text() ??
+      paragraph?.child('Style')?.child('FontWeight')?.text();
+    expect(effective).toBe('Bold');
+  });
+});
+
+describe('setParagraphs · herencia con estilo de párrafo parcial', () => {
+  it('lo que el <Style> del párrafo no declara se hereda del item', () => {
+    const { ctx } = openLab(lab('', '<Style><FontWeight>Bold</FontWeight></Style>'));
+
+    const applied = applyCommand(ctx, {
+      cmd: 'setParagraphs',
+      id: 'T',
+      paragraphs: [{ style: { textAlign: 'Center' }, runs: [{ value: 'a' }] }],
+    });
+    expect(applied.isRight()).toBe(true);
+
+    const paragraph = ctx.index.get('T')?.child('Paragraphs')?.child('Paragraph');
+    const runStyle = paragraph?.child('TextRuns')?.child('TextRun')?.child('Style');
+    expect(runStyle?.children().map((node) => [node.tagName, node.text()])).toEqual([
+      ['FontWeight', 'Bold'],
+    ]);
   });
 });

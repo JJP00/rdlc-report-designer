@@ -153,13 +153,10 @@ describe('G6 · bandas de página', () => {
     if (!applied.isRight()) return;
 
     const output = xmlAdapter.serialize(doc);
-    expect(output).toContain('<PageHeader>');
-    expect(output).toContain('<Height>2.5cm</Height>');
-    // El `Height` va antes de `ReportItems` (orden canónico de la banda).
+    // La banda nace con su alto y nada más.
     const header = output.slice(output.indexOf('<PageHeader>'), output.indexOf('</PageHeader>'));
-    if (header.includes('<ReportItems>')) {
-      expect(header.indexOf('<Height>')).toBeLessThan(header.indexOf('<ReportItems>'));
-    }
+    expect(header.replace(/\s+/g, '')).toBe('<PageHeader><Height>2.5cm</Height>');
+    expect(validator.validate(output).problems).toEqual([]);
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
@@ -320,9 +317,10 @@ describe('G6/U10 · cuerpo y ancho de sección', () => {
     const body = output.slice(output.indexOf('<Body>'), output.indexOf('</Body>'));
     expect(body).toContain('<Height>14cm</Height>');
     // El `Height` va después de los items (orden canónico del cuerpo).
-    if (body.includes('<ReportItems>')) {
-      expect(body.indexOf('<Height>')).toBeGreaterThan(body.indexOf('<ReportItems>'));
-    }
+    expect(body).toContain('</ReportItems>');
+    expect(body.indexOf('<Height>14cm</Height>')).toBeGreaterThan(
+      body.lastIndexOf('</ReportItems>'),
+    );
 
     const projected = projectionAdapter.project({
       sessionId: 'test',
