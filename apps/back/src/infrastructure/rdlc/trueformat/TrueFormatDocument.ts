@@ -28,6 +28,9 @@ export class TrueFormatDocument implements RdlcDocument {
    */
   readonly expandedSelfClosing = new WeakSet<XmlElement>();
 
+  /** Espacio previo a `/>` de los autocerrados que se expandieron al escribirles texto. */
+  readonly selfClosingSpacing = new WeakMap<XmlElement, string>();
+
   /**
    * Indentación (`XmlText`) que precedía a un elemento al desconectarlo. Al
    * reinsertar **el mismo nodo** (undo de eliminar/desprender) se devuelve tal
@@ -113,8 +116,12 @@ export class TrueFormatNode implements RdlcNode {
     // deshacer textos con comillas (p. ej. el bloque <Code> VB).
     const escaped = escapeXmlText(value);
     const textNode = this.el.children.find((child): child is XmlText => child instanceof XmlText);
+    // Un elemento autocerrado no serializa a sus hijos: sin expandirlo, el texto
+    // se vería en memoria pero **no llegaría al fichero** guardado.
+    if (this.el.selfClosing && escaped !== '') this.expandForText();
     if (textNode) textNode.text = escaped;
     else this.el.children.push(new XmlText(escaped));
+    if (escaped === '') this.collapseEmptiedText();
     this.doc.markDirty();
   }
 
@@ -210,6 +217,22 @@ export class TrueFormatNode implements RdlcNode {
     this.el.addChild(index, indent, node.el);
   }
 
+  /** `<Value />` → `<Value>…</Value>`, recordando cómo estaba para el undo. */
+  private expandForText(): void {
+    this.markExpanded();
+    this.doc.selfClosingSpacing.set(this.el, this.el.attrTrailingWs);
+    this.el.attrTrailingWs = '';
+    this.el.selfClosing = false;
+  }
+
+  /** Vuelve a `<Value />` si se expandió al escribir y el texto se ha vaciado. */
+  private collapseEmptiedText(): void {
+    if (!this.doc.selfClosingSpacing.has(this.el)) return;
+    if (!this.el.children.every((child) => child instanceof XmlText && child.text === '')) return;
+    this.el.children.length = 0;
+    this.restoreSelfClosing();
+  }
+
   /** Si el elemento venía autocerrado, recuerda que se ha expandido. */
   private markExpanded(): void {
     if (this.el.selfClosing) this.doc.expandedSelfClosing.add(this.el);
@@ -221,6 +244,10 @@ export class TrueFormatNode implements RdlcNode {
     if (!this.doc.expandedSelfClosing.has(this.el)) return;
     this.el.selfClosing = true;
     this.doc.expandedSelfClosing.delete(this.el);
+    const spacing = this.doc.selfClosingSpacing.get(this.el);
+    if (spacing === undefined) return;
+    this.el.attrTrailingWs = spacing;
+    this.doc.selfClosingSpacing.delete(this.el);
   }
 
   private elementChildren(): XmlElement[] {
