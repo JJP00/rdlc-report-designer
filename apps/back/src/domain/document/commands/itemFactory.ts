@@ -139,8 +139,10 @@ function distributeLength(total: Length, count: number): Length[] {
   let used = 0;
   for (let index = 0; index < count; index += 1) {
     const value = index === count - 1 ? totalCm - used : each;
-    used += value;
-    result.push(fromCm(value));
+    const length = fromCm(value);
+    // Se acumula lo **redondeado** (lo que se escribe), no el valor exacto.
+    used += toCm(length);
+    result.push(length);
   }
   return result;
 }

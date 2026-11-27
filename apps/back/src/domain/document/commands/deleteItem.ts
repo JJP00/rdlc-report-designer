@@ -2,6 +2,7 @@ import type { RdlcCommand } from '@rdlc-designer/contracts';
 import { left, right, type Either } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
+import { pruneEmptyReportItems } from './nodeChanges.js';
 
 export type DeleteItemCommand = Extract<RdlcCommand, { cmd: 'deleteItem' }>;
 
@@ -23,8 +24,10 @@ export function applyDeleteItem(
 
   const index = container.children().findIndex((sibling) => sibling.equals(node));
   node.remove();
+  const pruned = pruneEmptyReportItems(container);
 
+  // El undo va al revés: primero vuelve el contenedor y luego el item.
   return right({
-    inverse: [{ cmd: 'restoreNode', node, container, index, name: command.id }],
+    inverse: [{ cmd: 'restoreNode', node, container, index, name: command.id }, ...pruned],
   });
 }

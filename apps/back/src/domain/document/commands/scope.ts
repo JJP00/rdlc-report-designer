@@ -7,9 +7,11 @@ import {
   cellSpan,
   memberAt,
   positionedCells,
+  rowSpanCoverage,
   tablixColumns,
   tablixHierarchy,
   tablixRows,
+  usesSlotCells,
 } from './tablixParts.js';
 
 /**
@@ -39,6 +41,20 @@ export function resolveScope(ctx: CommandContext, scope: ScopeRef): RdlcNode | u
     case 'tablixCorner':
       return findScope(ctx, scope);
   }
+}
+
+/**
+ * Como `resolveScope`, indicando si el contenedor se ha creado ahora: quien lo
+ * abre debe quitarlo al rechazar el comando y en su inverso.
+ */
+export function openScope(
+  ctx: CommandContext,
+  scope: ScopeRef,
+): { container: RdlcNode; created: boolean } | undefined {
+  const existing = findScope(ctx, scope);
+  if (existing) return { container: existing, created: false };
+  const container = resolveScope(ctx, scope);
+  return container ? { container, created: true } : undefined;
 }
 
 /**
@@ -81,12 +97,18 @@ function tablixCellAt(
   scope: Extract<ScopeRef, { kind: 'tablixCell' }>,
 ): RdlcNode | undefined {
   const tablix = ctx.index.get(scope.id);
-  const row = tablix?.child('TablixBody')?.child('TablixRows')?.children('TablixRow')[scope.row];
-  if (!tablix || !row) return undefined;
+  if (!tablix) return undefined;
+  const rows = tablixRows(tablix);
+  const row = rows[scope.row];
+  if (!row) return undefined;
+  const columnCount = tablixColumns(tablix).length;
+  // Bajo un `RowSpan` la celda de la rejilla es un relleno oculto: no es destino.
+  const covered = rowSpanCoverage(rows, scope.row, columnCount);
+  if (covered[scope.col] && usesSlotCells(row, columnCount, covered)) return undefined;
   // `scope.col` es la **columna de rejilla** (con los `ColSpan` acumulados): el
   // ancla que la cubre puede no estar en ese índice del array (BC/SSRS rellena
   // las columnas cubiertas con celdas vacías).
-  return positionedCells(row, tablixColumns(tablix).length).find(
+  return positionedCells(row, columnCount, covered).find(
     (entry) => entry.col === scope.col && !entry.placeholder,
   )?.cell;
 }

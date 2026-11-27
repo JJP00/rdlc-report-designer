@@ -7,7 +7,14 @@ import type { CommandContext, CommandOutcome, DomainCommand } from './CommandCon
 import { insertCloneAt } from './cloneInsert.js';
 import type { InsertCellClonesCommand } from './internal.js';
 import { detach, restore } from './nodeChanges.js';
-import { positionedCells, tablixColumns, tablixRows, type PositionedCell } from './tablixParts.js';
+import {
+  positionedCells,
+  rowSpanCoverage,
+  tablixColumns,
+  tablixRows,
+  usesSlotCells,
+  type PositionedCell,
+} from './tablixParts.js';
 
 /**
  * Copiar y pegar **celdas** de un Tablix (solo el contenido de la celda: el
@@ -53,8 +60,11 @@ function anchorAt(
 ): CellAnchor | undefined {
   if (row < 0 || row >= rows.length || col < 0 || col >= columnCount) return undefined;
   for (let source = row; source >= 0; source -= 1) {
-    for (const entry of positionedCells(rows[source]!, columnCount)) {
-      if (entry.placeholder) continue;
+    const covered = rowSpanCoverage(rows, source, columnCount);
+    const slot = usesSlotCells(rows[source]!, columnCount, covered);
+    for (const entry of positionedCells(rows[source]!, columnCount, covered)) {
+      // Ni el relleno de un `ColSpan` ni el de un `RowSpan` son celdas propias.
+      if (entry.placeholder || (slot && covered[entry.col])) continue;
       const coversCol = entry.col <= col && col < entry.col + entry.colSpan;
       if (coversCol && source + entry.rowSpan > row) return { row: source, entry };
     }

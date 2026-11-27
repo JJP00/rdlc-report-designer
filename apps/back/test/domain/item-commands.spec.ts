@@ -112,7 +112,7 @@ describe('F1 · insertItem', () => {
         },
       },
     );
-    expect(result.isLeft()).toBe(true);
+    expect(result.isLeft() && result.value.reason).toBe('nameTaken');
   });
 
   it('un nombre libre no choca solo por mayúsculas (RB resuelve con VB)', () => {
@@ -161,7 +161,8 @@ describe('F1 · insertItem', () => {
       },
     );
     expect(inside.isRight()).toBe(true);
-    expect(adapter.serialize(doc)).toContain('Name="TextboxDentro"');
+    const added = DocumentIndex.build(doc.root).get('TextboxDentro')!;
+    expect(added.parent?.parent?.attribute('Name')).toBe('Rectangle1');
   });
 
   it('normaliza la posición: un item soltado fuera de la banda entra en ella', () => {
@@ -281,10 +282,16 @@ describe('F1 · duplicateItem', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
+    // El clon es el original, byte a byte, salvo el nombre.
     const output = adapter.serialize(doc);
-    expect(output).toContain('Name="Textbox23Copia"');
-    // El clon conserva valor y estilo del original.
-    expect(output.match(/BTCClientName/g)?.length).toBeGreaterThan(2);
+    const elementXml = (name: string): string => {
+      const start = output.indexOf(`<Textbox Name="${name}">`);
+      return output.slice(start, output.indexOf('</Textbox>', start));
+    };
+    expect(elementXml('Textbox23')).toContain('BTCClientName');
+    expect(elementXml('Textbox23Copia')).toBe(
+      elementXml('Textbox23').replace('Name="Textbox23"', 'Name="Textbox23Copia"'),
+    );
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
@@ -328,12 +335,8 @@ describe('F1 · duplicateItem', () => {
       expect(isDescendantOf(node!, original)).toBe(true);
     }
 
-    // Y el `rd:DefaultName` de los hijos acompaña al nombre nuevo.
-    for (const child of clone.children()) {
-      const name = child.attribute('Name');
-      const defaultName = child.children('rd:DefaultName')[0]?.text();
-      if (name && defaultName !== undefined) expect(defaultName).toBe(name);
-    }
+    // Tampoco se repiten entre los propios clones.
+    expect(new Set(cloneChildNames).size).toBe(cloneChildNames.length);
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
@@ -417,6 +420,6 @@ describe('F1 · deleteItem', () => {
       { root: doc.root, index: rebuilt },
       { cmd: 'deleteItem', id: 'Textbox25' },
     );
-    expect(again.isLeft()).toBe(true);
+    expect(again.isLeft() && again.value.reason).toBe('itemMissing');
   });
 });

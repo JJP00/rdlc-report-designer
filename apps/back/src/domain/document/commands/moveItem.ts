@@ -7,8 +7,16 @@ import type { RdlcNode } from '../tree/RdlcNode.js';
 import type { CommandContext, CommandOutcome, DomainCommand } from './CommandContext.js';
 import { ensureBandGeometry } from './bandGeometry.js';
 import { growContainerToFit } from './growContainer.js';
-import { detach, moveNode, restore, setNodeTextChange, type Detached } from './nodeChanges.js';
-import { findScope, resolveScope } from './scope.js';
+import { occupiedCell } from './insertItem.js';
+import {
+  detach,
+  moveNode,
+  pruneEmptyReportItems,
+  restore,
+  setNodeTextChange,
+  type Detached,
+} from './nodeChanges.js';
+import { openScope } from './scope.js';
 
 export type MoveItemCommand = Extract<RdlcCommand, { cmd: 'moveItem' }>;
 
@@ -31,20 +39,26 @@ export function applyMoveItem(
   const node = ctx.index.get(command.id);
   if (!node) return left(CommandRejectedError.of('itemMissing', { id: command.id }));
 
-  // `resolveScope` crea el contenedor si falta (`ReportItems`/`CellContents`):
-  // si lo creó este comando, el inverso lo quita (nada de nodos vacíos).
-  const existing = findScope(ctx, command.toScope);
-  const container = existing ?? resolveScope(ctx, command.toScope);
-  if (!container) {
+  // El contenedor se crea si falta (`ReportItems`/`CellContents`): si lo creó
+  // este comando, se quita al rechazar y en el inverso (nada de nodos vacíos).
+  const opened = openScope(ctx, command.toScope);
+  if (!opened) {
     return left(CommandRejectedError.of('scopeContainerMissing'));
   }
-  const containerCreated = existing === undefined;
+  const { container, created: containerCreated } = opened;
+  const reject = (error: DomainError): Either<DomainError, CommandOutcome> => {
+    if (containerCreated) container.remove();
+    return left(error);
+  };
   if (isSelfOrDescendant(container, node)) {
-    return left(CommandRejectedError.of('moveIntoSelf'));
+    return reject(CommandRejectedError.of('moveIntoSelf'));
   }
 
   const source = node.parent;
-  if (!source) return left(CommandRejectedError.of('itemHasNoContainer', { id: command.id }));
+  if (!source) return reject(CommandRejectedError.of('itemHasNoContainer', { id: command.id }));
+  // Cabecera y esquina admiten un solo item (reordenar el que ya está sí vale).
+  const occupied = source.equals(container) ? undefined : occupiedCell(container, command.toScope);
+  if (occupied) return reject(CommandRejectedError.of(occupied));
   const sourceIndex = source.children().findIndex((child) => child.equals(node));
 
   const inverse: DomainCommand[] = [];
@@ -70,6 +84,7 @@ export function applyMoveItem(
   }
   node.remove();
   container.insertChildAt(node, toIndex);
+  const pruned = source.equals(container) ? [] : pruneEmptyReportItems(source);
 
   // El rectángulo destino crece si el hijo se sale de él (los contenedores
   // implícitos 0×0 no se tocan: manda la celda).
@@ -81,6 +96,8 @@ export function applyMoveItem(
       ...(growth ? [growth.inverse] : []),
       ...inverse,
       moveNode(node, source, sourceIndex),
+      // Va el último: al deshacer, el origen vuelve antes que el item.
+      ...pruned,
     ],
     ...(growth ? { applied: [growth.applied] } : {}),
   });

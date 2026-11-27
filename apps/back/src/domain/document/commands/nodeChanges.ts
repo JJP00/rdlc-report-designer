@@ -1,3 +1,5 @@
+import { writeLengthTracking } from '../geometry/geometry.js';
+import { formatLength, type Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
 import type { DomainCommand } from './CommandContext.js';
 
@@ -41,6 +43,31 @@ export function restore(position: Detached, node: RdlcNode): DomainCommand {
 
 export function setNodeTextChange(change: TextChange): DomainCommand {
   return { cmd: 'setNodeText', node: change.node, value: change.value };
+}
+
+/**
+ * Escribe un hijo de longitud y devuelve su inverso **byte-exacto**: el texto
+ * anterior tal cual, o quitar el tag si no existía.
+ */
+export function writeLengthUndoable(node: RdlcNode, tag: string, length: Length): DomainCommand {
+  const existing = node.child(tag);
+  if (existing) {
+    const previous = existing.text() ?? '';
+    existing.setText(formatLength(length));
+    return setNodeTextChange({ node: existing, value: previous });
+  }
+  const created: RdlcNode[] = [];
+  writeLengthTracking(node, tag, length, created);
+  return { cmd: 'removeNode', node: created[0]! };
+}
+
+/**
+ * Quita un `<ReportItems>` que se ha quedado vacío (el XSD exige al menos un
+ * item). Devuelve el inverso que lo repone, o nada si sigue teniendo items.
+ */
+export function pruneEmptyReportItems(container: RdlcNode): DomainCommand[] {
+  if (container.tagName !== 'ReportItems' || container.children().length > 0) return [];
+  return [restore(detach(container), container)];
 }
 
 /** Comando interno para mover un nodo a otro contenedor (undo de elevar filas). */

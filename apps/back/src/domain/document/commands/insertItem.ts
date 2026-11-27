@@ -7,7 +7,7 @@ import type { Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
 import { createReportItem } from './itemFactory.js';
-import { resolveScope, tablixCellBox } from './scope.js';
+import { openScope, tablixCellBox } from './scope.js';
 import { hasGroupNamed } from './scopeNames.js';
 import { applyStyleToNode } from './setStyle.js';
 
@@ -54,20 +54,26 @@ export function applyInsertItem(
   ctx: CommandContext,
   command: InsertItemCommand,
 ): Either<DomainError, CommandOutcome> {
-  const container = resolveScope(ctx, command.scope);
-  if (!container) {
+  const opened = openScope(ctx, command.scope);
+  if (!opened) {
     return left(CommandRejectedError.of('scopeContainerMissing'));
   }
+  const { container, created: containerCreated } = opened;
+  // Un rechazo no pasa por el journal: el contenedor recién creado se quita aquí.
+  const reject = (error: DomainError): Either<DomainError, CommandOutcome> => {
+    if (containerCreated) container.remove();
+    return left(error);
+  };
 
   const name = command.item.name ?? nextItemName(ctx, command.item.kind);
   // Grupos y items comparten namespace (BUG-11): el nombre no puede ser el de
   // un grupo existente aunque el índice de items no lo vea.
   if (ctx.index.has(name) || hasGroupNamed(ctx.root, name)) {
-    return left(CommandRejectedError.of('nameTaken', { name }));
+    return reject(CommandRejectedError.of('nameTaken', { name }));
   }
 
   const occupied = occupiedCell(container, command.scope);
-  if (occupied) return left(CommandRejectedError.of(occupied));
+  if (occupied) return reject(CommandRejectedError.of(occupied));
 
   // Dentro de una celda del body, manda la celda (como en RB): el item nace en
   // su origen y con su caja, aunque el llamante (front, MCP) pida otra cosa; si
@@ -110,12 +116,15 @@ export function applyInsertItem(
   // se rechaza y no queda nada a medias. El inverso (`removeNode`) ya se lleva
   // el estilo consigo, no hace falta uno propio.
   const style = applyItemStyle(node, name, command.item.style);
-  if (style.isLeft()) return left(style.value);
+  if (style.isLeft()) return reject(style.value);
 
   container.insertChildAt(node, command.index);
 
   return right({
-    inverse: [{ cmd: 'removeNode', node }],
+    inverse: [
+      ...(containerCreated ? [{ cmd: 'removeNode', node: container } as const] : []),
+      { cmd: 'removeNode', node },
+    ],
     applied: [
       {
         id: name,

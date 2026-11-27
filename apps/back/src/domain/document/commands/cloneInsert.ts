@@ -90,7 +90,8 @@ function rewriteReferences(node: RdlcNode, renames: Map<string, string>): void {
     }
 
     const text = current.text();
-    if (text !== undefined && text.includes('ReportItems!')) {
+    // Las expresiones VB no distinguen mayúsculas.
+    if (text !== undefined && /ReportItems!/i.test(text)) {
       const replaced = text.replace(
         /(ReportItems!)\s*([A-Za-z_]\w*)/gi,
         (match, prefix: string, referenced: string) => {
