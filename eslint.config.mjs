@@ -11,6 +11,8 @@ export default tseslint.config(
       '**/dist/**',
       '**/out/**',
       '**/coverage/**',
+      '**/.stryker-tmp/**',
+      'reports/**',
       '**/.turbo/**',
       'apps/back/release/**',
       'apps/back/test-results/**',
