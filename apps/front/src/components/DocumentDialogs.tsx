@@ -1,5 +1,4 @@
 import type {
-  Length,
   ParagraphDto,
   ProjectionDto,
   RdlcCommand,
@@ -13,6 +12,7 @@ import { ConflictDialog } from '@/components/ConflictDialog';
 import { SaveAllDialog } from '@/components/SaveAllDialog';
 import { GroupPropertiesDialog } from '@/components/panels/GroupPropertiesDialog';
 import { ReportPropertiesDialog } from '@/components/panels/ReportPropertiesDialog';
+import type { ReportPropertiesFormProps } from '@/components/panels/ReportPropertiesForm';
 import { TablixFiltersDialog } from '@/components/panels/TablixFiltersDialog';
 import { TextEditorDialog } from '@/components/panels/TextEditorDialog';
 import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog';
@@ -26,22 +26,19 @@ export interface GroupPropertiesRequest {
   member: TablixMemberDto;
 }
 
-export interface DocumentDialogsProps {
+export interface DocumentDialogsProps extends Pick<
+  ReportPropertiesFormProps,
+  | 'onSetPageSize'
+  | 'onSetPageMargins'
+  | 'onSetRegionHeight'
+  | 'onSetSectionWidth'
+  | 'onSetHeaderFooterOptions'
+  | 'onSetRegionPresent'
+  | 'onSetReportCode'
+> {
   projection: ProjectionDto | null;
   propertiesOpen: boolean;
   onPropertiesOpenChange: (open: boolean) => void;
-  onSetPageSize: (width: Length, height: Length) => void;
-  onSetPageMargins: (margins: { top: Length; bottom: Length; left: Length; right: Length }) => void;
-  onSetRegionHeight: (region: 'pageHeader' | 'pageFooter' | 'body', height: Length) => void;
-  /** Ancho de la sección (`ReportSection > Width`). */
-  onSetSectionWidth: (width: Length) => void;
-  onSetHeaderFooterOptions: (
-    region: 'pageHeader' | 'pageFooter',
-    options: { printOnFirstPage?: boolean; printOnLastPage?: boolean },
-  ) => void;
-  /** Inserta (`true`) o quita (`false`) la banda de página. */
-  onSetRegionPresent: (region: 'pageHeader' | 'pageFooter', present: boolean) => void;
-  onSetReportCode: (code: string) => void;
   /** Textbox en edición (editor de texto); `undefined` = cerrado. */
   editingText: TextboxDto | undefined;
   onEditingTextOpenChange: (open: boolean) => void;

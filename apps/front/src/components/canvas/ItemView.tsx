@@ -37,6 +37,19 @@ interface MovableNode {
   y(value: number): void;
 }
 
+/** Lo que reciben los contenidos con items anidados (rectángulo y Tablix). */
+interface NestedContentProps {
+  onSelect?: (id: string | null, additive?: boolean) => void;
+  onMoveTo?: (id: string, top: Length, left: Length, drop?: DropInfo) => void;
+  onResizeColumn?: (id: string, column: number, width: Length) => void;
+  onResizeRow?: (id: string, row: number, height: Length) => void;
+  selectedCell?: SelectedCell | null;
+  onSelectCell?: (cell: SelectedCell, extend?: boolean, toggle?: boolean) => void;
+  originX: number;
+  originY: number;
+  cull: VisibleRect | null;
+}
+
 interface NodeGroupProps {
   itemId: string;
   x: number;
@@ -567,16 +580,7 @@ function RectangleContent({
   item: RectangleDto;
   width: number;
   height: number;
-  onSelect?: (id: string | null, additive?: boolean) => void;
-  onMoveTo?: (id: string, top: Length, left: Length, drop?: DropInfo) => void;
-  onResizeColumn?: (id: string, column: number, width: Length) => void;
-  onResizeRow?: (id: string, row: number, height: Length) => void;
-  selectedCell?: SelectedCell | null;
-  onSelectCell?: (cell: SelectedCell, extend?: boolean, toggle?: boolean) => void;
-  originX: number;
-  originY: number;
-  cull: VisibleRect | null;
-}): ReactNode {
+} & NestedContentProps): ReactNode {
   return (
     <>
       {/* fill transparente (no undefined): sin fill, el área no es clicable. */}
@@ -803,16 +807,7 @@ function TablixContent({
 }: {
   item: TablixDto;
   selected?: boolean;
-  onSelect?: (id: string | null, additive?: boolean) => void;
-  onMoveTo?: (id: string, top: Length, left: Length, drop?: DropInfo) => void;
-  onResizeColumn?: (id: string, column: number, width: Length) => void;
-  onResizeRow?: (id: string, row: number, height: Length) => void;
-  selectedCell?: SelectedCell | null;
-  onSelectCell?: (cell: SelectedCell, extend?: boolean, toggle?: boolean) => void;
-  originX: number;
-  originY: number;
-  cull: VisibleRect | null;
-}): ReactNode {
+} & NestedContentProps): ReactNode {
   const layout = tablixLayout(item);
   const totalWidth = layout.width * PX_PER_CM;
   const totalHeight = layout.height * PX_PER_CM;

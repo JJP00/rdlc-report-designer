@@ -44,42 +44,35 @@ export type ScopeRef = z.infer<typeof scopeRefSchema>;
 
 /* --------------------------- Nuevos items ------------------------------- */
 
+/** Campos comunes a todo item nuevo: nombre opcional y caja. */
+const newItemBoxShape = {
+  name: z.string().optional(),
+  top: lengthSchema,
+  left: lengthSchema,
+  width: lengthSchema,
+  height: lengthSchema,
+};
+
 export const newItemSpecSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('textbox'),
-    name: z.string().optional(),
-    top: lengthSchema,
-    left: lengthSchema,
-    width: lengthSchema,
-    height: lengthSchema,
+    ...newItemBoxShape,
     text: z.string().optional(),
     style: stylePatchSchema.optional(),
   }),
   z.object({
     kind: z.literal('rectangle'),
-    name: z.string().optional(),
-    top: lengthSchema,
-    left: lengthSchema,
-    width: lengthSchema,
-    height: lengthSchema,
+    ...newItemBoxShape,
     style: stylePatchSchema.optional(),
   }),
   z.object({
     kind: z.literal('line'),
-    name: z.string().optional(),
-    top: lengthSchema,
-    left: lengthSchema,
-    width: lengthSchema,
-    height: lengthSchema,
+    ...newItemBoxShape,
     style: stylePatchSchema.optional(),
   }),
   z.object({
     kind: z.literal('image'),
-    name: z.string().optional(),
-    top: lengthSchema,
-    left: lengthSchema,
-    width: lengthSchema,
-    height: lengthSchema,
+    ...newItemBoxShape,
     style: stylePatchSchema.optional(),
   }),
   /**
@@ -90,11 +83,7 @@ export const newItemSpecSchema = z.discriminatedUnion('kind', [
    */
   z.object({
     kind: z.literal('tablix'),
-    name: z.string().optional(),
-    top: lengthSchema,
-    left: lengthSchema,
-    width: lengthSchema,
-    height: lengthSchema,
+    ...newItemBoxShape,
     style: stylePatchSchema.optional(),
   }),
 ]);
