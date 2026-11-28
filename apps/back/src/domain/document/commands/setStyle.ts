@@ -8,10 +8,11 @@ import type {
 } from '@rdlc-designer/contracts';
 import { left, right, type Either } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
-import { childOrCreate, insertCanonical, readLength, writeLength } from '../geometry/geometry.js';
+import { childOrCreate, insertCanonical, readLength } from '../geometry/geometry.js';
 import { formatLength, parseLength, type Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
 import type { CommandContext, CommandOutcome, DomainCommand } from './CommandContext.js';
+import { writeLengthUndoable } from './nodeChanges.js';
 
 export type SetStyleCommand = Extract<RdlcCommand, { cmd: 'setStyle' }>;
 
@@ -67,7 +68,7 @@ const SUPPORTED_KEYS = new Set<string>([
 /**
  * Estilo del item (`<Style>` del Textbox/Rectangle/…): fuente, colores,
  * alineación, padding, viñetas… Solo se escriben los campos presentes en el
- * parche; el inverso guarda los valores anteriores de esos mismos campos.
+ * parche; el inverso devuelve el texto anterior de cada tag que se toca.
  *
  * Precedencia RDL: run > párrafo > item. Escribir en el item no basta si un
  * párrafo o un run ya declara esa propiedad (lo sombrea), así que el comando
@@ -127,13 +128,9 @@ export function applyStyleToNode(
   let style = node.child('Style');
   if (writesSomething(stylePatch) && !style) style = childOrCreate(node, 'Style');
 
-  const { previous, removed, changes } = style
+  const { removed, changes } = style
     ? writeStylePatch(style, stylePatch, indexesOf)
-    : {
-        previous: {} as StylePatch,
-        removed: [] as RemovedStyleNode[],
-        changes: [] as DomainCommand[],
-      };
+    : { removed: [] as RemovedStyleNode[], changes: [] as DomainCommand[] };
   if (listStyle !== undefined) writeListStyle(node, listStyle, changes, removed, indexesOf);
 
   if (textAlign !== undefined) {
@@ -178,22 +175,16 @@ export function applyStyleToNode(
     textAlign !== undefined;
 
   return right({
-    // Orden de los inversos: el journal los aplica al revés, así que el último
-    // es el primero en deshacerse. Si el comando creó el `<Style>` (el item no
-    // lo tenía), al final del undo se quita para volver a los bytes originales.
-    //
-    // `setStyle(previous)` va **después** de `restored` en la lista y, por
-    // tanto, se aplica antes al deshacer: primero vuelve el estilo del item (con
-    // su sincronización de overrides a los valores previos) y luego los
-    // overrides originales de párrafos y runs, que quedan byte a byte como
-    // estaban. Al revés, la sincronización del `setStyle` inverso pisaría el
-    // override restaurado (p. ej. el run a 8pt volvía a 10pt).
+    // Orden de los inversos: el journal los aplica al revés. Primero se
+    // deshace cada escritura, de la última a la primera; después se reinserta lo
+    // quitado y, si el comando creó el `<Style>`, se quita. Cada inverso
+    // apunta al nodo que se tocó: un `setStyle` con los valores anteriores
+    // reformatearía el texto y pisaría overrides que el comando no cambió.
     inverse: [
       ...(style && !styleExisted ? [{ cmd: 'removeNode', node: style } as const] : []),
       ...reinsert,
-      ...restored,
-      { cmd: 'setStyle', id: command.id, style: previous },
       ...changes,
+      ...restored,
     ],
     // El item no se toca cuando el formato va a los runs: `applied` no puede
     // expresar el resultado, pero el front refresca la proyección.
@@ -252,8 +243,7 @@ function writesSomething(value: unknown): boolean {
 
 /**
  * Aplica un parche al `<Style>`. Devuelve:
- * - `previous`: valores anteriores de los campos que **existían** (para el
- *   inverso; `null` = el tag no existía).
+ * - `changes`: el inverso de cada escritura (texto anterior o tag creado).
  * - `removed`: nodos borrados por un valor `null`, con su índice, para poder
  *   reinsertarlos tal cual (quitar y volver a crear perdería el orden original).
  *
@@ -265,8 +255,7 @@ export function writeStylePatch(
   style: RdlcNode,
   patch: StylePatch,
   indexesOf: OriginalIndexes = createOriginalIndexes(),
-): { previous: StylePatch; removed: RemovedStyleNode[]; changes: DomainCommand[] } {
-  const previous: StylePatch = {};
+): { removed: RemovedStyleNode[]; changes: DomainCommand[] } {
   const removed: RemovedStyleNode[] = [];
   const changes: DomainCommand[] = [];
 
@@ -279,7 +268,6 @@ export function writeStylePatch(
 
     if (key === 'padding') {
       const sides = (value ?? {}) as Record<string, Length | null | undefined>;
-      const prevPadding: Record<string, Length | null> = {};
       for (const side of PADDING_SIDES) {
         const sideValue = value === null ? null : sides[side.key];
         if (sideValue === undefined) continue;
@@ -287,11 +275,7 @@ export function writeStylePatch(
           removeTag(style, side.tag);
           continue;
         }
-        prevPadding[side.key] = readLength(style, side.tag) ?? null;
-        writeLength(style, side.tag, sideValue);
-      }
-      if (Object.keys(prevPadding).length > 0) {
-        previous.padding = prevPadding as StylePatch['padding'];
+        changes.push(writeLengthUndoable(style, side.tag, sideValue));
       }
       continue;
     }
@@ -310,16 +294,14 @@ export function writeStylePatch(
     }
 
     if (key === 'fontSize') {
-      previous.fontSize = readLength(style, 'FontSize') ?? null;
-      writeLength(style, 'FontSize', value as Length);
+      changes.push(writeLengthUndoable(style, 'FontSize', value as Length));
       continue;
     }
 
-    (previous as Record<string, unknown>)[key] = style.child(tag)?.text() ?? null;
-    setChildText(style, tag, String(value));
+    changes.push(...writeTag(style, tag, String(value)));
   }
 
-  return { previous, removed, changes };
+  return { removed, changes };
 }
 
 /**
@@ -406,15 +388,6 @@ function writeBorderChild(
   changes.push({ cmd: 'removeNode', node: created });
 }
 
-function setChildText(style: RdlcNode, tagName: string, value: string): void {
-  const existing = style.child(tagName);
-  if (existing) {
-    existing.setText(value);
-    return;
-  }
-  insertCanonical(style, tagName, style.createElement(tagName, value));
-}
-
 /* --------------------- overrides de párrafos y runs --------------------- */
 
 /**
@@ -487,7 +460,7 @@ function shadowedTags(patch: StylePatch): string[] {
 
     if (key === 'padding') {
       for (const side of PADDING_SIDES) {
-        if ((value as Record<string, unknown>)[side.key] !== undefined) tags.add(side.tag);
+        if ((value as Record<string, unknown>)[side.key] != null) tags.add(side.tag);
       }
       continue;
     }

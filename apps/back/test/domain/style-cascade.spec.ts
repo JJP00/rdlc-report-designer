@@ -660,14 +660,13 @@ describe('setStyle · ficheros poco habituales', () => {
 });
 
 /*
- * Bug sin corregir: el undo de `setStyle` es un `setStyle(anterior)` que vuelve a
+ * Regresión: el undo de `setStyle` era un `setStyle(anterior)` que volvía a
  * sincronizar los overrides. Un run o párrafo que YA tenía el valor nuevo no
- * generó inverso en la ida, así que al deshacer se queda con el valor anterior
- * del item: el undo cambia formato que el comando no tocó.
- * Quitar `.fails` al corregirlo; el test debe pasar entonces.
+ * generaba inverso en la ida, así que al deshacer se quedaba con el valor
+ * anterior del item.
  */
-describe('setStyle · bug: el undo pisa overrides que ya tenían el valor nuevo', () => {
-  it.fails.each<[string, string, StylePatch]>([
+describe('setStyle · el undo respeta los overrides que ya tenían el valor nuevo', () => {
+  it.each<[string, string, StylePatch]>([
     [
       'run',
       textbox(
@@ -695,16 +694,14 @@ describe('setStyle · bug: el undo pisa overrides que ya tenían el valor nuevo'
 });
 
 /*
- * Bug sin corregir: el valor anterior se lee interpretado (`readLength` o
- * `text() ?? null`) en vez de guardar el nodo. Al deshacer, una longitud que es
- * una expresión o un `<Color />` vacío se BORRAN, y `12.0pt` vuelve como `12pt`
- * (`writeStylePatch` en setStyle.ts).
- * Quitar `.fails` al corregirlo; el test debe pasar entonces.
+ * Regresión: el valor anterior se leía interpretado en vez de guardar su texto.
+ * Al deshacer, una longitud que era una expresión o un `<Color />` vacío se
+ * BORRABAN, y `12.0pt` volvía como `12pt`.
  */
-describe('setStyle · bug: el undo no restaura el texto anterior tal cual', () => {
+describe('setStyle · el undo restaura el texto anterior tal cual', () => {
   const size = { value: 9, unit: 'pt' } as const;
 
-  it.fails.each<[string, string, StylePatch]>([
+  it.each<[string, string, StylePatch]>([
     ['FontSize con expresión', '<FontSize>=Fields!S.Value</FontSize>', { fontSize: size }],
     ['FontSize escrito 12.0pt', '<FontSize>12.0pt</FontSize>', { fontSize: size }],
     [
@@ -724,13 +721,11 @@ describe('setStyle · bug: el undo no restaura el texto anterior tal cual', () =
 });
 
 /*
- * Bug menor sin corregir: `shadowedTags` promete «solo las claves con valor»,
- * pero `padding: { left: null }` cuenta como valor. Un parche que solo quita
- * padding escribe además las fuentes del item en los runs.
- * Quitar `.fails` al corregirlo; el test debe pasar entonces.
+ * Regresión: `padding: { left: null }` contaba como valor, y un parche que solo
+ * quitaba padding escribía además las fuentes del item en los runs.
  */
-describe('setStyle · bug: quitar un lado de padding escribe fuentes en los runs', () => {
-  it.fails('el run se queda como estaba', () => {
+describe('setStyle · quitar un lado de padding no escribe fuentes en los runs', () => {
+  it('el run se queda como estaba', () => {
     const { ctx } = open(
       textbox(
         paragraph(run('a')),
