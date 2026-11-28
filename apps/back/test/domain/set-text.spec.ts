@@ -88,16 +88,54 @@ describe('regresión: escribir texto en un elemento autocerrado se pierde al ser
   });
 });
 
+describe('setText · lectura de entidades y CDATA', () => {
+  // El undo byte-exacto no basta para comprobar esto: restaura los bytes aunque
+  // el valor se lea mal.
+  it.each([
+    ['con nombre', '&quot;a&quot; &amp; &lt;b&gt; &apos;', '"a" & <b> \''],
+    ['numérica decimal', 'Caf&#233;', 'Café'],
+    ['numérica hexadecimal', '1&#xA;2&#x1F600;', '1\n2\u{1F600}'],
+    ['ya escapada (una sola pasada)', '&amp;#65;', '&#65;'],
+    ['fuera de rango, que se deja igual', '&#1114112;', '&#1114112;'],
+    ['desconocida, que se deja igual', '&nbsp;', '&nbsp;'],
+    ['en CDATA', '<![CDATA[a < b &amp; c]]>', 'a < b &amp; c'],
+    ['en CDATA indentado', '\n  <![CDATA[x]]>\n', 'x'],
+    ['texto y CDATA mezclados', 'a<![CDATA[b]]>c', 'abc'],
+    ['partido por un comentario', 'a<!-- n -->b', 'ab'],
+  ])('entidad o texto %s', (_title, raw, expected) => {
+    const { ctx } = open(textbox(`<Value>${raw}</Value>`));
+    const value = ctx.index
+      .get('T')
+      ?.child('Paragraphs')
+      ?.child('Paragraph')
+      ?.child('TextRuns')
+      ?.child('TextRun')
+      ?.child('Value');
+
+    expect(value?.text()).toBe(expected);
+  });
+
+  it.each([
+    ['en CDATA indentado', '\n  <![CDATA[x]]>\n', '<Value>otro</Value>'],
+    ['partido por un comentario', 'a<!-- n -->b', '<Value>otro<!-- n --></Value>'],
+  ])('sustituye entero un texto %s y el undo lo devuelve', (_title, raw, written) => {
+    const { source, doc, ctx } = open(textbox(`<Value>${raw}</Value>`));
+
+    const applied = applyCommand(ctx, { cmd: 'setText', id: 'T', p: 0, r: 0, value: 'otro' });
+    if (applied.isLeft()) throw new Error(applied.value.reason);
+    expect(adapter.serialize(doc)).toContain(written);
+
+    expect(undoAll(ctx, applied.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+});
+
 /*
- * Bug sin corregir (infraestructura, `TrueFormatNode.text`/`setText` sobre
- * xml-trueformat): el inverso guarda el texto interpretado y lo vuelve a
- * escapar. `&quot;` vuelve como `"` (mismo contenido, otros bytes) y, peor, las
- * referencias numéricas no se decodifican: `&#233;` vuelve como `&amp;#233;`,
- * es decir, el undo CAMBIA el texto del informe.
- * Quitar `.fails` al corregirlo; el test debe pasar entonces.
+ * Regresión: el inverso guardaba el texto interpretado y lo volvía a escapar
+ * (`&quot;` volvía como `"`; `&#233;`, sin decodificar, como `&amp;#233;`).
  */
-describe('bug: el undo no restaura textos con entidades XML', () => {
-  it.fails.each([
+describe('regresión: el undo restaura textos con entidades XML', () => {
+  it.each([
     ['&quot;', '=&quot;Total&quot;'],
     ['referencia numérica', 'Caf&#233;'],
   ])('%s: setText + undo es byte-exacto', (_title, raw) => {

@@ -18,7 +18,7 @@ export interface RdlcNode {
   child(tagName: string): RdlcNode | undefined;
   /** Hijos elemento, opcionalmente filtrados por tag. */
   children(tagName?: string): RdlcNode[];
-  /** Texto directo del elemento (primer nodo de texto), sin escapar. */
+  /** Texto directo del elemento (texto y CDATA), sin escapar. */
   text(): string | undefined;
 
   /* --------------------------- escritura -------------------------- */

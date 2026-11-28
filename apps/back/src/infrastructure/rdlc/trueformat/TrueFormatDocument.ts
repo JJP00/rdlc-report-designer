@@ -9,6 +9,8 @@ import {
 } from 'xml-trueformat';
 import type { RdlcDocument, RdlcNode } from '../../../domain/document/tree/RdlcNode.js';
 
+type XmlChildNode = XmlElement['children'][number];
+
 /**
  * Implementación del árbol de dominio sobre `xml-trueformat`.
  *
@@ -30,6 +32,13 @@ export class TrueFormatDocument implements RdlcDocument {
 
   /** Espacio previo a `/>` de los autocerrados que se expandieron al escribirles texto. */
   readonly selfClosingSpacing = new WeakMap<XmlElement, string>();
+
+  /**
+   * Contenido original de los elementos cuyo texto se ha reescrito. Volver a
+   * escribir el valor que tenían (undo) devuelve sus bytes: entidades como
+   * `&quot;` o `&#233;` y bloques CDATA no se pueden deducir del valor.
+   */
+  readonly originalText = new WeakMap<XmlElement, { value: string; nodes: XmlChildNode[] }>();
 
   /**
    * Indentación (`XmlText`) que precedía a un elemento al desconectarlo. Al
@@ -99,8 +108,7 @@ export class TrueFormatNode implements RdlcNode {
   }
 
   text(): string | undefined {
-    const textNode = this.el.children.find((child): child is XmlText => child instanceof XmlText);
-    return textNode?.unescapeText();
+    return readElementText(this.el);
   }
 
   /* --------------------------- escritura -------------------------- */
@@ -115,12 +123,16 @@ export class TrueFormatNode implements RdlcNode {
     // como hacen los ficheros de BC; así los comandos son byte-fieles al
     // deshacer textos con comillas (p. ej. el bloque <Code> VB).
     const escaped = escapeXmlText(value);
-    const textNode = this.el.children.find((child): child is XmlText => child instanceof XmlText);
+    this.rememberOriginalText();
     // Un elemento autocerrado no serializa a sus hijos: sin expandirlo, el texto
     // se vería en memoria pero **no llegaría al fichero** guardado.
     if (this.el.selfClosing && escaped !== '') this.expandForText();
-    if (textNode) textNode.text = escaped;
-    else this.el.children.push(new XmlText(escaped));
+    const original = this.doc.originalText.get(this.el);
+    if (original?.value === value && isLeaf(this.el)) {
+      this.replaceContent(original.nodes.map(cloneNode));
+    } else {
+      this.replaceContent([new XmlText(escaped)]);
+    }
     if (escaped === '') this.collapseEmptiedText();
     this.doc.markDirty();
   }
@@ -217,6 +229,34 @@ export class TrueFormatNode implements RdlcNode {
     this.el.addChild(index, indent, node.el);
   }
 
+  /** Guarda, antes de la primera escritura, los bytes que tenía el texto. */
+  private rememberOriginalText(): void {
+    if (this.doc.originalText.has(this.el) || !isLeaf(this.el)) return;
+    const value = readElementText(this.el);
+    if (value === undefined || value === '') return;
+    this.doc.originalText.set(this.el, { value, nodes: this.el.children.map(cloneNode) });
+  }
+
+  /**
+   * Sustituye el contenido de texto. En una hoja se reemplaza entero (texto y
+   * CDATA; los comentarios se conservan); si no, solo el primer `XmlText`.
+   */
+  private replaceContent(nodes: XmlChildNode[]): void {
+    const children = this.el.children;
+    if (!isLeaf(this.el)) {
+      const index = children.findIndex((child) => child instanceof XmlText);
+      if (index === -1) children.push(...nodes);
+      else children.splice(index, 1, ...nodes);
+      return;
+    }
+    // El original restaurado ya trae sus comentarios.
+    const restored = nodes.some((node) => node instanceof XmlComment);
+    const first = children.findIndex(isCharacterData);
+    const kept = restored ? [] : children.filter((child) => !isCharacterData(child));
+    const at = first === -1 ? kept.length : first;
+    children.splice(0, children.length, ...kept.slice(0, at), ...nodes, ...kept.slice(at));
+  }
+
   /** `<Value />` → `<Value>…</Value>`, recordando cómo estaba para el undo. */
   private expandForText(): void {
     this.markExpanded();
@@ -262,6 +302,55 @@ export class TrueFormatNode implements RdlcNode {
   }
 }
 
+/**
+ * Texto de un elemento ya interpretado: entidades (con nombre y numéricas) y
+ * CDATA. Con CDATA, el espacio que lo rodea es indentación, no contenido. En un
+ * elemento con hijos se devuelve su primer nodo de texto.
+ */
+export function readElementText(el: XmlElement): string | undefined {
+  if (!isLeaf(el)) {
+    const first = el.children.find((child): child is XmlText => child instanceof XmlText);
+    return first && decodeXmlText(first.text);
+  }
+  const hasCData = el.children.some((child) => child instanceof XmlCData);
+  const parts: string[] = [];
+  for (const child of el.children) {
+    if (child instanceof XmlCData) parts.push(child.cdata);
+    else if (child instanceof XmlText && !(hasCData && child.isWhitespace())) {
+      parts.push(decodeXmlText(child.text));
+    }
+  }
+  return parts.length === 0 ? undefined : parts.join('');
+}
+
+function isLeaf(el: XmlElement): boolean {
+  return !el.children.some((child) => child instanceof XmlElement);
+}
+
+function isCharacterData(node: XmlChildNode): boolean {
+  return node instanceof XmlText || node instanceof XmlCData;
+}
+
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
+/** En una sola pasada: `&amp;#65;` es el texto `&#65;`, no una `A`. */
+function decodeXmlText(raw: string): string {
+  return raw.replace(
+    /&(?:(amp|lt|gt|quot|apos)|#(\d+)|#x([0-9a-fA-F]+));/g,
+    (match, name: string | undefined, decimal: string | undefined, hex: string | undefined) => {
+      if (name !== undefined) return NAMED_ENTITIES[name]!;
+      const code = decimal !== undefined ? Number(decimal) : Number.parseInt(hex!, 16);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    },
+  );
+}
+
 /** Escapa lo imprescindible en un nodo de texto (deja `"` y `'` crudas). */
 function escapeXmlText(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -289,15 +378,17 @@ function cloneElement(source: XmlElement): XmlElement {
         attribute.hasValue,
       ),
   );
-  copy.children = source.children.map((child) => {
-    if (child instanceof XmlElement) return cloneElement(child);
-    if (child instanceof XmlText) return new XmlText(child.text);
-    if (child instanceof XmlComment) return new XmlComment(child.comment);
-    if (child instanceof XmlCData) return new XmlCData(child.cdata);
-    if (child instanceof XmlProcessing) {
-      return new XmlProcessing(child.target, child.wsAfterTarget, child.data);
-    }
-    return child;
-  });
+  copy.children = source.children.map(cloneNode);
   return copy;
+}
+
+function cloneNode(node: XmlChildNode): XmlChildNode {
+  if (node instanceof XmlElement) return cloneElement(node);
+  if (node instanceof XmlText) return new XmlText(node.text);
+  if (node instanceof XmlComment) return new XmlComment(node.comment);
+  if (node instanceof XmlCData) return new XmlCData(node.cdata);
+  if (node instanceof XmlProcessing) {
+    return new XmlProcessing(node.target, node.wsAfterTarget, node.data);
+  }
+  return node;
 }

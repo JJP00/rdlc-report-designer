@@ -20,10 +20,10 @@ import type {
   TablixSortDto,
   TextboxDto,
 } from '@rdlc-designer/contracts';
-import { XmlElement, XmlText } from 'xml-trueformat';
+import { XmlElement } from 'xml-trueformat';
 import type { RdlcProjectionPort } from '../../application/ports/out/RdlcProjectionPort.js';
 import type { RdlcDocument } from '../../domain/document/tree/RdlcNode.js';
-import { TrueFormatDocument } from './trueformat/TrueFormatDocument.js';
+import { readElementText, TrueFormatDocument } from './trueformat/TrueFormatDocument.js';
 
 /**
  * F0/F1 — Proyección leyendo el modelo de `xml-trueformat`.
@@ -894,9 +894,7 @@ function isItemPageBreak(value: string | undefined): value is ItemPageBreak {
 /* ------------------------------- helpers --------------------------------- */
 
 function textOf(el: XmlElement | undefined): string | undefined {
-  if (!el) return undefined;
-  const textNode = el.children.find((c): c is XmlText => c instanceof XmlText);
-  return textNode?.unescapeText();
+  return el && readElementText(el);
 }
 
 /** Longitud declarada; `undefined` si el elemento no la trae (no lo confundas con 0). */

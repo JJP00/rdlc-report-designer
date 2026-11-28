@@ -1133,10 +1133,10 @@ describe('grupos · fidelidad del texto original', () => {
     expression: '=2',
   };
 
-  // BUG (`TrueFormatDocument.text()`/`setText`): el undo guarda el texto leído y
-  // lo vuelve a escapar. Un `&quot;` vuelve como `"`; una referencia numérica no
-  // se decodifica y vuelve como `&amp;#xA;`, que **cambia la expresión**.
-  it.fails.each(['=&quot;a&quot;', '=1&#xA;+2'])(
+  // Regresión: el undo guardaba el texto leído y lo volvía a escapar. Un
+  // `&quot;` volvía como `"`; una referencia numérica no se decodificaba y volvía
+  // como `&amp;#xA;`, que **cambiaba la expresión**.
+  it.each(['=&quot;a&quot;', '=1&#xA;+2'])(
     'deshacer una expresión escrita como %s recupera los bytes originales',
     (raw) => {
       const fixture = openXml(withRaw(raw));
@@ -1147,9 +1147,9 @@ describe('grupos · fidelidad del texto original', () => {
     },
   );
 
-  // BUG (`TrueFormatDocument.setText`): con el texto en un CDATA, el valor nuevo
-  // se añade detrás y la expresión queda `=1=2`.
-  it.fails('editar una expresión escrita en CDATA la sustituye, no la concatena', () => {
+  // Regresión: con el texto en un CDATA, el valor nuevo se añadía detrás y la
+  // expresión quedaba `=1=2`.
+  it('editar una expresión escrita en CDATA la sustituye, no la concatena', () => {
     const fixture = openXml(withRaw('<![CDATA[=1]]>'));
     applied(fixture.ctx, toTwo);
 
