@@ -82,12 +82,10 @@ describe('lintDocument', () => {
   });
 
   /*
-   * Bug sin corregir: `documentPositions` (lint/lintDocument.ts) guarda items y
-   * bloque `Code` bajo la misma clave. Con un item llamado «Code», los hallazgos
-   * del bloque toman la posición del item y dejan de salir en orden de documento.
-   * Quitar `.fails` al corregirlo; el test debe pasar entonces.
+   * Regresión: items y bloque `Code` se guardaban bajo la misma clave. Con un item
+   * llamado «Code», los hallazgos del bloque tomaban la posición del item.
    */
-  it.fails('bug: un item «Code» y el bloque Code salen en orden de documento', () => {
+  it('un item «Code» y el bloque Code salen en orden de documento', () => {
     const root = rawReport(
       `${bodySection(textbox('Code', '=Fields!Gone.Value'))}<Code>Sub F(</Code>`,
     );

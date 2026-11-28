@@ -64,14 +64,11 @@ describe('expressionRefs', () => {
 });
 
 /*
- * Bug sin corregir: el tokenizador (`expressionRefs`, lint/expressions.ts) corta
- * los identificadores en el primer carácter no ASCII (`\w`). Los nombres RDL son
- * identificadores CLS y admiten letras Unicode: `Fields!Año` se lee como `A` y el
- * lint informa de un campo inexistente que el informe nunca referencia.
- * Quitar `.fails` al corregirlo; el test debe pasar entonces.
+ * Regresión: el tokenizador cortaba los nombres en la primera letra no ASCII y
+ * el lint informaba de un campo inexistente que el informe nunca referencia.
  */
-describe('expressionRefs · bug: nombres con letras no ASCII', () => {
-  it.fails.each([
+describe('expressionRefs · nombres con letras no ASCII', () => {
+  it.each([
     ['=Fields!Año.Value', [['field', 'Año']]],
     ['=ReportItems!Größe.Value', [['reportItem', 'Größe']]],
   ])('%s conserva el nombre completo', (source, expected) => {

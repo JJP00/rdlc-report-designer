@@ -25,32 +25,39 @@ const SEVERITY_RANK: Record<LintSeverity, number> = { error: 0, warning: 1, hint
  * `root` es la raíz `<Report>`. Aquí se componen las reglas de `rules/`.
  */
 export function lintDocument(root: RdlcNode): LintFinding[] {
-  const position = documentPositions(root);
+  const positions = documentPositions(root);
   const findings = RULES.flatMap((rule) => rule(root));
 
   return findings.sort(
     (a, b) =>
       SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
-      positionOf(a, position) - positionOf(b, position),
+      positionOf(a, positions) - positionOf(b, positions),
   );
 }
 
-/**
- * Orden de documento de cada item (por su `Name`) y del bloque `Code`. Los
- * hallazgos sin item ni `Code` (raros) van al final.
- */
-function documentPositions(root: RdlcNode): Map<string, number> {
-  const position = new Map<string, number>();
-  allElements(root).forEach((node, index) => {
-    if (node.tagName === 'Code' && !position.has('Code')) position.set('Code', index);
-    if (!REPORT_ITEM_TAGS.has(node.tagName)) return;
-    const name = node.attribute('Name');
-    if (name && !position.has(name)) position.set(name, index);
-  });
-  return position;
+/** Orden de documento de cada item (por su `Name`) y del bloque `Code`. */
+interface DocumentPositions {
+  items: Map<string, number>;
+  // Aparte de los items: uno puede llamarse «Code».
+  code: number | undefined;
 }
 
-function positionOf(finding: LintFinding, position: Map<string, number>): number {
-  const key = finding.itemId ?? finding.location;
-  return (key !== undefined ? position.get(key) : undefined) ?? Number.MAX_SAFE_INTEGER;
+function documentPositions(root: RdlcNode): DocumentPositions {
+  const items = new Map<string, number>();
+  let code: number | undefined;
+  allElements(root).forEach((node, index) => {
+    if (node.tagName === 'Code') code ??= index;
+    if (!REPORT_ITEM_TAGS.has(node.tagName)) return;
+    const name = node.attribute('Name');
+    if (name && !items.has(name)) items.set(name, index);
+  });
+  return { items, code };
+}
+
+/** Los hallazgos sin item ni `Code` (raros) van al final. */
+function positionOf(finding: LintFinding, positions: DocumentPositions): number {
+  let found: number | undefined;
+  if (finding.itemId !== undefined) found = positions.items.get(finding.itemId);
+  else if (finding.location === 'Code') found = positions.code;
+  return found ?? Number.MAX_SAFE_INTEGER;
 }

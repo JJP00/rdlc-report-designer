@@ -75,6 +75,10 @@ export function collectExpressions(root: RdlcNode): ExpressionSite[] {
   return sites;
 }
 
+/** Identificadores VB: admiten cualquier letra Unicode (`Año`, `Größe`). */
+const IDENTIFIER_START = /[\p{L}\p{Nl}_]/u;
+const IDENTIFIER_PART = /[\p{L}\p{Nl}\p{M}\p{Nd}\p{Pc}]/u;
+
 /** Referencia `Fields!X` o `ReportItems!X` dentro de una expresión. */
 export interface ExpressionRef {
   kind: 'field' | 'reportItem';
@@ -113,9 +117,9 @@ export function expressionRefs(source: string): ExpressionRef[] {
       continue;
     }
 
-    if (/[A-Za-z_]/.test(ch)) {
+    if (IDENTIFIER_START.test(ch)) {
       let end = i;
-      while (end < source.length && /\w/.test(source.charAt(end))) end++;
+      while (end < source.length && IDENTIFIER_PART.test(source.charAt(end))) end++;
       const ident = source.slice(i, end);
 
       if (source.charAt(end) === '!' && (ident === 'Fields' || ident === 'ReportItems')) {
@@ -129,7 +133,7 @@ export function expressionRefs(source: string): ExpressionRef[] {
           }
         } else {
           let stop = next;
-          while (stop < source.length && /\w/.test(source.charAt(stop))) stop++;
+          while (stop < source.length && IDENTIFIER_PART.test(source.charAt(stop))) stop++;
           name = source.slice(next, stop);
           next = stop;
         }
