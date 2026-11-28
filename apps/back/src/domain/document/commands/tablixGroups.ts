@@ -877,7 +877,8 @@ function groupNameBase(expression: string): string {
   const cleaned = raw
     .replace(/^[\s=]+/, '')
     .replace(/[^\w]+/g, '_')
-    .replace(/^_+|_+$/g, '')
+    // El lookbehind evita reintentar desde cada `_` de una racha (coste cuadrático).
+    .replace(/^_+|(?<!_)_+$/g, '')
     .slice(0, 48);
   return cleaned === '' ? 'Group' : cleaned;
 }

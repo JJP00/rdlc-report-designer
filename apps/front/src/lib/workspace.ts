@@ -231,7 +231,9 @@ export function normalizePath(
   caseInsensitive = isCaseInsensitivePathPlatform(),
 ): string {
   const collapsed = path.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
-  const trimmed = collapsed.length > 1 ? collapsed.replace(/\/+$/, '') : collapsed;
+  // Tras colapsar queda como mucho una barra final.
+  const trimmed =
+    collapsed.length > 1 && collapsed.endsWith('/') ? collapsed.slice(0, -1) : collapsed;
   return caseInsensitive ? trimmed.toLowerCase() : trimmed;
 }
 

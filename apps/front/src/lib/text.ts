@@ -32,7 +32,7 @@ export function runDisplayText(run: Pick<TextRunDto, 'value' | 'label'>): string
  * `=Fields!Nombre.Value` o `=Parameters!Nombre.Value` (espacios opcionales y
  * `.Value` opcional).
  */
-const SIMPLE_REFERENCE = /^=\s*(?:Fields|Parameters)!([A-Za-z_][A-Za-z0-9_]*)\s*(?:\.Value)?\s*$/;
+const SIMPLE_REFERENCE = /^=\s*(?:Fields|Parameters)!([A-Za-z_][A-Za-z0-9_]*)\s*(?:\.Value\s*)?$/;
 
 /** Agregados habituales de BC/SSRS (la comparación no distingue mayúsculas). */
 const AGGREGATE = 'CountDistinct|StDevP|StDev|VarP|Var|First|Last|Sum|Avg|Min|Max|Count';
@@ -45,7 +45,7 @@ const AGGREGATE = 'CountDistinct|StDevP|StDev|VarP|Var|First|Last|Sum|Avg|Min|Ma
  * otras funciones — cae en `[exp]`.
  */
 const SIMPLE_AGGREGATE = new RegExp(
-  `^=\\s*(${AGGREGATE})\\s*\\(\\s*Fields!([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\.Value)?\\s*` +
+  `^=\\s*(${AGGREGATE})\\s*\\(\\s*Fields!([A-Za-z_][A-Za-z0-9_]*)\\s*(?:\\.Value\\s*)?` +
     '(?:,\\s*(?:"(?:[^"]|"")*"|[-+]?\\d+(?:\\.\\d+)?|True|False)\\s*){0,2}\\)\\s*$',
   'i',
 );
