@@ -218,9 +218,9 @@ describe('F1 · auto-crecimiento · contenedores defectuosos e inverso', () => {
     expect(adapter.serialize(doc)).toBe(xml);
   });
 
-  // BUG: el inverso del crecimiento es un `setSize`, que reescribe el tamaño
-  // anterior en formato canónico (`4.00cm` vuelve como `4cm`).
-  it.fails('el undo del crecimiento conserva el texto original del tamaño', () => {
+  // Regresión: el inverso del crecimiento era un `setSize`, que reescribía el
+  // tamaño anterior en formato canónico (`4.00cm` volvía como `4cm`).
+  it('el undo del crecimiento conserva el texto original del tamaño', () => {
     const { xml, doc, ctx } = openRectangle(
       `<Rectangle Name="R"><ReportItems>${CHILD}</ReportItems><Height>3.00cm</Height><Width>4.00cm</Width></Rectangle>`,
     );

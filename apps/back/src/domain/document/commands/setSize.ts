@@ -33,7 +33,7 @@ export function applySetSize(
   const growth = growContainerToFit(node);
 
   return right({
-    inverse: [...restoreSize, ...(growth ? [growth.inverse] : [])],
+    inverse: [...restoreSize, ...(growth?.inverse ?? [])],
     applied: [{ id: command.id, values: { width, height } }, ...(growth ? [growth.applied] : [])],
   });
 }

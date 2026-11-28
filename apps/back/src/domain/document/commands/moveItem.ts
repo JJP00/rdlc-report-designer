@@ -93,7 +93,7 @@ export function applyMoveItem(
   return right({
     inverse: [
       ...(containerCreated ? [{ cmd: 'removeNode', node: container } as const] : []),
-      ...(growth ? [growth.inverse] : []),
+      ...(growth?.inverse ?? []),
       ...inverse,
       moveNode(node, source, sourceIndex),
       // Va el último: al deshacer, el origen vuelve antes que el item.

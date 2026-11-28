@@ -14,7 +14,7 @@ export type SetLocationCommand = Extract<RdlcCommand, { cmd: 'setLocation' }>;
  * - El dominio normaliza la posición para que el item no salga de su región
  *   (invariante: bounds dentro de la página).
  * - Si el item es hijo de un rectángulo con tamaño explícito y se sale de él,
- *   el contenedor **crece** para envolverlo (el inverso incluye ese `setSize`).
+ *   el contenedor **crece** para envolverlo (el inverso también lo encoge).
  */
 export function applySetLocation(
   ctx: CommandContext,
@@ -43,7 +43,7 @@ export function applySetLocation(
   const growth = growContainerToFit(node);
 
   return right({
-    inverse: [...restorePosition, ...(growth ? [growth.inverse] : [])],
+    inverse: [...restorePosition, ...(growth?.inverse ?? [])],
     applied: [
       { id: command.id, values: { top, left: clampedLeft } },
       ...(growth ? [growth.applied] : []),

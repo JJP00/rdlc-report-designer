@@ -162,15 +162,15 @@ describe('F1 · setBounds · undo byte-exacto', () => {
   });
 });
 
-describe('F1 · setBounds · lo que el inverso no recupera', () => {
+describe('F1 · setBounds · undo del texto original', () => {
   const box = (name: string, top: string, left: string, width: string): string =>
     `<Textbox Name="${name}"><Top>${top}</Top><Left>${left}</Left><Height>1cm</Height><Width>${width}</Width></Textbox>`;
 
-  // BUG: el inverso es otro `setBounds` con las medidas **leídas**: las reescribe
-  // en formato canónico (una unidad que no se parsea, como `pc`, vuelve como
-  // `0cm`), las ajusta a la banda y puede hacer crecer el rectángulo. Los
-  // inversos de `setSize`/`setLocation` ya restauran el texto tal cual.
-  it.fails.each([
+  // Regresión: el inverso era otro `setBounds` con las medidas **leídas**: las
+  // reescribía en formato canónico (una unidad que no se sabe leer, como `pc`,
+  // volvía como `0cm`), las ajustaba a la banda y podía hacer crecer el
+  // rectángulo.
+  it.each([
     ['un número no canónico', box('A', '2.50cm', '1cm', '2cm')],
     ['una medida en picas', box('A', '1pc', '1cm', '2cm')],
     ['un item que ya se salía de su banda', box('A', '0cm', '0cm', '20cm')],

@@ -1,10 +1,10 @@
 import type { RdlcCommand } from '@rdlc-designer/contracts';
 import { left, right, type Either } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
-import { clampPosition, clampSize, readLength, writeLengthTracking } from '../geometry/geometry.js';
-import type { RdlcNode } from '../tree/RdlcNode.js';
+import { clampPosition, clampSize } from '../geometry/geometry.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
 import { growContainerToFit } from './growContainer.js';
+import { writeLengthUndoable } from './nodeChanges.js';
 
 export type SetBoundsCommand = Extract<RdlcCommand, { cmd: 'setBounds' }>;
 
@@ -20,41 +20,25 @@ export function applySetBounds(
   const node = ctx.index.get(command.id);
   if (!node) return left(CommandRejectedError.of('itemMissing', { id: command.id }));
 
-  const previous = {
-    top: readLength(node, 'Top') ?? { value: 0, unit: 'cm' },
-    left: readLength(node, 'Left') ?? { value: 0, unit: 'cm' },
-    width: readLength(node, 'Width') ?? { value: 0, unit: 'cm' },
-    height: readLength(node, 'Height') ?? { value: 0, unit: 'cm' },
-  };
-
   const bounds = ctx.index.boundsOf(command.id);
   // Primero la posición (la región manda) y luego el tamaño desde esa posición.
   const position = clampPosition(command.top, command.left, command.width, command.height, bounds);
   const size = clampSize(command.width, command.height, position.top, position.left, bounds);
 
-  // Los items dentro de una celda no declaran geometría: se anota lo que se crea
-  // para que el inverso lo quite (nada de etiquetas nuevas tras deshacer).
-  const created: RdlcNode[] = [];
-  writeLengthTracking(node, 'Top', position.top, created);
-  writeLengthTracking(node, 'Left', position.left, created);
-  writeLengthTracking(node, 'Width', size.width, created);
-  writeLengthTracking(node, 'Height', size.height, created);
+  // El inverso devuelve el texto anterior de cada tag, no las medidas leídas:
+  // reescribirlas cambiaría su formato y perdería las que no se saben leer. Los
+  // tags que no existían (items en una celda) se quitan.
+  const restoreBounds = [
+    writeLengthUndoable(node, 'Top', position.top),
+    writeLengthUndoable(node, 'Left', position.left),
+    writeLengthUndoable(node, 'Width', size.width),
+    writeLengthUndoable(node, 'Height', size.height),
+  ];
 
   const growth = growContainerToFit(node);
 
   return right({
-    inverse: [
-      ...created.map((child) => ({ cmd: 'removeNode', node: child }) as const),
-      {
-        cmd: 'setBounds',
-        id: command.id,
-        top: previous.top,
-        left: previous.left,
-        width: previous.width,
-        height: previous.height,
-      },
-      ...(growth ? [growth.inverse] : []),
-    ],
+    inverse: [...restoreBounds, ...(growth?.inverse ?? [])],
     applied: [
       {
         id: command.id,

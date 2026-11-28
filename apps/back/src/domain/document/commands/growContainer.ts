@@ -1,8 +1,8 @@
-import type { RdlcCommand } from '@rdlc-designer/contracts';
-import type { AppliedEntry } from './CommandContext.js';
-import { readLength, writeLength } from '../geometry/geometry.js';
+import type { AppliedEntry, DomainCommand } from './CommandContext.js';
+import { readLength } from '../geometry/geometry.js';
 import { fromCm, toCm, type Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
+import { writeLengthUndoable } from './nodeChanges.js';
 
 /**
  * Crece el contenedor (rectángulo) para envolver a sus hijos cuando uno se
@@ -15,7 +15,7 @@ import type { RdlcNode } from '../tree/RdlcNode.js';
 
 export interface ContainerGrowth {
   applied: AppliedEntry;
-  inverse: RdlcCommand;
+  inverse: DomainCommand[];
 }
 
 export function growContainerToFit(child: RdlcNode): ContainerGrowth | undefined {
@@ -48,12 +48,18 @@ export function growContainerToFit(child: RdlcNode): ContainerGrowth | undefined
   const nextHeight = maxBottom > toCm(currentHeight) ? fromCm(maxBottom) : currentHeight;
   if (nextWidth === currentWidth && nextHeight === currentHeight) return undefined;
 
-  writeLength(container, 'Width', nextWidth);
-  writeLength(container, 'Height', nextHeight);
+  // Solo se escribe la medida que crece; el inverso devuelve su texto anterior.
+  const inverse: DomainCommand[] = [];
+  if (nextWidth !== currentWidth) {
+    inverse.push(writeLengthUndoable(container, 'Width', nextWidth));
+  }
+  if (nextHeight !== currentHeight) {
+    inverse.push(writeLengthUndoable(container, 'Height', nextHeight));
+  }
 
   return {
     applied: { id: containerId, values: { width: nextWidth, height: nextHeight } },
-    inverse: { cmd: 'setSize', id: containerId, width: currentWidth, height: currentHeight },
+    inverse,
   };
 }
 
