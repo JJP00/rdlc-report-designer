@@ -27,6 +27,9 @@ const WRITING_MODES = [
 /** Kinds que admiten `PageBreak` en el XSD (y que el editor soporta). */
 const PAGE_BREAK_KINDS = new Set(['rectangle', 'tablix']);
 
+const SELECT_CLASS =
+  'h-7 rounded-md border border-input bg-background px-1 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring';
+
 /** Opciones del item que no son estilo (`CanGrow`/`KeepTogether`, cabeceras y `NoRowsMessage` del Tablix). */
 export interface ItemOptionsPatch {
   canGrow?: boolean;
@@ -67,7 +70,6 @@ export function PropertiesPanel({
 }: PropertiesPanelProps): ReactNode {
   const t = useT();
   // Vista previa en el lienzo al arrastrar un valor (sin comando ni undo).
-  const previewItem = useItemPreview(item.id);
   const previewStyle = useStylePreview([item.id]);
   return (
     <div className="flex flex-col gap-3 p-3">
@@ -80,6 +82,70 @@ export function PropertiesPanel({
 
       <Separator />
 
+      <GeometrySection
+        item={item}
+        cellContent={cellContent}
+        onSetLocation={onSetLocation}
+        onSetSize={onSetSize}
+      />
+
+      {item.zIndex !== undefined ? (
+        <div className="text-xs text-muted-foreground">
+          {t('panels.properties.zIndex', { index: item.zIndex })}
+        </div>
+      ) : null}
+
+      {PAGE_BREAK_KINDS.has(item.kind) ? (
+        <PageBreakSection value={item.pageBreak} onChange={onSetPageBreak} />
+      ) : null}
+
+      <ItemOptionsSection item={item} onSetItemOptions={onSetItemOptions} />
+
+      <Separator />
+      <div className="text-xs font-medium text-muted-foreground">
+        {t('panels.properties.appearance')}
+      </div>
+      {/* `key` por item: al cambiar de selección el borrador diferido de color
+          se entrega al item anterior (flush del desmontaje) en vez de pintar
+          el nuevo (BUG-38). */}
+      <BackgroundField key={`${item.id}-background`} item={item} onSetStyle={onSetStyle} />
+      {item.kind === 'textbox' ? (
+        <WritingModeField value={item.style?.writingMode} onSetStyle={onSetStyle} />
+      ) : null}
+      <PaddingSection
+        padding={item.style?.padding}
+        onSetStyle={onSetStyle}
+        onPreviewStyle={previewStyle}
+      />
+      {BORDER_KINDS.has(item.kind) ? (
+        <BorderField
+          key={`${item.id}-border`}
+          border={item.style?.border}
+          onSetStyle={onSetStyle}
+          onPreviewStyle={previewStyle}
+        />
+      ) : null}
+      <VisibilityField
+        key={`${item.id}-visibility`}
+        hidden={item.hidden ?? undefined}
+        onChange={onSetVisibility}
+      />
+    </div>
+  );
+}
+
+/** Posición y tamaño; dentro de una celda los fija la celda. */
+function GeometrySection({
+  item,
+  cellContent,
+  onSetLocation,
+  onSetSize,
+}: Pick<PropertiesPanelProps, 'item' | 'cellContent' | 'onSetLocation' | 'onSetSize'>): ReactNode {
+  const t = useT();
+  // Vista previa en el lienzo al arrastrar un valor (sin comando ni undo).
+  const previewItem = useItemPreview(item.id);
+  return (
+    <>
       <div className="text-xs font-medium text-muted-foreground">
         {t('panels.properties.positionAndSize')}
       </div>
@@ -129,128 +195,134 @@ export function PropertiesPanel({
           onPreview={(value) => previewItem(value === null ? null : { height: cm(value) })}
         />
       </div>
+    </>
+  );
+}
 
-      {item.zIndex !== undefined ? (
-        <div className="text-xs text-muted-foreground">
-          {t('panels.properties.zIndex', { index: item.zIndex })}
-        </div>
-      ) : null}
+function PageBreakSection({
+  value,
+  onChange,
+}: {
+  value: ItemDto['pageBreak'];
+  onChange: PropertiesPanelProps['onSetPageBreak'];
+}): ReactNode {
+  const t = useT();
+  return (
+    <>
+      <Separator />
+      <div className="grid gap-1">
+        <Label className="text-[11px] text-muted-foreground">
+          {t('panels.properties.pageBreak')}
+        </Label>
+        <select
+          className={SELECT_CLASS}
+          aria-label={t('panels.properties.pageBreak')}
+          value={value ?? 'None'}
+          onChange={(event) => onChange(event.target.value as 'Start' | 'End' | 'Between' | 'None')}
+        >
+          <option value="None">{t('panels.properties.pageBreakNone')}</option>
+          <option value="Start">{t('panels.properties.pageBreakStart')}</option>
+          <option value="End">{t('panels.properties.pageBreakEnd')}</option>
+          <option value="Between">{t('panels.properties.pageBreakBetween')}</option>
+        </select>
+      </div>
+    </>
+  );
+}
 
-      {PAGE_BREAK_KINDS.has(item.kind) ? (
-        <>
-          <Separator />
-          <div className="grid gap-1">
-            <Label className="text-[11px] text-muted-foreground">
-              {t('panels.properties.pageBreak')}
-            </Label>
-            <select
-              className="h-7 rounded-md border border-input bg-background px-1 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
-              aria-label={t('panels.properties.pageBreak')}
-              value={item.pageBreak ?? 'None'}
-              onChange={(event) =>
-                onSetPageBreak(event.target.value as 'Start' | 'End' | 'Between' | 'None')
-              }
-            >
-              <option value="None">{t('panels.properties.pageBreakNone')}</option>
-              <option value="Start">{t('panels.properties.pageBreakStart')}</option>
-              <option value="End">{t('panels.properties.pageBreakEnd')}</option>
-              <option value="Between">{t('panels.properties.pageBreakBetween')}</option>
-            </select>
-          </div>
-        </>
-      ) : null}
-
-      {item.kind === 'textbox' || item.kind === 'rectangle' || item.kind === 'tablix' ? (
-        <>
-          <Separator />
-          <div className="text-xs font-medium text-muted-foreground">
-            {t('panels.properties.options')}
-          </div>
-          {item.kind === 'textbox' ? (
-            <OptionField
-              id="can-grow"
-              label={t('panels.properties.canGrow')}
-              checked={item.canGrow ?? false}
-              onChange={(canGrow) => onSetItemOptions({ canGrow })}
-            />
-          ) : null}
-          <OptionField
-            id="keep-together"
-            label={t('panels.properties.keepTogether')}
-            checked={item.keepTogether ?? false}
-            onChange={(keepTogether) => onSetItemOptions({ keepTogether })}
-          />
-          {item.kind === 'tablix' ? (
-            <>
-              <OptionField
-                id="repeat-column-headers"
-                label={t('panels.properties.repeatColumnHeaders')}
-                checked={item.repeatColumnHeaders ?? false}
-                onChange={(repeatColumnHeaders) => onSetItemOptions({ repeatColumnHeaders })}
-              />
-              <OptionField
-                id="repeat-row-headers"
-                label={t('panels.properties.repeatRowHeaders')}
-                checked={item.repeatRowHeaders ?? false}
-                onChange={(repeatRowHeaders) => onSetItemOptions({ repeatRowHeaders })}
-              />
-              <TextOptionField
-                key={`${item.id}-no-rows-message`}
-                id="no-rows-message"
-                label={t('panels.properties.noRowsMessage')}
-                value={item.noRowsMessage ?? ''}
-                onCommit={(noRowsMessage) => onSetItemOptions({ noRowsMessage })}
-              />
-            </>
-          ) : null}
-        </>
-      ) : null}
-
+/** Opciones que no son estilo; solo los kinds que las admiten. */
+function ItemOptionsSection({
+  item,
+  onSetItemOptions,
+}: Pick<PropertiesPanelProps, 'item' | 'onSetItemOptions'>): ReactNode {
+  const t = useT();
+  if (item.kind !== 'textbox' && item.kind !== 'rectangle' && item.kind !== 'tablix') return null;
+  return (
+    <>
       <Separator />
       <div className="text-xs font-medium text-muted-foreground">
-        {t('panels.properties.appearance')}
+        {t('panels.properties.options')}
       </div>
-      {/* `key` por item: al cambiar de selección el borrador diferido de color
-          se entrega al item anterior (flush del desmontaje) en vez de pintar
-          el nuevo (BUG-38). */}
-      <BackgroundField key={`${item.id}-background`} item={item} onSetStyle={onSetStyle} />
       {item.kind === 'textbox' ? (
-        <div className="grid gap-1">
-          <Label className="text-[11px] text-muted-foreground">
-            {t('panels.properties.writingMode')}
-          </Label>
-          <select
-            className="h-7 rounded-md border border-input bg-background px-1 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
-            aria-label={t('panels.properties.writingMode')}
-            value={item.style?.writingMode ?? 'Default'}
-            onChange={(event) => onSetStyle({ writingMode: event.target.value as WritingMode })}
-          >
-            {WRITING_MODES.map((mode) => (
-              <option key={mode} value={mode}>
-                {t(`panels.properties.writingMode${mode}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : null}
-      <PaddingSection
-        padding={item.style?.padding}
-        onSetStyle={onSetStyle}
-        onPreviewStyle={previewStyle}
-      />
-      {BORDER_KINDS.has(item.kind) ? (
-        <BorderField
-          key={`${item.id}-border`}
-          border={item.style?.border}
-          onSetStyle={onSetStyle}
-          onPreviewStyle={previewStyle}
+        <OptionField
+          id="can-grow"
+          label={t('panels.properties.canGrow')}
+          checked={item.canGrow ?? false}
+          onChange={(canGrow) => onSetItemOptions({ canGrow })}
         />
       ) : null}
-      <VisibilityField
-        key={`${item.id}-visibility`}
-        hidden={item.hidden ?? undefined}
-        onChange={onSetVisibility}
+      <OptionField
+        id="keep-together"
+        label={t('panels.properties.keepTogether')}
+        checked={item.keepTogether ?? false}
+        onChange={(keepTogether) => onSetItemOptions({ keepTogether })}
       />
+      {item.kind === 'tablix' ? (
+        <TablixOptions item={item} onSetItemOptions={onSetItemOptions} />
+      ) : null}
+    </>
+  );
+}
+
+/** Cabeceras repetidas y mensaje sin filas. */
+function TablixOptions({
+  item,
+  onSetItemOptions,
+}: {
+  item: Extract<ItemDto, { kind: 'tablix' }>;
+  onSetItemOptions: PropertiesPanelProps['onSetItemOptions'];
+}): ReactNode {
+  const t = useT();
+  return (
+    <>
+      <OptionField
+        id="repeat-column-headers"
+        label={t('panels.properties.repeatColumnHeaders')}
+        checked={item.repeatColumnHeaders ?? false}
+        onChange={(repeatColumnHeaders) => onSetItemOptions({ repeatColumnHeaders })}
+      />
+      <OptionField
+        id="repeat-row-headers"
+        label={t('panels.properties.repeatRowHeaders')}
+        checked={item.repeatRowHeaders ?? false}
+        onChange={(repeatRowHeaders) => onSetItemOptions({ repeatRowHeaders })}
+      />
+      <TextOptionField
+        key={`${item.id}-no-rows-message`}
+        id="no-rows-message"
+        label={t('panels.properties.noRowsMessage')}
+        value={item.noRowsMessage ?? ''}
+        onCommit={(noRowsMessage) => onSetItemOptions({ noRowsMessage })}
+      />
+    </>
+  );
+}
+
+function WritingModeField({
+  value,
+  onSetStyle,
+}: {
+  value: WritingMode | undefined;
+  onSetStyle: PropertiesPanelProps['onSetStyle'];
+}): ReactNode {
+  const t = useT();
+  return (
+    <div className="grid gap-1">
+      <Label className="text-[11px] text-muted-foreground">
+        {t('panels.properties.writingMode')}
+      </Label>
+      <select
+        className={SELECT_CLASS}
+        aria-label={t('panels.properties.writingMode')}
+        value={value ?? 'Default'}
+        onChange={(event) => onSetStyle({ writingMode: event.target.value as WritingMode })}
+      >
+        {WRITING_MODES.map((mode) => (
+          <option key={mode} value={mode}>
+            {t(`panels.properties.writingMode${mode}`)}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

@@ -29,6 +29,27 @@ export function sortLintFindings(findings: readonly LintFindingDto[]): LintFindi
     .map(({ finding }) => finding);
 }
 
+/**
+ * Clave estable de cada fila: sale del contenido del hallazgo, no de su
+ * posición, y los repetidos se numeran para que no colisionen.
+ */
+export function withLintKeys(
+  findings: readonly LintFindingDto[],
+): { key: string; finding: LintFindingDto }[] {
+  const seen = new Map<string, number>();
+  return findings.map((finding) => {
+    const base = JSON.stringify([
+      finding.rule,
+      finding.itemId ?? null,
+      finding.location ?? null,
+      finding.params ?? null,
+    ]);
+    const repeat = seen.get(base) ?? 0;
+    seen.set(base, repeat + 1);
+    return { key: `${base}#${repeat}`, finding };
+  });
+}
+
 export interface LintCounts {
   error: number;
   warning: number;

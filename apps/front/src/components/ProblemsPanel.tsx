@@ -6,7 +6,13 @@ import { Button } from '@/components/ui/button';
 import { PanelResizer } from '@/components/ui/panel-resizer';
 import type { PanelLayoutApi } from '@/hooks/usePanelLayout';
 import { PANEL_LIMITS } from '@/lib/panelLayout';
-import { LINT_SEVERITY_KEYS, lintMessage, sortLintFindings, type LintSeverity } from '@/lib/lint';
+import {
+  LINT_SEVERITY_KEYS,
+  lintMessage,
+  sortLintFindings,
+  withLintKeys,
+  type LintSeverity,
+} from '@/lib/lint';
 import { findItem } from '@/lib/projection';
 
 export interface ProblemsPanelProps {
@@ -104,7 +110,7 @@ export function ProblemsPanel({
         // `relative`: los `sr-only` de las filas son absolutos; sin contenedor propio
         // salen del panel y alargan el scroll de toda la página.
         <ul className="relative min-h-0 flex-1 overflow-y-auto">
-          {sorted.map((finding, index) => {
+          {withLintKeys(sorted).map(({ key, finding }) => {
             const Icon = SEVERITY_ICONS[finding.severity];
             const severityLabel = t(LINT_SEVERITY_KEYS[finding.severity]);
             const itemName = finding.itemId;
@@ -128,7 +134,7 @@ export function ProblemsPanel({
               </>
             );
             return (
-              <li key={`${finding.rule}-${finding.itemId ?? ''}-${index}`}>
+              <li key={key}>
                 {selectable ? (
                   <button
                     type="button"

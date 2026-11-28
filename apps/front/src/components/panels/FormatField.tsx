@@ -62,11 +62,9 @@ export function FormatField({
   const selected = manual ?? formatPresetId(value);
 
   // El borrador se suelta cuando el valor confirmado ya lo refleja: el editor
-  // no vuelve al valor anterior durante el viaje de ida y vuelta.
-  useEffect(() => {
-    if (draft === null) return;
-    if (normalizeFormatInput(draft) === (current ?? null)) setDraft(null);
-  }, [draft, current]);
+  // no vuelve al valor anterior durante el viaje de ida y vuelta. Se ajusta en
+  // el propio render (sin efecto): React repinta antes de pintar en pantalla.
+  if (draft !== null && normalizeFormatInput(draft) === (current ?? null)) setDraft(null);
 
   // El valor confirmado volvió del documento: el próximo commit vuelve a
   // compararse contra él.

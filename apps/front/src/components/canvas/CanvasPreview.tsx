@@ -7,32 +7,31 @@ import type {
   ScopeRef,
 } from '@rdlc-designer/contracts';
 import type Konva from 'konva';
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
-import { Stage, Layer, Group, Rect } from 'react-konva';
+import { useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
+import { Stage, Layer, Rect } from 'react-konva';
 import type { Translator } from '@rdlc-designer/i18n';
 import { useT } from '@rdlc-designer/i18n/react';
-import { ITEM_DRAG_TYPE, type DropInfo } from '@/lib/dragTypes';
+import type { DropInfo } from '@/lib/dragTypes';
 import type { CanvasHit } from '@/lib/hit';
-import { pageRulerSegments } from '@/lib/pageResize';
 import { type SelectedCell } from '@/lib/tablix';
 import { PageResizePreview, PageResizeZones, type PageRegion } from './PageResizeLayer';
 import { Paper } from './Paper';
-import { Ruler, type RulerMark } from './Ruler';
+import { CanvasRulers } from './CanvasRulers';
+import { ExtraSelectionFrames } from './ExtraSelectionFrames';
 import { SelectionFrame } from './SelectionFrame';
-import { computeSelectedFrame, selectionFrameProps, tablixChromeHitAt } from './canvasFrame';
-import { hitAtEvent } from './canvasHit';
 import { TextEditContext } from './textEditContext';
 import { useCanvasA11y } from './useCanvasA11y';
+import { useCanvasPointerHandlers } from './useCanvasPointerHandlers';
 import { useCanvasViewport } from './useCanvasViewport';
-import { useGroupSelection } from './useGroupSelection';
 import { useMarqueeSelection } from './useMarqueeSelection';
 import { useMoveEnd } from './useMoveEnd';
 import { usePageResize } from './usePageResize';
 import { useRevealItem } from './useRevealItem';
-import { measureSelection, useSelectionMeasure } from './useSelectionMeasure';
+import { useSelectionFrame } from './useSelectionFrame';
+import { useSelectionMeasure } from './useSelectionMeasure';
 import { useStableCallback } from './useStableCallback';
-import { useWheelZoom, type ZoomPreviewSource } from './useWheelZoom';
-import { CANVAS_PADDING_PX, RULER_PX } from './geometry';
+import { useWheelZoom } from './useWheelZoom';
+import { RULER_PX } from './geometry';
 
 export interface CanvasPreviewProps {
   projection: ProjectionDto;
@@ -173,39 +172,20 @@ export function CanvasPreview({
     onFitZoomChange,
   });
 
-  /** Qué elemento mide el marco: el item seleccionado o el Tablix de la celda. */
-  const frameId = selectedId ?? selectedCell?.id ?? null;
-
-  const selectedFrame = useMemo(
-    () => computeSelectedFrame(projection, layout, frameId),
-    [layout, projection, frameId],
-  );
-
-  // Selección de celdas del Tablix medido (para cabeceras y resaltado).
-  const selectionForFrame = selectedCell && selectedCell.id === frameId ? selectedCell : null;
-
-  // Multiselección: redimensionar el bloque entero.
-  const group = useGroupSelection({
+  const { frameId, selectedFrame, frameProps } = useSelectionFrame({
     stageRef,
     projection,
     zoom,
-    selectedId,
-    extraSelectedIds,
-  });
-
-  const frameProps = selectionFrameProps({
+    layout,
     rect: selectionRect,
-    zoom,
-    frameId,
     selectedId,
-    selectedFrame,
-    selection: selectionForFrame,
-    group,
-    ...(onResizeColumn ? { onResizeColumn } : {}),
-    ...(onResizeRow ? { onResizeRow } : {}),
-    ...(onResizeItem ? { onResizeItem } : {}),
-    ...(onResizeMany ? { onResizeMany } : {}),
-    ...(onSelectCell ? { onSelectCell } : {}),
+    selectedCell,
+    extraSelectedIds,
+    onResizeColumn,
+    onResizeRow,
+    onResizeItem,
+    onResizeMany,
+    onSelectCell,
   });
 
   /** Tamaño del papel en px de pantalla (el stage solo cubre la ventana). */
@@ -219,20 +199,24 @@ export function CanvasPreview({
     onSetPageMargins,
   });
 
-  /**
-   * Marcos discontinuos de los **demás** items de la multiselección: se miden
-   * del nodo Konva real (como el marco principal) para que acompañen al zoom y
-   * al scroll sin recalcular la geometría de contenedores anidados.
-   */
+  /** Lo común a las zonas de página (bajo el papel) y sus asas (encima). */
+  const pageZoneProps: Omit<ComponentProps<typeof PageResizeZones>, 'variant'> = {
+    layout,
+    zoom,
+    onResizeRegion,
+    onResizeSectionWidth,
+    sectionMinCm,
+    bandMinCm,
+    onPreview: (orientation, position, label) =>
+      pageResizeRef.current?.showPreview(orientation, position, label),
+    onPreviewEnd: () => pageResizeRef.current?.hidePreview(),
+    onHint: (orientation, position, label, along) =>
+      pageResizeRef.current?.showHint(orientation, position, label, along),
+    onHintEnd: () => pageResizeRef.current?.hideHint(),
+  };
+
+  /** Los marcos de los demás seleccionados se redibujan cuando cambia la lista. */
   const extraKey = extraSelectedIds.join('|');
-  // El arrastre de un miembro de la multiselección mueve a todos: los nodos lo
-  // consultan en el stage (sin pasar la lista por todo el árbol de items).
-  useEffect(() => {
-    stageRef.current?.setAttr(
-      'rdlcSelection',
-      [selectedId, ...extraSelectedIds].filter((value): value is string => !!value),
-    );
-  }, [selectedId, extraKey]);
 
   const handleMoveEnd = useMoveEnd({
     stageRef,
@@ -263,17 +247,17 @@ export function CanvasPreview({
     revealItem,
   });
 
-  // Click derecho sobre el «chrome» del marco de un Tablix: manda la tabla.
-  const tablixChromeHit = (event: { clientX: number; clientY: number }): CanvasHit | undefined =>
-    tablixChromeHitAt({
-      stage: stageRef.current,
-      projection,
-      zoom,
-      frameId,
-      rect: selectionRect,
-      selectedFrame,
-      event,
-    });
+  const pointerHandlers = useCanvasPointerHandlers({
+    stageRef,
+    projection,
+    zoom,
+    layout,
+    frameId,
+    selectionRect,
+    selectedFrame,
+    onContextMenuHit,
+    onDropItem,
+  });
 
   return (
     <TextEditContext.Provider value={stableEditText ?? null}>
@@ -290,32 +274,7 @@ export function CanvasPreview({
         aria-describedby={descriptionId}
         onFocus={handleFocus}
         onKeyDown={handleKeyDown}
-        onContextMenu={(event) => {
-          const stage = stageRef.current;
-          if (!stage) return;
-          // El «chrome» del marco (cabeceras/esquina) y el borde de la tabla
-          // mandan sobre celdas y contenido: así el click derecho ofrece las
-          // acciones de la tabla, como el click izquierdo la selecciona. Fuera
-          // del papel no hay hit (`null`): el menú queda con la selección.
-          const hit =
-            tablixChromeHit(event) ??
-            hitAtEvent(stage, zoom, layout, event, { tablixBorder: true });
-          onContextMenuHit?.(hit ?? null);
-        }}
-        onDragOver={(event) => {
-          if (!event.dataTransfer.types.includes(ITEM_DRAG_TYPE)) return;
-          // Sin preventDefault el navegador no permite soltar aquí.
-          event.preventDefault();
-          event.dataTransfer.dropEffect = 'copy';
-        }}
-        onDrop={(event) => {
-          const kind = event.dataTransfer.getData(ITEM_DRAG_TYPE);
-          if (!kind || !onDropItem) return;
-          event.preventDefault();
-          const stage = stageRef.current;
-          const hit = stage ? hitAtEvent(stage, zoom, layout, event) : undefined;
-          if (hit) onDropItem(kind as NewItemSpec['kind'], hit);
-        }}
+        {...pointerHandlers}
       >
         <span id={descriptionId} className="sr-only">
           {t('canvas.a11y.keyboardHelp')}
@@ -378,22 +337,7 @@ export function CanvasPreview({
                   contenido gane el clic, y el papel) y superposiciones. Las
                   superposiciones se redibujan sin tocar el contenido. */}
               <Layer>
-                <PageResizeZones
-                  layout={layout}
-                  zoom={zoom}
-                  onResizeRegion={onResizeRegion}
-                  onResizeSectionWidth={onResizeSectionWidth}
-                  sectionMinCm={sectionMinCm}
-                  bandMinCm={bandMinCm}
-                  onPreview={(orientation, position, label) =>
-                    pageResizeRef.current?.showPreview(orientation, position, label)
-                  }
-                  onPreviewEnd={() => pageResizeRef.current?.hidePreview()}
-                  onHint={(orientation, position, label, along) =>
-                    pageResizeRef.current?.showHint(orientation, position, label, along)
-                  }
-                  onHintEnd={() => pageResizeRef.current?.hideHint()}
-                />
+                <PageResizeZones {...pageZoneProps} />
 
                 <Paper
                   layout={layout}
@@ -413,23 +357,7 @@ export function CanvasPreview({
                 {/* Asas de los bordes de página: encima del contenido (van en el
                     margen, donde no hay items) y debajo del marco de selección,
                     cuyos tiradores ganan si coinciden. */}
-                <PageResizeZones
-                  variant="grips"
-                  layout={layout}
-                  zoom={zoom}
-                  onResizeRegion={onResizeRegion}
-                  onResizeSectionWidth={onResizeSectionWidth}
-                  sectionMinCm={sectionMinCm}
-                  bandMinCm={bandMinCm}
-                  onPreview={(orientation, position, label) =>
-                    pageResizeRef.current?.showPreview(orientation, position, label)
-                  }
-                  onPreviewEnd={() => pageResizeRef.current?.hidePreview()}
-                  onHint={(orientation, position, label, along) =>
-                    pageResizeRef.current?.showHint(orientation, position, label, along)
-                  }
-                  onHintEnd={() => pageResizeRef.current?.hideHint()}
-                />
+                <PageResizeZones variant="grips" {...pageZoneProps} />
                 <SelectionFrame {...frameProps} />
                 <ExtraSelectionFrames stageRef={stageRef} ids={extraKey} revision={projection} />
                 {/* Previsualización de página por encima del contenido. */}
@@ -456,174 +384,6 @@ export function CanvasPreview({
 }
 
 /* ------------------------------- helpers -------------------------------- */
-
-/**
- * Esquina y reglas del lienzo: marcadores de margen y tramos de página.
- *
- * Van alineadas con el papel (el 0 en su borde, `cm × zoom` px por cm), pero
- * **no se salen de la vista** al hacer scroll: `sticky` las deja en el borde
- * del hueco. La horizontal (con la esquina) se queda arriba al bajar y sigue al
- * papel en horizontal; la vertical se queda a la izquierda y sigue al papel en
- * vertical. Así cada regla marca siempre las distancias del papel que se ve.
- * La caja del papel no cambia (regla de `RULER_PX` + hoja): el zoom anclado,
- * el hit-testing y el área visible siguen midiendo igual.
- */
-function CanvasRulers({
-  projection,
-  zoom,
-  widthPx,
-  heightPx,
-  rulerMarks,
-  preview,
-  viewportRef,
-}: {
-  projection: ProjectionDto;
-  zoom: number;
-  /** Tamaño del papel en px de pantalla (la regla lo recorre entero). */
-  widthPx: number;
-  heightPx: number;
-  rulerMarks: (axis: 'x' | 'y') => RulerMark[];
-  /** Zoom provisional de la rueda (las reglas lo siguen en vivo). */
-  preview: ZoomPreviewSource;
-  /** Hueco con scroll: limita lo que se pinta durante el gesto. */
-  viewportRef: RefObject<HTMLDivElement | null>;
-}): ReactNode {
-  const t = useT();
-  const rowRef = useRef<HTMLDivElement | null>(null);
-  const cornerRef = useRef<HTMLDivElement | null>(null);
-  const verticalRef = useRef<HTMLDivElement | null>(null);
-
-  // Durante la rueda el papel escala sobre el cursor y su borde se desplaza:
-  // cada regla lo acompaña en el eje cruzado (la vertical en x, la horizontal
-  // en y) sin salirse del borde visible del hueco, como hace `sticky`.
-  useLayoutEffect(() => {
-    const follow = (): void => {
-      const row = rowRef.current;
-      const corner = cornerRef.current;
-      const vertical = verticalRef.current;
-      const paper = row?.parentElement;
-      const viewport = viewportRef.current;
-      if (!row || !corner || !vertical || !paper || !viewport) return;
-      row.style.transform = '';
-      corner.style.transform = '';
-      vertical.style.transform = '';
-      const current = preview.get();
-      if (!current) return;
-      // Medidas sin transform: la posición que da `sticky` en reposo.
-      const paperBox = paper.getBoundingClientRect();
-      const view = viewport.getBoundingClientRect();
-      const dy =
-        Math.max(view.top, paperBox.top + current.shiftY) - row.getBoundingClientRect().top;
-      const dx =
-        Math.max(view.left, paperBox.left + current.shiftX) - vertical.getBoundingClientRect().left;
-      row.style.transform = `translateY(${dy}px)`;
-      corner.style.transform = `translateX(${dx}px)`;
-      vertical.style.transform = `translateX(${dx}px)`;
-    };
-    follow();
-    return preview.subscribe(follow);
-  }, [preview, viewportRef]);
-
-  return (
-    <>
-      {/* Fila superior: esquina + regla horizontal. Por encima de la vertical,
-          que pasa por debajo al bajar. */}
-      {/* `sticky` se pega al borde del contenido del hueco, que tiene padding:
-          el desplazamiento negativo las lleva al borde visible. */}
-      <div
-        ref={rowRef}
-        data-rdlc-ruler-row=""
-        className="sticky z-20 flex shadow-[0_1px_3px_rgb(0_0_0/0.2)]"
-        style={{ top: -CANVAS_PADDING_PX, width: RULER_PX + widthPx, height: RULER_PX }}
-      >
-        <div
-          ref={cornerRef}
-          className="sticky z-10 shrink-0 border-b border-r border-ruler-edge bg-ruler"
-          style={{ left: -CANVAS_PADDING_PX, width: RULER_PX, height: RULER_PX }}
-        />
-        <Ruler
-          orientation="horizontal"
-          zoom={zoom}
-          lengthPx={widthPx}
-          marks={rulerMarks('x')}
-          segments={pageRulerSegments(projection.page, 'x', t)}
-          preview={preview}
-          viewportRef={viewportRef}
-        />
-      </div>
-      <div
-        ref={verticalRef}
-        className="sticky z-10 shadow-[1px_0_3px_rgb(0_0_0/0.2)]"
-        style={{ left: -CANVAS_PADDING_PX, width: RULER_PX, height: heightPx }}
-      >
-        <Ruler
-          orientation="vertical"
-          zoom={zoom}
-          lengthPx={heightPx}
-          marks={rulerMarks('y')}
-          segments={pageRulerSegments(projection.page, 'y', t)}
-          preview={preview}
-          viewportRef={viewportRef}
-        />
-      </div>
-    </>
-  );
-}
-
-/**
- * Marcos discontinuos de la **multiselección** (U3): se miden del nodo Konva
- * real y se pintan por refs (sin estado de React) para no re-renderizar el
- * stage ni caer en bucles de efecto.
- */
-function ExtraSelectionFrames({
-  stageRef,
-  ids,
-  revision,
-}: {
-  stageRef: RefObject<Konva.Stage | null>;
-  /** Ids separados por `|` (una sola prop estable). */
-  ids: string;
-  /** Cambia con la proyección: fuerza una remedición cuando algo se mueve. */
-  revision: unknown;
-}): ReactNode {
-  const rectsRef = useRef(new Map<string, Konva.Rect>());
-  const groupRef = useRef<Konva.Group | null>(null);
-  const list = ids.length > 0 ? ids.split('|') : [];
-
-  useEffect(() => {
-    const stage = stageRef.current;
-    const group = groupRef.current;
-    if (!stage || !group) return;
-    const wanted = new Set(ids.length > 0 ? ids.split('|') : []);
-    for (const [id, rect] of rectsRef.current) {
-      const measured = wanted.has(id) ? measureSelection(stage, id) : null;
-      if (measured) rect.setAttrs({ ...measured, visible: true });
-      else rect.visible(false);
-    }
-    group.getLayer()?.batchDraw();
-    // `ids`/`revision` son las señales de cambios en la selección o el dibujo.
-  }, [ids, revision, stageRef]);
-
-  if (list.length === 0) return null;
-  return (
-    <Group ref={groupRef} listening={false}>
-      {list.map((id) => (
-        <Rect
-          key={id}
-          ref={(node) => {
-            if (node) rectsRef.current.set(id, node);
-            else rectsRef.current.delete(id);
-          }}
-          stroke="#2563eb"
-          strokeWidth={1.5}
-          dash={[5, 4]}
-          strokeScaleEnabled={false}
-          visible={false}
-        />
-      ))}
-    </Group>
-  );
-}
 
 /**
  * Etiqueta accesible del grupo: «Página del informe, 3 elementos» (plural ICU).

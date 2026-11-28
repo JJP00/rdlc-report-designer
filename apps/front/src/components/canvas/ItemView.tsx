@@ -187,7 +187,7 @@ function NodeGroup({
             ? selection
                 .filter((id) => id !== itemId)
                 .flatMap((id) => {
-                  const other = stage.find((candidate: Konva.Node) => candidate.id() === id)[0];
+                  const other = stage.findOne((candidate: Konva.Node) => candidate.id() === id);
                   return other ? [{ node: other, x: other.x(), y: other.y() }] : [];
                 })
             : [];

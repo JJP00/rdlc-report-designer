@@ -1,6 +1,46 @@
 import type { LintFindingDto } from '@rdlc-designer/contracts';
 import { describe, expect, it } from 'vitest';
-import { countLintSeverities, lintMessage, sortLintFindings } from './lint';
+import { countLintSeverities, lintMessage, sortLintFindings, withLintKeys } from './lint';
+
+describe('withLintKeys', () => {
+  const finding: LintFindingDto = {
+    rule: 'unknownField',
+    severity: 'error',
+    itemId: 'a',
+    location: 'Value',
+    params: { field: 'No' },
+  };
+
+  it('la clave no depende de la posición', () => {
+    const other: LintFindingDto = { rule: 'fontNotInBC', severity: 'warning' };
+    const alone = withLintKeys([finding])[0]!.key;
+    expect(withLintKeys([other, finding])[1]!.key).toBe(alone);
+  });
+
+  it('devuelve cada hallazgo en su orden', () => {
+    const other: LintFindingDto = { rule: 'fontNotInBC', severity: 'warning' };
+    expect(withLintKeys([other, finding]).map((row) => row.finding)).toEqual([other, finding]);
+  });
+
+  it.each<[string, Partial<LintFindingDto>]>([
+    ['la regla', { rule: 'fontNotInBC' }],
+    ['el item', { itemId: 'b' }],
+    ['el sitio', { location: 'Color' }],
+    ['los parámetros', { params: { field: 'Name' } }],
+  ])('distingue por %s', (_, change) => {
+    const [first, second] = withLintKeys([finding, { ...finding, ...change }]);
+    // Sin sufijo compartido: ninguno cuenta como repetido del otro.
+    expect(first!.key.endsWith('#0')).toBe(true);
+    expect(second!.key.endsWith('#0')).toBe(true);
+    expect(second!.key).not.toBe(first!.key);
+  });
+
+  it('numera los repetidos para que no colisionen', () => {
+    const keys = withLintKeys([finding, finding, finding]).map((row) => row.key);
+    expect(new Set(keys).size).toBe(3);
+    expect(keys.map((key) => key.slice(-2))).toEqual(['#0', '#1', '#2']);
+  });
+});
 
 /** Traductor de prueba: solo conoce dos reglas con parámetros ICU simples. */
 const fakeTranslate = (

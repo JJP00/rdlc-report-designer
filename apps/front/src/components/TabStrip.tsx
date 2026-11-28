@@ -37,6 +37,11 @@ export interface TabStripProps {
   onCloseMany: (scope: CloseScope, sessionId: string) => void;
 }
 
+/** Trae a la vista la caja entera de la pestaña, con su botón de cerrar. */
+function revealTab(element: HTMLElement): void {
+  (element.parentElement ?? element).scrollIntoView({ inline: 'nearest', block: 'nearest' });
+}
+
 /**
  * Tira de pestañas (siempre visible): una por sesión del backend — nombre del
  * fichero con `*` si hay cambios, marca de conflicto y botón de cerrar con
@@ -92,7 +97,7 @@ export function TabStrip({
     const element = tabRefs.current.get(sessionId);
     if (!element) return;
     element.focus();
-    element.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    revealTab(element);
   };
 
   const registerTab = (sessionId: string, element: HTMLDivElement | null): void => {
@@ -105,7 +110,8 @@ export function TabStrip({
   // cambia de ancho).
   useEffect(() => {
     if (activeSessionId === null) return;
-    tabRefs.current.get(activeSessionId)?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    const element = tabRefs.current.get(activeSessionId);
+    if (element) revealTab(element);
   }, [activeSessionId, tabsSignature, overflowing]);
 
   // Desbordamiento: `scrollWidth > clientWidth` (+1 por redondeo). El

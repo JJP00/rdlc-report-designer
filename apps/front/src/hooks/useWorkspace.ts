@@ -5,7 +5,8 @@ import { setCompletionMeta } from '@/lib/completionMeta';
 import { apiErrorMessage, hasErrorDetails, isPersistentErrorCode } from '@/lib/errors';
 import { createSerialQueue, createSessionOps, visibleBusyLabel } from '@/lib/fileOps';
 import { patchItem } from '@/lib/projection';
-import { loadTabUi, removeTabUi, saveTabUi } from '@/lib/tabUiStorage';
+import { createTabUiPersister } from '@/lib/tabUiPersister';
+import { loadTabUi } from '@/lib/tabUiStorage';
 import { formatWindowTitle } from '@/lib/windowTitle';
 import {
   activateTab,
@@ -458,6 +459,8 @@ export function useWorkspace(): WorkspaceCore {
             const key = normalizePath(path);
             if (seen.has(key)) continue;
             seen.add(key);
+            // En serie a propósito: las pestañas se crean en el orden soltado.
+            // react-doctor-disable-next-line react-doctor/async-await-in-loop
             if (await openOne(path)) opened = true;
           }
           if (opened) refreshRecentsRef.current();
@@ -721,6 +724,18 @@ export function useWorkspace(): WorkspaceCore {
     [setTabError, setWorkspace, t, translator],
   );
 
+  /**
+   * Cierra varias en serie a propósito: cada cierre decide la pestaña activa a
+   * partir del estado que dejó el anterior.
+   */
+  const closeTabsInOrder = useCallback(
+    async (sessionIds: readonly string[]): Promise<void> => {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop
+      for (const id of sessionIds) await closeTabNow(id);
+    },
+    [closeTabNow],
+  );
+
   /** Cerrar una pestaña: con cambios sin guardar, guarda scoped a esa pestaña. */
   const requestCloseTab = useCallback(
     (sessionId: string): void => {
@@ -756,15 +771,13 @@ export function useWorkspace(): WorkspaceCore {
         return tab?.dirty ? [{ sessionId: id, path: tab.path }] : [];
       });
       if (dirty.length === 0) {
-        void (async () => {
-          for (const id of targets) await closeTabNow(id);
-        })();
+        void closeTabsInOrder(targets);
         return;
       }
       setWorkspace((state) => activateTab(state, dirty[0]!.sessionId));
       setPendingIntent({ kind: 'closeMany', tabs: dirty, targets });
     },
-    [closeTabNow, requestCloseTab, setWorkspace],
+    [closeTabsInOrder, requestCloseTab, setWorkspace],
   );
 
   const close = useCallback((): void => {
@@ -875,12 +888,9 @@ export function useWorkspace(): WorkspaceCore {
           setPendingIntent(null);
           return;
         }
-        const closeAll = async (): Promise<void> => {
-          for (const id of targets) await closeTabNow(id);
-        };
         if (resolution === 'discard') {
           setPendingIntent(null);
-          void closeAll();
+          void closeTabsInOrder(targets);
           return;
         }
         // Guardar todas: al primer fallo no se cierra nada y esa pestaña queda
@@ -892,7 +902,7 @@ export function useWorkspace(): WorkspaceCore {
             (sessionId) => stateRef.current.tabs.has(sessionId),
             saveTabForClose,
           );
-          if (outcome.ok) await closeAll();
+          if (outcome.ok) await closeTabsInOrder(targets);
           else setWorkspace((state) => activateTab(state, outcome.failed.sessionId));
         })();
         return;
@@ -922,7 +932,7 @@ export function useWorkspace(): WorkspaceCore {
         setWorkspace((current) => activateTab(current, outcome.failed.sessionId));
       })();
     },
-    [closeTabNow, pendingIntent, saveTabForClose, setWorkspace],
+    [closeTabNow, closeTabsInOrder, pendingIntent, saveTabForClose, setWorkspace],
   );
 
   // El SO quiere cerrar la ventana: sin sucias se confirma directamente; con
@@ -1163,47 +1173,23 @@ export function useWorkspace(): WorkspaceCore {
 
   /* ----------------------- persistencia del ui (recarga) ------------------- */
 
-  /** Último `ui` escrito en sessionStorage por sesión (comparación por referencia). */
-  const persistedUi = useRef(new Map<string, TabUiState>());
-  const persistTimer = useRef<number | null>(null);
+  const [uiPersister] = useState(() =>
+    createTabUiPersister({ tabs: () => stateRef.current.tabs, delayMs: UI_PERSIST_MS }),
+  );
 
-  /** Vuelca a sessionStorage los `ui` que cambiaron y borra los de sesiones cerradas. */
-  const flushTabUi = useCallback((): void => {
-    persistTimer.current = null;
-    const known = persistedUi.current;
-    const { tabs: liveTabs } = stateRef.current;
-    for (const [sessionId, tab] of liveTabs) {
-      if (known.get(sessionId) === tab.ui) continue;
-      saveTabUi(sessionId, tab.ui);
-      known.set(sessionId, tab.ui);
-    }
-    for (const sessionId of [...known.keys()]) {
-      if (liveTabs.has(sessionId)) continue;
-      removeTabUi(sessionId);
-      known.delete(sessionId);
-    }
-  }, []);
-
-  // Con debounce y sin `setState`: no provoca renders extra. `pagehide` fuerza el
+  // Con espera y sin `setState`: no provoca renders extra. `pagehide` fuerza el
   // volcado final antes de recargar la interfaz.
   useEffect(() => {
-    const known = persistedUi.current;
-    let dirtyUi = known.size !== state.tabs.size;
-    for (const [sessionId, tab] of state.tabs) {
-      if (known.get(sessionId) !== tab.ui) dirtyUi = true;
-    }
-    if (!dirtyUi || persistTimer.current !== null) return;
-    persistTimer.current = window.setTimeout(flushTabUi, UI_PERSIST_MS);
-  }, [state.tabs, flushTabUi]);
+    uiPersister.schedule();
+  }, [state.tabs, uiPersister]);
 
   useEffect(() => {
-    window.addEventListener('pagehide', flushTabUi);
+    window.addEventListener('pagehide', uiPersister.flush);
     return () => {
-      window.removeEventListener('pagehide', flushTabUi);
-      if (persistTimer.current !== null) window.clearTimeout(persistTimer.current);
-      flushTabUi();
+      window.removeEventListener('pagehide', uiPersister.flush);
+      uiPersister.flush();
     };
-  }, [flushTabUi]);
+  }, [uiPersister]);
 
   /** Copiar/cortar en esa sesión: su pestaña queda con «Pegar» disponible. */
   const markSessionClipboard = useCallback(

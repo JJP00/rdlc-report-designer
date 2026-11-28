@@ -92,6 +92,11 @@ function tabsOf(page: Page): Locator {
   return page.getByTestId('tab-strip').getByTestId('tab-item');
 }
 
+/** El botón de cerrar es hermano de la pestaña, dentro de su misma caja. */
+function closeButtonOf(tab: Locator): Locator {
+  return tab.locator('..').getByTestId('tab-close');
+}
+
 /** Compara rutas como lo hace el anti-duplicados (separadores y caja). */
 function normalize(path: string): string {
   return path.replace(/\\/g, '/').toLowerCase();
@@ -169,7 +174,7 @@ async function openViaToolbar(ctx: Ctx, path: string): Promise<void> {
 /** Cierra una pestaña por su botón, descartando los cambios si los hay. */
 async function closeTabDiscarding(page: Page, tab: Locator): Promise<void> {
   const dirty = (await tab.getAttribute('data-dirty')) === 'true';
-  await tab.getByTestId('tab-close').click();
+  await closeButtonOf(tab).click();
   const dialog = page.getByTestId('unsaved-changes-dialog');
   if (dirty) {
     await expect(dialog).toBeVisible();
@@ -418,7 +423,7 @@ test.describe('pestañas · cierre de pestaña con guarda', () => {
     await expect.poll(() => itemCount(page)).toBe(a0 + 1);
 
     // El botón de cerrar + Descartar: A se va; su vecina derecha (B) activa.
-    await tabs.nth(0).getByTestId('tab-close').click();
+    await closeButtonOf(tabs.nth(0)).click();
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Cerrar sin guardar' }).click();
     await expect(dialog).toBeHidden();

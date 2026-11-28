@@ -92,6 +92,8 @@ export function createSerialQueue(): SerialQueue {
     try {
       for (let job = jobs.shift(); job !== undefined; job = jobs.shift()) {
         try {
+          // Es una cola serie: no empezar un trabajo hasta acabar el anterior.
+          // react-doctor-disable-next-line react-doctor/async-await-in-loop
           await job();
         } catch {
           // Un trabajo fallido no debe bloquear los siguientes.
