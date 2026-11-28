@@ -199,7 +199,8 @@ export function applyCommand(
       return right({ inverse: [] });
     }
     case 'setAttribute': {
-      command.node.setAttribute(command.name, command.value);
+      if (command.value === undefined) command.node.removeAttribute(command.name);
+      else command.node.setAttribute(command.name, command.value);
       return right({ inverse: [] });
     }
     case 'moveNode': {

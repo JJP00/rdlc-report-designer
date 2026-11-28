@@ -408,6 +408,12 @@ function performAddRow(
 ): Either<DomainError, CommandOutcome> {
   const { body, rowsContainer, columns, rows } = parts;
 
+  // Una jerarquía con más hojas que filas puede pedir una posición más allá del
+  // final del body: no hay dónde poner la fila.
+  if (plan.row > rows.length) {
+    return left(CommandRejectedError.of('rowOutOfTablix', { id: parts.id, row: plan.row }));
+  }
+
   // Formato de la fila vecina, leído **antes** de tocar los spans de la rejilla.
   const reference = neighborIndex(rows.length, plan.row, copyFrom);
   const formats = columns.map((_, column) =>
@@ -961,6 +967,7 @@ export function applyUnmergeCells(
 /* ------------------------------- helpers --------------------------------- */
 
 interface TablixParts {
+  id: string;
   body: RdlcNode;
   rowsContainer: RdlcNode;
   columnsContainer: RdlcNode;
@@ -999,6 +1006,7 @@ function tablixParts(ctx: CommandContext, id: string): Either<DomainError, Tabli
   }
 
   return right({
+    id,
     body,
     rowsContainer,
     columnsContainer,

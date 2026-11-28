@@ -24,6 +24,7 @@ export interface RdlcNode {
   /* --------------------------- escritura -------------------------- */
 
   setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
   setText(value: string): void;
 
   /** Crea un elemento huérfano listo para insertar (mismo tipo de documento). */

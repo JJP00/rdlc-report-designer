@@ -1158,9 +1158,9 @@ describe('grupos · fidelidad del texto original', () => {
     );
   });
 
-  // BUG: el inverso de un renombrado sobre un `<Group>` sin `Name` (fuera del
-  // XSD) escribe `Name=""` en vez de quitar el atributo.
-  it.fails('deshacer el renombrado de un Group sin Name no le deja un Name vacío', () => {
+  // Regresión: el inverso de un renombrado sobre un `<Group>` sin `Name` (fuera
+  // del XSD) escribía `Name=""` en vez de quitar el atributo.
+  it('deshacer el renombrado de un Group sin Name no le deja un Name vacío', () => {
     const fixture = openXml({ rowMembers: ['<TablixMember><Group /></TablixMember>'] });
     const outcome = applied(fixture.ctx, {
       cmd: 'setGroupName',

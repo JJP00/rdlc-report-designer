@@ -118,6 +118,11 @@ export class TrueFormatNode implements RdlcNode {
     this.doc.markDirty();
   }
 
+  removeAttribute(name: string): void {
+    this.el.attributes = this.el.attributes.filter((attribute) => attribute.name !== name);
+    this.doc.markDirty();
+  }
+
   setText(value: string): void {
     // Escapado propio (no el de la librería): `"` y `'` se dejan tal cual,
     // como hacen los ficheros de BC; así los comandos son byte-fieles al

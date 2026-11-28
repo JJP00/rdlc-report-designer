@@ -388,7 +388,7 @@ export function applySetGroupName(
 
   group.setAttribute('Name', name);
   return right({
-    inverse: [{ cmd: 'setAttribute', node: group, name: 'Name', value: previous ?? '' }],
+    inverse: [{ cmd: 'setAttribute', node: group, name: 'Name', value: previous }],
     snapshotOut: true,
   });
 }

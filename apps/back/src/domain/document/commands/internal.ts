@@ -37,14 +37,13 @@ export interface SetNodeTextCommand {
 
 /**
  * Devuelve un **atributo** a su valor anterior (p. ej. el `Name` al renombrar
- * con `setName`). Los items siempre tienen `Name` (lo exige el XSD), así que no
- * hace falta quitarlo.
+ * con `setName`). Sin valor, se quita (un `<Group>` que no declaraba `Name`).
  */
 export interface SetAttributeCommand {
   readonly cmd: 'setAttribute';
   readonly node: RdlcNode;
   readonly name: string;
-  readonly value: string;
+  readonly value: string | undefined;
 }
 
 /**

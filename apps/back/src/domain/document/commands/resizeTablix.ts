@@ -140,8 +140,8 @@ export function applyResizeTable(
   // 3) Si el Tablix declara caja propia, se mantiene en sync (nunca se crea).
   const declaredWidth = tablix.child('Width');
   const declaredHeight = tablix.child('Height');
-  const previousWidthText = declaredWidth?.text();
-  const previousHeightText = declaredHeight?.text();
+  const previousWidthText = declaredWidth?.text() ?? '';
+  const previousHeightText = declaredHeight?.text() ?? '';
   if (declaredWidth) declaredWidth.setText(formatLength(sum(nextColumns)));
   if (declaredHeight) declaredHeight.setText(formatLength(sum(nextRows)));
 
@@ -155,10 +155,10 @@ export function applyResizeTable(
       // Lo creado se quita al final del todo (va primero: el undo invierte).
       ...created.map((child) => ({ cmd: 'removeNode', node: child }) as const),
       // La caja declarada y la posición vuelven a su **texto exacto**.
-      ...(declaredWidth && previousWidthText !== undefined
+      ...(declaredWidth
         ? [{ cmd: 'setNodeText' as const, node: declaredWidth, value: previousWidthText }]
         : []),
-      ...(declaredHeight && previousHeightText !== undefined
+      ...(declaredHeight
         ? [{ cmd: 'setNodeText' as const, node: declaredHeight, value: previousHeightText }]
         : []),
       ...previousTexts.map(({ node, value }) => ({

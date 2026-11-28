@@ -386,12 +386,11 @@ describe('F2.c · addTotalRow con rejillas o textos incompletos', () => {
   });
 
   /*
-   * BUG · con más hojas que filas, `below` pide insertar más allá del final del
-   * body y `coverByRowSpan` lee `rows[index]!` sin que exista: el dominio lanza
-   * un `TypeError` en vez de devolver un `Either`. Pasa también por
-   * `addRowOutsideGroup`. Al corregirlo, quita `.fails`.
+   * Regresión: con más hojas que filas, `below` pedía insertar más allá del final
+   * del body y se lanzaba un `TypeError` en vez de devolver un `Either`. Pasaba
+   * también por `addRowOutsideGroup`.
    */
-  it.fails.each(['addTotalRow', 'addRowOutsideGroup'] as const)(
+  it.each(['addTotalRow', 'addRowOutsideGroup'] as const)(
     '%s debajo de un grupo con más hojas que filas no lanza una excepción',
     (cmd) => {
       const doc = adapter.parse(SURPLUS_LEAVES());

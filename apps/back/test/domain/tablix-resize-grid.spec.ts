@@ -407,9 +407,9 @@ describe('resize · ficheros incompletos', () => {
     },
   );
 
-  // BUG: con `<Width />` o `<Height />` declarados sin valor, `resizeTable` los
-  // rellena pero el inverso no los apunta (`previousText !== undefined`).
-  it.fails.each(['Width', 'Height'])(
+  // Regresión: con `<Width />` o `<Height />` declarados sin valor, `resizeTable`
+  // los rellenaba pero el inverso no los apuntaba.
+  it.each(['Width', 'Height'])(
     'resizeTable: un %s vacío del Tablix vuelve a quedar vacío al deshacer',
     (tag) => {
       applyAndUndo(gridXml(`<${tag} />`), resizeTable({ width: 12, height: 12 }), () => {});
