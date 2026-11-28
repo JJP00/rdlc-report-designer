@@ -9,8 +9,7 @@ export type SetParagraphsCommand = Extract<RdlcCommand, { cmd: 'setParagraphs' }
 
 /**
  * Reemplaza los párrafos del Textbox (editor de texto: párrafos → runs, con
- * formato por run/párrafo). Es **un solo paso de undo**: el inverso devuelve el
- * nodo `<Paragraphs>` original tal cual (byte-exacto).
+ * formato por run/párrafo). Es **un solo paso de undo**.
  */
 export function applySetParagraphs(
   ctx: CommandContext,
@@ -42,13 +41,7 @@ export function applySetParagraphs(
   inheritItemTextStyle(textbox, created);
   container.insertChildAt(created, index);
 
-  return right({
-    inverse: [
-      { cmd: 'removeNode', node: created },
-      { cmd: 'restoreNode', node: original, container, index, name: 'Paragraphs' },
-    ],
-    snapshotOut: true,
-  });
+  return right({ snapshotOut: true });
 }
 
 /** `<Paragraphs>` nuevo con el orden que usa BC: `Label?`, `Value`, `Style?`. */
@@ -92,8 +85,7 @@ function styleNode(node: RdlcNode, style: StyleDto | undefined): RdlcNode | unde
 /**
  * Tags de texto que BC escribe en el **run** (y RB resuelve ahí). Al reemplazar
  * los párrafos, los runs nuevos nacen sin estilo: se copian las fuentes del
- * item para que RB no caiga al Arial 10 por defecto (el `<Paragraphs>` entero
- * se reemplaza, así que el undo no necesita más inversos).
+ * item para que RB no caiga al Arial 10 por defecto.
  */
 const INHERITED_TEXT_TAGS = [
   'FontFamily',

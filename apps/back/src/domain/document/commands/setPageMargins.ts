@@ -1,9 +1,8 @@
 import type { RdlcCommand } from '@rdlc-designer/contracts';
 import { left, right, type Either } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
-import { childOrCreate } from '../geometry/geometry.js';
+import { childOrCreate, writeLength } from '../geometry/geometry.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
-import { writeLengthUndoable } from './nodeChanges.js';
 
 export type SetPageMarginsCommand = Extract<RdlcCommand, { cmd: 'setPageMargins' }>;
 
@@ -19,18 +18,14 @@ export function applySetPageMargins(
     return left(CommandRejectedError.of('reportSectionMissing'));
   }
 
-  const pageExisted = section.child('Page') !== undefined;
   const page = childOrCreate(section, 'Page');
 
-  return right({
-    inverse: [
-      ...(pageExisted ? [] : [{ cmd: 'removeNode' as const, node: page }]),
-      writeLengthUndoable(page, 'TopMargin', command.top),
-      writeLengthUndoable(page, 'BottomMargin', command.bottom),
-      writeLengthUndoable(page, 'LeftMargin', command.left),
-      writeLengthUndoable(page, 'RightMargin', command.right),
-    ],
-  });
+  writeLength(page, 'TopMargin', command.top);
+  writeLength(page, 'BottomMargin', command.bottom);
+  writeLength(page, 'LeftMargin', command.left);
+  writeLength(page, 'RightMargin', command.right);
+
+  return right({});
 }
 
 /** Nombres de los márgenes que gestiona el comando (para tests/diagnóstico). */

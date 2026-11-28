@@ -36,6 +36,7 @@ export const ERROR_REASONS = [
   'nameTaken',
   'itemHasNoContainer',
   'headerCellOccupied',
+  'cellOccupied',
   'cornerCellOccupied',
   'commandNotImplemented',
   'noOptionToChange',

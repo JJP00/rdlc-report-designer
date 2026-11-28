@@ -1,3 +1,17 @@
+/** Lo que cambió una transacción: se puede quitar y volver a poner, byte a byte. */
+export interface DocumentChange {
+  /** true si la transacción no tocó nada. */
+  readonly isEmpty: boolean;
+  undo(): void;
+  redo(): void;
+}
+
+export interface DocumentTransaction {
+  commit(): DocumentChange;
+  /** Deja el documento como estaba al empezar. */
+  rollback(): void;
+}
+
 /**
  * Árbol de nodos del dominio (interfaz propia; la implementación vive en
  * infraestructura, hoy sobre `xml-trueformat`).
@@ -43,6 +57,9 @@ export interface RdlcNode {
   removeChild(child: RdlcNode): void;
   /** Elimina este nodo del padre. */
   remove(): void;
+
+  /** Empieza a registrar las ediciones de **todo el documento** de este nodo. */
+  beginTransaction(): DocumentTransaction;
 }
 
 /** Documento RDLC en memoria. */

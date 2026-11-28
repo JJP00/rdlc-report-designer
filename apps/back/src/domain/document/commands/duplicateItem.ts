@@ -34,7 +34,6 @@ export function applyDuplicateItem(
   const { name, clone } = insertCloneAt(ctx, container, source, index, command.name);
 
   return right({
-    inverse: [{ cmd: 'removeNode', node: clone }],
     applied: [{ id: name, values: geometryOf(clone) }],
     createdId: name,
   });

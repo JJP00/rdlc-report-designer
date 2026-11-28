@@ -11,8 +11,7 @@ import type { RdlcNode } from '../tree/RdlcNode.js';
  * rectángulo; si es más grande que él, queda en su esquina (0,0).
  *
  * Sin `Width`/`Height` declarados en el rectángulo (los pone la celda) no hay
- * caja contra la que ajustar y no se toca nada. El inverso del pegado quita los
- * clones, así que cambiar su geometría no necesita deshacerse por separado.
+ * caja contra la que ajustar y no se toca nada.
  */
 export function fitClonesIntoRectangle(
   container: RdlcNode,

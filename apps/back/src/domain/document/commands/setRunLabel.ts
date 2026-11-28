@@ -11,8 +11,7 @@ export type SetRunLabelCommand = Extract<RdlcCommand, { cmd: 'setRunLabel' }>;
  * de la expresión). `null` — o cadena vacía — la quita.
  *
  * El `<Label>` es hijo del `<TextRun>` y va **antes** del `<Value>` (orden del
- * XSD): si no existe se inserta delante del `Value`; si se quita, el inverso lo
- * restituye en su posición exacta (undo byte a byte).
+ * XSD): si no existe se inserta delante del `Value`.
  */
 export function applySetRunLabel(
   ctx: CommandContext,
@@ -26,27 +25,20 @@ export function applySetRunLabel(
 
   // Quitar la etiqueta (o un `null` sobre un run que no la tiene: no-op).
   if (label === '') {
-    if (!existing) return right({ inverse: [] });
-    const index = run.children().findIndex((child) => child.equals(existing));
-    existing.remove();
-    return right({
-      inverse: [{ cmd: 'restoreNode', node: existing, container: run, index, name: 'Label' }],
-    });
+    existing?.remove();
+    return right({});
   }
 
   if (existing) {
-    if (existing.text() === label) return right({ inverse: [] });
-    const previous = existing.text() ?? '';
-    existing.setText(label);
-    return right({ inverse: [{ cmd: 'setNodeText', node: existing, value: previous }] });
+    if (existing.text() !== label) existing.setText(label);
+    return right({});
   }
 
   const value = run.child('Value');
   if (!value) return left(missingRun(command));
 
-  const created = run.createElement('Label', label);
-  run.insertBefore(created, value);
-  return right({ inverse: [{ cmd: 'removeNode', node: created }] });
+  run.insertBefore(run.createElement('Label', label), value);
+  return right({});
 }
 
 /** El TextRun `[p][r]` del Textbox `id`, si existe. */

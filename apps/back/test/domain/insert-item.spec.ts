@@ -410,19 +410,42 @@ describe('insertItem · destino sin ReportItems', () => {
     expect(applied.isLeft()).toBe(true);
     expect(adapter.serialize(doc)).toBe(EMPTY_RECTANGLE);
   });
+});
 
-  // BUG: solo cabecera y esquina comprueban la ocupación; en una celda del body
-  // el item se añade junto al que ya había (una celda admite un solo item).
-  it.fails('una celda del body ocupada no acaba con dos items', () => {
-    const { ctx } = open(
-      report(
-        `<Tablix Name="T"><TablixBody><TablixColumns><TablixColumn><Width>3cm</Width></TablixColumn></TablixColumns><TablixRows><TablixRow><Height>1cm</Height><TablixCells><TablixCell><CellContents>${textbox('Ocupante')}</CellContents></TablixCell></TablixCells></TablixRow></TablixRows></TablixBody></Tablix>`,
-      ),
+describe('insertItem · celda del body ocupada (admite un solo item)', () => {
+  const withCell = (occupant: string) =>
+    report(
+      `<Tablix Name="T"><TablixBody><TablixColumns><TablixColumn><Width>3cm</Width></TablixColumn></TablixColumns><TablixRows><TablixRow><Height>1cm</Height><TablixCells><TablixCell><CellContents>${occupant}<ColSpan>1</ColSpan></CellContents></TablixCell></TablixCells></TablixRow></TablixRows></TablixBody></Tablix>`,
     );
-    const contents = ctx.index.get('Ocupante')!.parent!;
+  const CELL = { kind: 'tablixCell', id: 'T', row: 0, col: 0 } as const;
 
-    insert(ctx, { kind: 'textbox', ...GEOMETRY }, { kind: 'tablixCell', id: 'T', row: 0, col: 0 });
+  it('con contenido se rechaza sin tocar el documento', () => {
+    const source = withCell(
+      '<Textbox Name="Ocupante"><Paragraphs><Paragraph><TextRuns><TextRun><Value>=Fields!X.Value</Value></TextRun></TextRuns></Paragraph></Paragraphs></Textbox>',
+    );
+    const { ctx, doc } = open(source);
 
-    expect(contents.children()).toHaveLength(1);
+    const result = insert(ctx, { kind: 'rectangle', ...GEOMETRY }, CELL);
+
+    expect(result.value).toMatchObject({ reason: 'cellOccupied' });
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+
+  it('un Textbox vacío se sustituye en su sitio, y el undo lo devuelve', () => {
+    const source = withCell(
+      '<Textbox Name="Hueco"><Paragraphs><Paragraph><TextRuns><TextRun><Value /></TextRun></TextRuns></Paragraph></Paragraphs></Textbox>',
+    );
+    const { ctx, doc } = open(source);
+    const contents = ctx.index.get('Hueco')!.parent!;
+
+    const result = insert(ctx, { kind: 'rectangle', name: 'Nuevo', ...GEOMETRY }, CELL);
+    if (!result.isRight()) throw new Error('rechazado');
+
+    expect(contents.children().map((child) => child.attribute('Name') ?? child.tagName)).toEqual([
+      'Nuevo',
+      'ColSpan',
+    ]);
+    expect(undoAll(ctx, result.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(source);
   });
 });

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../../src/domain/document/commands/applyCommand.js';
 import type {
   CommandContext,
-  CommandOutcome,
+  AppliedCommand,
 } from '../../src/domain/document/commands/CommandContext.js';
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
@@ -50,7 +50,7 @@ function open(xml: string): {
   return { doc, ctx: { root: doc.root, index: DocumentIndex.build(doc.root) } };
 }
 
-function run(ctx: CommandContext, command: RdlcCommand): CommandOutcome {
+function run(ctx: CommandContext, command: RdlcCommand): AppliedCommand {
   const applied = applyCommand(ctx, command);
   if (applied.isLeft()) throw new Error(`Rechazado: ${applied.value.reason}`);
   return applied.value;
@@ -230,7 +230,7 @@ describe('cambios que no cambian nada', () => {
 
     const outcome = run(ctx, command);
 
-    expect(outcome.inverse).toEqual([]);
+    expect(outcome.change.isEmpty).toBe(true);
     expect(doc.isDirty()).toBe(false);
     expect(adapter.serialize(doc)).toBe(XML);
   });
@@ -239,12 +239,15 @@ describe('cambios que no cambian nada', () => {
     ['insertar una banda que ya está', XML, 'pageHeader', true],
     ['quitar una banda que no está', XML, 'pageFooter', false],
     ['quitar una banda sin <Page>', section(`${BODY}<Width>15cm</Width>`), 'pageHeader', false],
-  ] as const)('%s: sin inverso y con proyección completa', (_name, xml, region, present) => {
+  ] as const)('%s: sin cambios y con proyección completa', (_name, xml, region, present) => {
     const { ctx, doc } = open(xml);
 
     const outcome = run(ctx, { cmd: 'setRegionPresent', region, present });
 
-    expect(outcome).toEqual({ inverse: [], snapshotOut: true });
+    expect(outcome).toEqual({
+      change: expect.objectContaining({ isEmpty: true }),
+      snapshotOut: true,
+    });
     expect(doc.isDirty()).toBe(false);
   });
 });

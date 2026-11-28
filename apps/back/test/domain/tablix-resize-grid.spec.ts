@@ -4,7 +4,7 @@ import type { Length, RdlcCommand } from '@rdlc-designer/contracts';
 import { describe, expect, it } from 'vitest';
 import { undoAll } from './command-test-utils.js';
 import { applyCommand } from '../../src/domain/document/commands/applyCommand.js';
-import type { CommandOutcome } from '../../src/domain/document/commands/CommandContext.js';
+import type { AppliedCommand } from '../../src/domain/document/commands/CommandContext.js';
 import { scaleToSum } from '../../src/domain/document/commands/resizeTablix.js';
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
@@ -102,7 +102,7 @@ function open(xml = gridXml()) {
   return { doc, ctx, before, resized, text };
 }
 
-function applied(ctx: Parameters<typeof applyCommand>[0], command: RdlcCommand): CommandOutcome {
+function applied(ctx: Parameters<typeof applyCommand>[0], command: RdlcCommand): AppliedCommand {
   const result = applyCommand(ctx, command);
   if (result.isLeft()) throw new Error(`rechazado: ${result.value.reason}`);
   return result.value;

@@ -2,61 +2,9 @@ import type { ScopeRef } from '@rdlc-designer/contracts';
 import type { RdlcNode } from '../tree/RdlcNode.js';
 
 /**
- * Comandos internos del journal (no viajan por IPC: el front usa el catálogo
- * público). Existen para que insertar/duplicar/eliminar tengan inverso:
- *
- * - `removeNode`: deshace un `insertItem`/`duplicateItem` (quita por nombre).
- * - `restoreNode`: deshace un `deleteItem` reinsertando el subárbol
- *   desprendido (el nodo sigue vivo en memoria, sin re-serializar nada).
+ * Comandos internos (no viajan por IPC: el front usa el catálogo público). Son
+ * los pegados, que necesitan los subárboles del portapapeles de la sesión.
  */
-
-export interface RemoveNodeCommand {
-  readonly cmd: 'removeNode';
-  /** Nodo a quitar (referencia directa: no depende del índice, que puede estar desactualizado). */
-  readonly node: RdlcNode;
-}
-
-export interface RestoreNodeCommand {
-  readonly cmd: 'restoreNode';
-  readonly node: RdlcNode;
-  readonly container: RdlcNode;
-  readonly index: number;
-  readonly name: string;
-}
-
-/**
- * Devuelve un nodo de texto a su contenido anterior sin moverlo (p. ej. los
- * `<Style>` de párrafos/runs que `setStyle` sincroniza). A diferencia de
- * `restoreNode` no hay que reinsertar nada: la posición no cambió.
- */
-export interface SetNodeTextCommand {
-  readonly cmd: 'setNodeText';
-  readonly node: RdlcNode;
-  readonly value: string;
-}
-
-/**
- * Devuelve un **atributo** a su valor anterior (p. ej. el `Name` al renombrar
- * con `setName`). Sin valor, se quita (un `<Group>` que no declaraba `Name`).
- */
-export interface SetAttributeCommand {
-  readonly cmd: 'setAttribute';
-  readonly node: RdlcNode;
-  readonly name: string;
-  readonly value: string | undefined;
-}
-
-/**
- * Mueve un nodo a otro contenedor/posición (`remove` + `insert`), para inversos
- * que devuelven subárboles a su sitio (p. ej. elevar las filas al quitar un
- * grupo). El nodo conserva su indentación recordada.
- */
-export interface MoveNodeCommand {
-  readonly cmd: 'moveNode';
-  readonly node: RdlcNode;
-  readonly container: RdlcNode;
-  readonly index: number;
-}
 
 /**
  * Pega un clon del portapapeles: el nodo origen vive **desprendido** del
@@ -94,28 +42,7 @@ export interface InsertCellClonesCommand {
   readonly entries: { dRow: number; dCol: number; source: RdlcNode }[];
 }
 
-export type InternalCommand =
-  | RemoveNodeCommand
-  | RestoreNodeCommand
-  | SetNodeTextCommand
-  | SetAttributeCommand
-  | MoveNodeCommand
-  | InsertCloneCommand
-  | InsertClonesCommand
-  | InsertCellClonesCommand;
-
-export function isInternalCommand(command: { cmd: string }): command is InternalCommand {
-  return (
-    command.cmd === 'removeNode' ||
-    command.cmd === 'restoreNode' ||
-    command.cmd === 'setNodeText' ||
-    command.cmd === 'setAttribute' ||
-    command.cmd === 'moveNode' ||
-    command.cmd === 'insertClone' ||
-    command.cmd === 'insertClones' ||
-    command.cmd === 'insertCellClones'
-  );
-}
+export type InternalCommand = InsertCloneCommand | InsertClonesCommand | InsertCellClonesCommand;
 
 /** Referencia de scope usada por los tests/diagnóstico. */
 export type { ScopeRef };

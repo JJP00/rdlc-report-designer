@@ -5,7 +5,7 @@ import { undoAll } from './command-test-utils.js';
 import { applyCommand } from '../../src/domain/document/commands/applyCommand.js';
 import type {
   CommandContext,
-  CommandOutcome,
+  AppliedCommand,
   DomainCommand,
 } from '../../src/domain/document/commands/CommandContext.js';
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
@@ -193,7 +193,7 @@ function textboxNames(node: RdlcNode): string[] {
 
 /* ------------------------------ aplicación ------------------------------ */
 
-function mustApply(fixture: Fixture, command: DomainCommand): CommandOutcome {
+function mustApply(fixture: Fixture, command: DomainCommand): AppliedCommand {
   const result = applyCommand(fixture.ctx, command);
   if (result.isLeft()) throw new Error(`Rechazado: ${result.value.reason}`);
   return result.value;

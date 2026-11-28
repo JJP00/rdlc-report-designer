@@ -1,8 +1,6 @@
 import { insertCanonical } from '../geometry/geometry.js';
 import { formatLength, type Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
-import type { DomainCommand } from './CommandContext.js';
-import { setNodeTextChange } from './nodeChanges.js';
 
 /**
  * Report Builder estira al **tamaño completo de la banda** cualquier item del
@@ -36,48 +34,38 @@ export function isBandContainer(container: RdlcNode): boolean {
 /**
  * Deja el item con `Top`/`Left`/`Width`/`Height` explícitos cuando su destino es
  * una banda. `top`/`left` (si el drag los trae) mandan; si no, se conserva lo
- * que ya tuviera y, si falta, se usa 0. Devuelve los inversos (quitar lo creado
- * o restaurar el texto anterior).
+ * que ya tuviera y, si falta, se usa 0.
  */
 export function ensureBandGeometry(
   node: RdlcNode,
   container: RdlcNode,
   top?: Length,
   left?: Length,
-): DomainCommand[] {
-  if (!isBandContainer(container)) return [];
+): void {
+  if (!isBandContainer(container)) return;
 
-  const inverse: DomainCommand[] = [];
-  writeLength(node, 'Top', top ?? ZERO, inverse, top !== undefined);
-  writeLength(node, 'Left', left ?? ZERO, inverse, left !== undefined);
+  writeLength(node, 'Top', top ?? ZERO, top !== undefined);
+  writeLength(node, 'Left', left ?? ZERO, left !== undefined);
 
   const defaults = BAND_ITEM_DEFAULTS[node.tagName];
   if (defaults) {
-    if (!node.child('Width')) writeLength(node, 'Width', defaults.width, inverse, false);
-    if (!node.child('Height')) writeLength(node, 'Height', defaults.height, inverse, false);
+    if (!node.child('Width')) writeLength(node, 'Width', defaults.width, false);
+    if (!node.child('Height')) writeLength(node, 'Height', defaults.height, false);
   }
-  return inverse;
 }
 
-/** Escribe el tag; con `overwrite` pisa el valor existente (y el undo lo restaura). */
+/** Escribe el tag; solo con `overwrite` pisa el valor existente. */
 function writeLength(
   node: RdlcNode,
   tag: 'Top' | 'Left' | 'Width' | 'Height',
   length: Length,
-  inverse: DomainCommand[],
   overwrite: boolean,
 ): void {
   const formatted = formatLength(length);
   const existing = node.child(tag);
   if (existing) {
-    if (!overwrite) return;
-    const previous = existing.text() ?? '';
-    if (previous === formatted) return;
-    existing.setText(formatted);
-    inverse.push(setNodeTextChange({ node: existing, value: previous }));
+    if (overwrite && existing.text() !== formatted) existing.setText(formatted);
     return;
   }
-  const created = node.createElement(tag, formatted);
-  insertCanonical(node, tag, created);
-  inverse.push({ cmd: 'removeNode', node: created });
+  insertCanonical(node, tag, node.createElement(tag, formatted));
 }

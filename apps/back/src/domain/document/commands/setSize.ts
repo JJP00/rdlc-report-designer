@@ -1,10 +1,9 @@
 import type { RdlcCommand } from '@rdlc-designer/contracts';
 import { left, right, type Either } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
-import { clampSize, readLength } from '../geometry/geometry.js';
+import { clampSize, readLength, writeLength } from '../geometry/geometry.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
 import { growContainerToFit } from './growContainer.js';
-import { writeLengthUndoable } from './nodeChanges.js';
 
 export type SetSizeCommand = Extract<RdlcCommand, { cmd: 'setSize' }>;
 
@@ -25,15 +24,12 @@ export function applySetSize(
   const bounds = ctx.index.boundsOf(command.id);
   const { width, height } = clampSize(command.width, command.height, top, leftPosition, bounds);
 
-  const restoreSize = [
-    writeLengthUndoable(node, 'Width', width),
-    writeLengthUndoable(node, 'Height', height),
-  ];
+  writeLength(node, 'Width', width);
+  writeLength(node, 'Height', height);
 
   const growth = growContainerToFit(node);
 
   return right({
-    inverse: [...restoreSize, ...(growth?.inverse ?? [])],
-    applied: [{ id: command.id, values: { width, height } }, ...(growth ? [growth.applied] : [])],
+    applied: [{ id: command.id, values: { width, height } }, ...(growth ? [growth] : [])],
   });
 }

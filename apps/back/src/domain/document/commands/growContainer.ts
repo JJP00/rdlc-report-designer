@@ -1,8 +1,7 @@
-import type { AppliedEntry, DomainCommand } from './CommandContext.js';
-import { readLength } from '../geometry/geometry.js';
+import type { AppliedEntry } from './CommandContext.js';
+import { readLength, writeLength } from '../geometry/geometry.js';
 import { fromCm, toCm, type Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
-import { writeLengthUndoable } from './nodeChanges.js';
 
 /**
  * Crece el contenedor (rectángulo) para envolver a sus hijos cuando uno se
@@ -13,12 +12,8 @@ import { writeLengthUndoable } from './nodeChanges.js';
  * crecer, o cambiaríamos el layout que renderiza BC.
  */
 
-export interface ContainerGrowth {
-  applied: AppliedEntry;
-  inverse: DomainCommand[];
-}
-
-export function growContainerToFit(child: RdlcNode): ContainerGrowth | undefined {
+/** Devuelve la geometría nueva del contenedor, o `undefined` si no creció. */
+export function growContainerToFit(child: RdlcNode): AppliedEntry | undefined {
   const container = findRectangleAncestor(child);
   if (!container) return undefined;
 
@@ -48,19 +43,11 @@ export function growContainerToFit(child: RdlcNode): ContainerGrowth | undefined
   const nextHeight = maxBottom > toCm(currentHeight) ? fromCm(maxBottom) : currentHeight;
   if (nextWidth === currentWidth && nextHeight === currentHeight) return undefined;
 
-  // Solo se escribe la medida que crece; el inverso devuelve su texto anterior.
-  const inverse: DomainCommand[] = [];
-  if (nextWidth !== currentWidth) {
-    inverse.push(writeLengthUndoable(container, 'Width', nextWidth));
-  }
-  if (nextHeight !== currentHeight) {
-    inverse.push(writeLengthUndoable(container, 'Height', nextHeight));
-  }
+  // Solo se escribe la medida que crece.
+  if (nextWidth !== currentWidth) writeLength(container, 'Width', nextWidth);
+  if (nextHeight !== currentHeight) writeLength(container, 'Height', nextHeight);
 
-  return {
-    applied: { id: containerId, values: { width: nextWidth, height: nextHeight } },
-    inverse,
-  };
+  return { id: containerId, values: { width: nextWidth, height: nextHeight } };
 }
 
 function findRectangleAncestor(node: RdlcNode): RdlcNode | undefined {

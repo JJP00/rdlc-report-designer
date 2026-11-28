@@ -22,10 +22,7 @@ export function applySetText(
     );
   }
 
-  const previous = value.text() ?? '';
   value.setText(command.value);
 
-  return right({
-    inverse: { cmd: 'setText', id: command.id, p: command.p, r: command.r, value: previous },
-  });
+  return right({});
 }

@@ -2,8 +2,8 @@ import type { RdlcCommand } from '@rdlc-designer/contracts';
 import { left, right, type Either } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
-import type { CommandContext, CommandOutcome, DomainCommand } from './CommandContext.js';
-import { detach, insertAfterTags, restore, setNodeTextChange } from './nodeChanges.js';
+import type { CommandContext, CommandOutcome } from './CommandContext.js';
+import { insertAfterTags } from './nodeChanges.js';
 import { clearHidden, visibilityValue, writeHidden } from './setVisibility.js';
 import { memberAt, tablixHierarchy } from './tablixParts.js';
 
@@ -17,7 +17,7 @@ export type SetMemberToggleItemCommand = Extract<RdlcCommand, { cmd: 'setMemberT
  *
  * Comparte la escritura/borrado con `setVisibility` de items. El miembro no
  * viaja en `applied` (no es un item), así que el comando pide **snapshot** para
- * refrescar la proyección; el undo es byte-exacto (lo comparten los inversos).
+ * refrescar la proyección.
  */
 export function applySetMemberVisibility(
   ctx: CommandContext,
@@ -27,16 +27,15 @@ export function applySetMemberVisibility(
   if (found.isLeft()) return left(found.value);
   const member = found.value;
 
-  let inverse: DomainCommand[];
   if (command.hidden === null) {
-    inverse = clearHidden(member);
+    clearHidden(member);
   } else {
     const value = visibilityValue(command.hidden);
     if (value.isLeft()) return left(value.value);
-    inverse = writeHidden(member, value.value);
+    writeHidden(member, value.value);
   }
 
-  return right({ inverse, snapshotOut: true });
+  return right({ snapshotOut: true });
 }
 
 /**
@@ -54,18 +53,13 @@ export function applySetMemberToggleItem(
 
   const item = command.item?.trim() ?? '';
   const visibility = member.child('Visibility');
-  const inverse: DomainCommand[] = [];
 
   if (item === '') {
     const toggle = visibility?.child('ToggleItem');
-    if (!visibility || !toggle) return right({ inverse: [] });
-    const togglePosition = detach(toggle);
-    inverse.push(restore(togglePosition, toggle));
-    if (visibility.children().length === 0) {
-      const visibilityPosition = detach(visibility);
-      inverse.push(restore(visibilityPosition, visibility));
-    }
-    return right({ inverse, snapshotOut: true });
+    if (!visibility || !toggle) return right({});
+    toggle.remove();
+    if (visibility.children().length === 0) visibility.remove();
+    return right({ snapshotOut: true });
   }
 
   if (!visibility) {
@@ -78,22 +72,19 @@ export function applySetMemberToggleItem(
       'CustomProperties',
       'FixedData',
     ]);
-    inverse.push({ cmd: 'removeNode', node: created });
-    return right({ inverse, snapshotOut: true });
+    return right({ snapshotOut: true });
   }
 
   const existing = visibility.child('ToggleItem');
   if (existing) {
-    if (existing.text() === item) return right({ inverse: [] });
-    inverse.push(setNodeTextChange({ node: existing, value: existing.text() ?? '' }));
+    if (existing.text() === item) return right({});
     existing.setText(item);
-    return right({ inverse, snapshotOut: true });
+    return right({ snapshotOut: true });
   }
 
-  const created = visibility.createElement('ToggleItem', item);
-  visibility.appendChild(created); // detrás de `Hidden` si lo hay (canónico)
-  inverse.push({ cmd: 'removeNode', node: created });
-  return right({ inverse, snapshotOut: true });
+  // Detrás de `Hidden` si lo hay (canónico).
+  visibility.appendChild(visibility.createElement('ToggleItem', item));
+  return right({ snapshotOut: true });
 }
 
 /** Miembro apuntado por `path`, con el motivo del rechazo si no existe. */

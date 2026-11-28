@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../../src/domain/document/commands/applyCommand.js';
-import { inverseCommands } from '../../src/domain/document/commands/CommandContext.js';
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { undoAll } from './command-test-utils.js';
@@ -59,7 +58,7 @@ describe('setReportCode · casos límite', () => {
       expect(applied.isRight()).toBe(true);
       if (!applied.isRight()) return;
 
-      expect(inverseCommands(applied.value)).toEqual([]);
+      expect(applied.value.change.isEmpty).toBe(true);
       expect(adapter.serialize(doc)).toBe(source);
     },
   );

@@ -8,21 +8,12 @@ import type {
 } from '@rdlc-designer/contracts';
 import { left, right, type Either } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
-import { childOrCreate, insertCanonical, readLength } from '../geometry/geometry.js';
+import { childOrCreate, insertCanonical, readLength, writeLength } from '../geometry/geometry.js';
 import { formatLength, parseLength, type Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
-import type { CommandContext, CommandOutcome, DomainCommand } from './CommandContext.js';
-import { writeLengthUndoable } from './nodeChanges.js';
+import type { CommandContext, CommandOutcome } from './CommandContext.js';
 
 export type SetStyleCommand = Extract<RdlcCommand, { cmd: 'setStyle' }>;
-
-/** Nodo quitado por un parche `null`, con su contenedor y sitio exactos. */
-interface RemovedStyleNode {
-  /** Contenedor del nodo (el `<Style>` o un borde por lado). */
-  style: RdlcNode;
-  node: RdlcNode;
-  index: number;
-}
 
 /** Lados del padding: el contrato usa un objeto anidado (`padding.left`). */
 const PADDING_SIDES = [
@@ -68,7 +59,7 @@ const SUPPORTED_KEYS = new Set<string>([
 /**
  * Estilo del item (`<Style>` del Textbox/Rectangle/…): fuente, colores,
  * alineación, padding, viñetas… Solo se escriben los campos presentes en el
- * parche; el inverso devuelve el texto anterior de cada tag que se toca.
+ * parche.
  *
  * Precedencia RDL: run > párrafo > item. Escribir en el item no basta si un
  * párrafo o un run ya declara esa propiedad (lo sombrea), así que el comando
@@ -117,75 +108,40 @@ export function applyStyleToNode(
   };
   const runs = textRuns(node);
 
-  // Índices prístinos compartidos por todos los borrados del comando, leídos
-  // **antes de cualquier cambio**: una inserción previa desplazaría el undo.
-  const indexesOf = createOriginalIndexes();
-  snapshotIndexes(node, indexesOf);
-
   // El `<Style>` del item solo se crea si algo lo necesita: un `format` que va
   // a los runs, o quitar lo que no existe, no debe dejar un `<Style />` vacío.
-  const styleExisted = node.child('Style') !== undefined;
   let style = node.child('Style');
   if (writesSomething(stylePatch) && !style) style = childOrCreate(node, 'Style');
 
-  const { removed, changes } = style
-    ? writeStylePatch(style, stylePatch, indexesOf)
-    : { removed: [] as RemovedStyleNode[], changes: [] as DomainCommand[] };
-  if (listStyle !== undefined) writeListStyle(node, listStyle, changes, removed, indexesOf);
+  if (style) writeStylePatch(style, stylePatch);
+  if (listStyle !== undefined) writeListStyle(node, listStyle);
 
   if (textAlign !== undefined) {
-    writeTextAlign(node, textAlign, changes, removed, indexesOf);
+    writeTextAlign(node, textAlign);
     // El fallback sin párrafos pudo crear el `<Style>` del item.
     style ??= node.child('Style');
   }
 
-  const restored = syncShadowingStyles(node, stylePatch);
+  const synced = syncShadowingStyles(node, stylePatch);
 
   if (format !== undefined) {
     if (format === null || format === '') {
       // «General»: quitar el tag de los runs no basta si un párrafo o el item
       // lo declaran (run > párrafo > item): se limpian los tres niveles.
-      clearFormat(node, removed, indexesOf);
+      clearFormat(node);
     } else {
-      restored.push(...applyFormat(node, runs, format, style));
+      applyFormat(node, runs, format, style);
       // `applyFormat` crea el `<Style>` del item en el fallback sin runs.
       style ??= node.child('Style');
     }
   }
 
-  // Los nodos quitados se reinsertan en su índice exacto (el orden canónico no
-  // tiene por qué coincidir con el del fichero original). Se listan de mayor a
-  // menor índice porque el journal aplica los inversos al revés.
-  const reinsert = [...removed]
-    .sort((a, b) => b.index - a.index)
-    .map((entry) => ({
-      cmd: 'restoreNode' as const,
-      node: entry.node,
-      container: entry.style,
-      index: entry.index,
-      name: entry.node.tagName,
-    }));
-
   // Con overrides, `ListStyle`, `TextAlign` o `format` tocados el front
   // necesita la proyección nueva (párrafos y runs no viajan en `applied`).
   const needsSnapshot =
-    restored.length > 0 ||
-    listStyle !== undefined ||
-    format !== undefined ||
-    textAlign !== undefined;
+    synced || listStyle !== undefined || format !== undefined || textAlign !== undefined;
 
   return right({
-    // Orden de los inversos: el journal los aplica al revés. Primero se
-    // deshace cada escritura, de la última a la primera; después se reinserta lo
-    // quitado y, si el comando creó el `<Style>`, se quita. Cada inverso
-    // apunta al nodo que se tocó: un `setStyle` con los valores anteriores
-    // reformatearía el texto y pisaría overrides que el comando no cambió.
-    inverse: [
-      ...(style && !styleExisted ? [{ cmd: 'removeNode', node: style } as const] : []),
-      ...reinsert,
-      ...changes,
-      ...restored,
-    ],
     // El item no se toca cuando el formato va a los runs: `applied` no puede
     // expresar el resultado, pero el front refresca la proyección.
     applied: [{ id: command.id, values: style ? { style: readStyle(style) } : {} }],
@@ -195,45 +151,6 @@ export function applyStyleToNode(
 
 /* --------------------------- escritura ---------------------------------- */
 
-/** Índices originales (prístinos) de los hijos de un contenedor, cacheados. */
-type OriginalIndexes = (parent: RdlcNode) => Map<string, number>;
-
-function createOriginalIndexes(): OriginalIndexes {
-  // Los envoltorios `RdlcNode` no tienen identidad estable (cada `child()`
-  // devuelve uno nuevo sobre el mismo elemento): el contenedor se localiza por
-  // `equals`, que compara el nodo del documento.
-  const entries: { container: RdlcNode; map: Map<string, number> }[] = [];
-  return (parent) => {
-    const found = entries.find((entry) => entry.container.equals(parent));
-    if (found) return found.map;
-
-    const map = new Map<string, number>();
-    parent.children().forEach((child, index) => {
-      if (!map.has(child.tagName)) map.set(child.tagName, index);
-    });
-    entries.push({ container: parent, map });
-    return map;
-  };
-}
-
-/** Contenedores de los que un parche de estilo puede quitar hijos. */
-const REMOVAL_CONTAINERS = new Set([
-  'Style',
-  'Paragraph',
-  'Border',
-  'TopBorder',
-  'BottomBorder',
-  'LeftBorder',
-  'RightBorder',
-]);
-
-function snapshotIndexes(node: RdlcNode, indexesOf: OriginalIndexes): void {
-  for (const child of node.children()) {
-    if (REMOVAL_CONTAINERS.has(child.tagName)) indexesOf(child);
-    snapshotIndexes(child, indexesOf);
-  }
-}
-
 /** true si el parche escribe algún valor (no son solo `null`, a cualquier nivel). */
 function writesSomething(value: unknown): boolean {
   if (value === null || value === undefined) return false;
@@ -241,28 +158,8 @@ function writesSomething(value: unknown): boolean {
   return Object.values(value).some(writesSomething);
 }
 
-/**
- * Aplica un parche al `<Style>`. Devuelve:
- * - `changes`: el inverso de cada escritura (texto anterior o tag creado).
- * - `removed`: nodos borrados por un valor `null`, con su índice, para poder
- *   reinsertarlos tal cual (quitar y volver a crear perdería el orden original).
- *
- * `indexesOf` se comparte con quien quite más nodos del mismo contenedor en el
- * mismo comando (p. ej. `writeListStyle`): los índices deben ser los **de antes
- * de cualquier borrado**, no los vivos (que se van desplazando).
- */
-export function writeStylePatch(
-  style: RdlcNode,
-  patch: StylePatch,
-  indexesOf: OriginalIndexes = createOriginalIndexes(),
-): { removed: RemovedStyleNode[]; changes: DomainCommand[] } {
-  const removed: RemovedStyleNode[] = [];
-  const changes: DomainCommand[] = [];
-
-  const removeTag = (parent: RdlcNode, tag: string): void => {
-    removeTagNode(parent, tag, removed, indexesOf);
-  };
-
+/** Aplica un parche a un `<Style>`: escribe los valores y quita los `null`. */
+export function writeStylePatch(style: RdlcNode, patch: StylePatch): void {
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
 
@@ -271,55 +168,28 @@ export function writeStylePatch(
       for (const side of PADDING_SIDES) {
         const sideValue = value === null ? null : sides[side.key];
         if (sideValue === undefined) continue;
-        if (sideValue === null) {
-          removeTag(style, side.tag);
-          continue;
-        }
-        changes.push(writeLengthUndoable(style, side.tag, sideValue));
+        if (sideValue === null) removeTag(style, side.tag);
+        else writeLength(style, side.tag, sideValue);
       }
       continue;
     }
 
     if (key === 'border') {
-      writeBorderPatch(style, value as BorderSidesPatch | null, changes, removeTag);
+      writeBorderPatch(style, value as BorderSidesPatch | null);
       continue;
     }
 
     const tag = SIMPLE_TAGS[key] ?? (key === 'fontSize' ? 'FontSize' : undefined);
     if (!tag) continue;
 
-    if (value === null) {
-      removeTag(style, tag);
-      continue;
-    }
-
-    if (key === 'fontSize') {
-      changes.push(writeLengthUndoable(style, 'FontSize', value as Length));
-      continue;
-    }
-
-    changes.push(...writeTag(style, tag, String(value)));
+    if (value === null) removeTag(style, tag);
+    else if (key === 'fontSize') writeLength(style, 'FontSize', value as Length);
+    else writeTag(style, tag, String(value));
   }
-
-  return { removed, changes };
 }
 
-/**
- * Quita el tag del contenedor recordando el nodo y su índice **prístino** (el
- * vivo se desplaza con cada borrado anterior del mismo contenedor): el undo lo
- * reinserta en su sitio exacto y los bytes cuadran.
- */
-function removeTagNode(
-  parent: RdlcNode,
-  tag: string,
-  removed: RemovedStyleNode[],
-  indexesOf: OriginalIndexes,
-): void {
-  const child = parent.child(tag);
-  const index = indexesOf(parent).get(tag);
-  if (!child || index === undefined) return;
-  child.remove();
-  removed.push({ style: parent, node: child, index });
+function removeTag(parent: RdlcNode, tag: string): void {
+  parent.child(tag)?.remove();
 }
 
 /**
@@ -327,14 +197,9 @@ function removeTagNode(
  * `null` quita su override (el genérico vuelve a aplicar). El parche de un lado
  * escribe `Style` (obligatorio en el contrato) y, **si vienen**, `Color`/
  * `Width`; lo no enviado no se toca: cambiar solo el estilo no borra el grosor
- * del corpus. Inversos explícitos → undo byte-exacto.
+ * del corpus.
  */
-function writeBorderPatch(
-  style: RdlcNode,
-  patch: BorderSidesPatch | null,
-  changes: DomainCommand[],
-  removeTag: (parent: RdlcNode, tag: string) => void,
-): void {
+function writeBorderPatch(style: RdlcNode, patch: BorderSidesPatch | null): void {
   if (patch === null) {
     for (const tag of ['Border', 'TopBorder', 'BottomBorder', 'LeftBorder', 'RightBorder']) {
       removeTag(style, tag);
@@ -354,38 +219,16 @@ function writeBorderPatch(
     if (!node) {
       node = style.createElement(side.tag);
       insertCanonical(style, side.tag, node);
-      changes.push({ cmd: 'removeNode', node });
     }
-    writeBorderSide(node, sideValue, changes);
+    writeBorderSide(node, sideValue);
   }
 }
 
 /** Contenido de un borde (`Style` obligatorio; `Color`/`Width` opcionales). */
-function writeBorderSide(node: RdlcNode, side: BorderSide, changes: DomainCommand[]): void {
-  writeBorderChild(node, 'Style', side.style, changes);
-  if (side.color !== undefined) writeBorderChild(node, 'Color', side.color, changes);
-  if (side.width !== undefined) {
-    writeBorderChild(node, 'Width', formatLength(side.width), changes);
-  }
-}
-
-function writeBorderChild(
-  node: RdlcNode,
-  tag: string,
-  value: string,
-  changes: DomainCommand[],
-): void {
-  const existing = node.child(tag);
-  if (existing) {
-    const previous = existing.text() ?? '';
-    if (previous === value) return;
-    existing.setText(value);
-    changes.push({ cmd: 'setNodeText', node: existing, value: previous });
-    return;
-  }
-  const created = node.createElement(tag, value);
-  insertCanonical(node, tag, created);
-  changes.push({ cmd: 'removeNode', node: created });
+function writeBorderSide(node: RdlcNode, side: BorderSide): void {
+  writeTag(node, 'Style', side.style);
+  if (side.color !== undefined) writeTag(node, 'Color', side.color);
+  if (side.width !== undefined) writeTag(node, 'Width', formatLength(side.width));
 }
 
 /* --------------------- overrides de párrafos y runs --------------------- */
@@ -395,28 +238,27 @@ function writeBorderChild(
  * o un run ya declara una de las propiedades del parche, se **reescribe con el
  * mismo valor** que el item.
  *
- * Se reescribe (no se quita) porque quitar y reinsertar un nodo perdería la
- * indentación original y rompería el undo byte-exacto; reescribir en el sitio sí
- * lo garantiza. El override redundante que queda en el XML es inofensivo: BC
- * renderiza el mismo valor y el siguiente `setStyle` lo vuelve a sincronizar.
+ * Se reescribe en el sitio (no se quita): conserva la indentación, y el
+ * override redundante que queda en el XML es inofensivo (BC renderiza el mismo
+ * valor y el siguiente `setStyle` lo vuelve a sincronizar).
  *
- * Devuelve los inversos (`setNodeText`: devuelve el texto anterior tal cual).
+ * Devuelve `true` si ha tocado algo.
  */
-function syncShadowingStyles(item: RdlcNode, patch: StylePatch): DomainCommand[] {
+function syncShadowingStyles(item: RdlcNode, patch: StylePatch): boolean {
   const tags = shadowedTags(patch);
-  if (tags.length === 0) return [];
+  if (tags.length === 0) return false;
 
   const itemStyle = item.child('Style');
-  if (!itemStyle) return [];
+  if (!itemStyle) return false;
 
-  const inverse: DomainCommand[] = [];
+  let changed = false;
 
   // Párrafos: se reescriben los overrides existentes de los tags del parche.
   for (const tag of tags) {
     const value = itemStyle.child(tag)?.text();
     if (value === undefined) continue;
     for (const style of paragraphStyles(item)) {
-      inverse.push(...rewriteTag(style, tag, value));
+      if (rewriteTag(style, tag, value)) changed = true;
     }
   }
 
@@ -442,13 +284,12 @@ function syncShadowingStyles(item: RdlcNode, patch: StylePatch): DomainCommand[]
 
         const existing = run.child('Style')?.child(tag);
         if (existing && !overridden) continue;
-        const style = run.child('Style') ?? ensureStyle(run, inverse);
-        inverse.push(...writeTag(style, tag, value));
+        if (writeTag(ensureStyle(run), tag, value)) changed = true;
       }
     }
   }
 
-  return inverse;
+  return changed;
 }
 
 /** Tags a limpiar en los niveles inferiores: solo las claves con valor. */
@@ -502,31 +343,27 @@ function paragraphStyles(item: RdlcNode): RdlcNode[] {
   return styles;
 }
 
-/** Reescribe el tag si existe (no crea); devuelve los inversos. */
-function rewriteTag(style: RdlcNode, tag: string, value: string): DomainCommand[] {
+/** Reescribe el tag si existe (no crea); `true` si lo ha cambiado. */
+function rewriteTag(style: RdlcNode, tag: string, value: string): boolean {
   const child = style.child(tag);
-  if (!child || child.text() === value) return [];
-  const inverse: DomainCommand[] = [{ cmd: 'setNodeText', node: child, value: child.text() ?? '' }];
+  if (!child || child.text() === value) return false;
   child.setText(value);
-  return inverse;
+  return true;
 }
 
-/** Escribe el tag creándolo si falta (inverso: quitarlo). */
-function writeTag(style: RdlcNode, tag: string, value: string): DomainCommand[] {
-  const child = style.child(tag);
-  if (child) return rewriteTag(style, tag, value);
-  const created = style.createElement(tag, value);
-  insertCanonical(style, tag, created);
-  return [{ cmd: 'removeNode', node: created }];
+/** Escribe el tag creándolo si falta; `true` si ha cambiado algo. */
+function writeTag(style: RdlcNode, tag: string, value: string): boolean {
+  if (style.child(tag)) return rewriteTag(style, tag, value);
+  insertCanonical(style, tag, style.createElement(tag, value));
+  return true;
 }
 
-/** `<Style>` del nodo (run o párrafo), creándolo si falta (inverso: quitarlo). */
-function ensureStyle(parent: RdlcNode, inverse: DomainCommand[]): RdlcNode {
+/** `<Style>` del nodo (run o párrafo), creándolo si falta. */
+function ensureStyle(parent: RdlcNode): RdlcNode {
   const existing = parent.child('Style');
   if (existing) return existing;
   const style = parent.createElement('Style');
   insertCanonical(parent, 'Style', style);
-  inverse.push({ cmd: 'removeNode', node: style });
   return style;
 }
 
@@ -549,34 +386,25 @@ function applyFormat(
   runs: RdlcNode[],
   value: string,
   itemStyle: RdlcNode | undefined,
-): DomainCommand[] {
+): void {
   if (runs.length === 0) {
-    const style = itemStyle ?? childOrCreate(item, 'Style');
-    return writeTag(style, 'Format', value);
+    writeTag(itemStyle ?? childOrCreate(item, 'Style'), 'Format', value);
+    return;
   }
 
-  const inverse: DomainCommand[] = [];
-  for (const run of runs) {
-    const style = run.child('Style') ?? ensureStyle(run, inverse);
-    inverse.push(...writeTag(style, 'Format', value));
-  }
-  return inverse;
+  for (const run of runs) writeTag(ensureStyle(run), 'Format', value);
 }
 
 /**
  * «General»: quita `<Format>` de los **tres** niveles (runs, párrafos e item).
  * Quitarlo solo de los runs no bastaría: un párrafo o el propio item que
  * declaren el tag lo heredarían los runs sin formato y la retirada no surtiría
- * efecto. Cada nodo se reinserta en su índice prístino al deshacer.
+ * efecto.
  */
-function clearFormat(
-  item: RdlcNode,
-  removed: RemovedStyleNode[],
-  indexesOf: OriginalIndexes,
-): void {
+function clearFormat(item: RdlcNode): void {
   const itemStyle = item.child('Style');
   for (const style of [...(itemStyle ? [itemStyle] : []), ...paragraphAndRunStyles(item)]) {
-    removeTagNode(style, 'Format', removed, indexesOf);
+    removeTag(style, 'Format');
   }
 }
 
@@ -612,52 +440,16 @@ function paragraphAndRunStyles(item: RdlcNode): RdlcNode[] {
  * escribía dentro de un `<Style>`: no existen en el XSD y bloqueaban el
  * guardado (`RB`: «índice fuera de intervalo» / validación fallida).
  */
-function writeListStyle(
-  item: RdlcNode,
-  value: 'None' | 'Bulleted' | 'Numbered' | null,
-  changes: DomainCommand[],
-  removed: RemovedStyleNode[],
-  indexesOf: OriginalIndexes,
-): void {
+function writeListStyle(item: RdlcNode, value: 'None' | 'Bulleted' | 'Numbered' | null): void {
   const itemStyle = item.child('Style');
   for (const style of [...(itemStyle ? [itemStyle] : []), ...paragraphAndRunStyles(item)]) {
-    const legacy = style.child('ListStyle');
-    if (legacy) removeStyleChild(legacy, removed, indexesOf);
+    removeTag(style, 'ListStyle');
   }
 
   for (const paragraph of item.child('Paragraphs')?.children('Paragraph') ?? []) {
-    const existing = paragraph.child('ListStyle');
-    if (value === null) {
-      if (existing) removeStyleChild(existing, removed, indexesOf);
-      continue;
-    }
-    if (existing) {
-      const previous = existing.text() ?? '';
-      if (previous === value) continue;
-      changes.push({ cmd: 'setNodeText', node: existing, value: previous });
-      existing.setText(value);
-      continue;
-    }
-    const created = paragraph.createElement('ListStyle', value);
-    insertCanonical(paragraph, 'ListStyle', created);
-    changes.push({ cmd: 'removeNode', node: created });
+    if (value === null) removeTag(paragraph, 'ListStyle');
+    else writeTag(paragraph, 'ListStyle', value);
   }
-}
-
-/**
- * Quita un nodo guardando el contenedor y su índice **prístino** para el undo
- * (el vivo se desplaza con cada borrado anterior del mismo comando).
- */
-function removeStyleChild(
-  node: RdlcNode,
-  removed: RemovedStyleNode[],
-  indexesOf: OriginalIndexes,
-): void {
-  const container = node.parent;
-  if (!container) return;
-  const index = indexesOf(container).get(node.tagName) ?? 0;
-  removed.push({ style: container, node, index });
-  node.remove();
 }
 
 /* ------------------------------ TextAlign -------------------------------- */
@@ -677,41 +469,25 @@ function removeStyleChild(
  * Un item sin párrafos (Rectangle, textbox vacío…) cae al `<Style>` del item
  * para no perderlo en silencio, como el formato sin runs.
  */
-function writeTextAlign(
-  item: RdlcNode,
-  value: NonNullable<StyleDto['textAlign']> | null,
-  changes: DomainCommand[],
-  removed: RemovedStyleNode[],
-  indexesOf: OriginalIndexes,
-): void {
+function writeTextAlign(item: RdlcNode, value: NonNullable<StyleDto['textAlign']> | null): void {
   const paragraphs = item.child('Paragraphs')?.children('Paragraph') ?? [];
   if (paragraphs.length === 0) {
-    if (value === null) {
-      const current = item.child('Style');
-      if (current) removeTagNode(current, 'TextAlign', removed, indexesOf);
-      return;
-    }
-    const style = item.child('Style') ?? childOrCreate(item, 'Style');
-    changes.push(...writeTag(style, 'TextAlign', value));
+    if (value === null) item.child('Style')?.child('TextAlign')?.remove();
+    else writeTag(childOrCreate(item, 'Style'), 'TextAlign', value);
     return;
   }
 
   for (const paragraph of paragraphs) {
-    if (value === null) {
-      const current = paragraph.child('Style');
-      if (current) removeTagNode(current, 'TextAlign', removed, indexesOf);
-      continue;
-    }
-    const style = paragraph.child('Style') ?? ensureStyle(paragraph, changes);
-    changes.push(...writeTag(style, 'TextAlign', value));
+    if (value === null) paragraph.child('Style')?.child('TextAlign')?.remove();
+    else writeTag(ensureStyle(paragraph), 'TextAlign', value);
   }
 
   // Legado: `<TextAlign>` en el item → se sincroniza con el de los párrafos
   // (que es el que BC lee). Si el item no lo declara, no se crea.
   const itemStyle = item.child('Style');
   if (!itemStyle?.child('TextAlign')) return;
-  if (value === null) removeTagNode(itemStyle, 'TextAlign', removed, indexesOf);
-  else changes.push(...writeTag(itemStyle, 'TextAlign', value));
+  if (value === null) removeTag(itemStyle, 'TextAlign');
+  else writeTag(itemStyle, 'TextAlign', value);
 }
 
 /* --------------------------- lectura ------------------------------------ */

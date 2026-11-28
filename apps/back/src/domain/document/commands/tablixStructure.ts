@@ -3,22 +3,9 @@ import { left, right, type Either } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
 import { formatLength, type Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
-import { applyCommand } from './applyCommand.js';
-import {
-  inverseCommands,
-  type CommandContext,
-  type CommandOutcome,
-  type DomainCommand,
-} from './CommandContext.js';
+import type { CommandContext, CommandOutcome } from './CommandContext.js';
 import { nextItemName } from './insertItem.js';
-import {
-  detach,
-  insertAfterTags,
-  restore,
-  setNodeTextChange,
-  type Detached,
-  type TextChange,
-} from './nodeChanges.js';
+import { insertAfterTags } from './nodeChanges.js';
 import {
   leafAt,
   leafInsertionPoint,
@@ -61,8 +48,6 @@ import {
  *   visibilidad) de la vecina del lado **opuesto** al de la inserción: insertar
  *   encima/izquierda copia la fila/columna que se corre; debajo/derecha, la
  *   anterior. En el borde de la tabla se usa la otra. El texto sigue vacío.
- * - El inverso usa `setNodeText` (texto exacto anterior de cada span) y
- *   `restoreNode`/`removeNode`: el undo vuelve al XML byte a byte.
  * - La **fusión** solo combina celdas contiguas de una misma fila (un tramo
  *   horizontal): los bloques verticales se rechazan para no descartar el
  *   contenido de celdas de otras filas. Las fusiones verticales que ya vengan
@@ -198,7 +183,6 @@ export function applyAddRowInsideGroup(
   const { parts, leaf, group } = found.value;
 
   const above = command.where === 'above';
-  const created: RdlcNode[] = [];
   let member: RowInsertPlan['member'];
 
   if (group.member.equals(leaf.member)) {
@@ -206,7 +190,6 @@ export function applyAddRowInsideGroup(
     const members = group.member.createElement('TablixMembers');
     members.appendChild(members.createElement('TablixMember'));
     insertAfterTags(group.member, members, ['Group', 'SortExpressions', 'TablixHeader']);
-    created.push(members);
     member = { container: members, index: above ? 0 : 1 };
   } else {
     member = {
@@ -215,27 +198,13 @@ export function applyAddRowInsideGroup(
     };
   }
 
-  const outcome = performAddRow(
+  return performAddRow(
     ctx,
     parts,
     { row: above ? command.row : command.row + 1, member },
     command.height,
     above ? 'next' : 'previous',
   );
-  if (outcome.isLeft()) {
-    // Un rechazo no pasa por el journal: el grupo hoja vuelve a quedar como estaba.
-    for (const node of created) node.remove();
-    return outcome;
-  }
-
-  // El inverso quita también el contenedor creado al convertir el grupo hoja.
-  return right({
-    inverse: [
-      ...inverseCommands(outcome.value),
-      ...created.map((node) => ({ cmd: 'removeNode', node }) as const),
-    ],
-    snapshotOut: true,
-  });
 }
 
 /* ------------------------------ addTotalRow ------------------------------ */
@@ -368,7 +337,7 @@ function collectSummedFields(root: RdlcNode): Set<string> {
   return fields;
 }
 
-/** Crea la fila (con sus celdas) y el miembro, y devuelve el inverso común. */
+/** Crea la fila (con sus celdas) y el miembro de la jerarquía. */
 function performAddRow(
   ctx: CommandContext,
   parts: TablixParts,
@@ -398,11 +367,9 @@ function performAddRow(
     return left(CommandRejectedError.of('rowCoveredByMergedCells'));
   }
   // Superado el rechazo, los `RowSpan` que pasan por la fila nueva se alargan.
-  const changes: TextChange[] = [];
-  for (const entry of spanning) writeSpan(entry.cell, 'RowSpan', entry.rowSpan + 1, changes);
+  for (const entry of spanning) writeSpan(entry.cell, 'RowSpan', entry.rowSpan + 1);
 
   // Fila nueva (vacía) con una celda por columna descubierta.
-  const created: RdlcNode[] = [];
   const row = body.createElement('TablixRow');
   row.appendChild(
     row.createElement(
@@ -424,19 +391,11 @@ function performAddRow(
   }
   row.appendChild(cells);
   rowsContainer.insertChildAt(row, plan.row);
-  created.push(row);
 
   const member = plan.member.container.createElement('TablixMember');
   plan.member.container.insertChildAt(member, plan.member.index);
-  created.push(member);
 
-  return right({
-    inverse: [
-      ...changes.map(setNodeTextChange),
-      ...created.map((node) => ({ cmd: 'removeNode', node }) as const),
-    ],
-    snapshotOut: true,
-  });
+  return right({ snapshotOut: true });
 }
 
 /* ------------------------------ deleteRow -------------------------------- */
@@ -473,27 +432,18 @@ export function applyDeleteRow(
     );
   }
 
-  const changes: TextChange[] = [];
   for (let index = 0; index < command.row; index += 1) {
     for (const entry of positionedCells(rows[index]!, columns.length)) {
       if (entry.rowSpan <= 1 || index + entry.rowSpan <= command.row) continue;
-      writeSpan(entry.cell, 'RowSpan', entry.rowSpan - 1, changes);
+      writeSpan(entry.cell, 'RowSpan', entry.rowSpan - 1);
     }
   }
 
-  const rowRestore = detach(row);
-  const memberRestore = detach(leaf.member);
-  const emptyContainers = removeEmptyContainers(leaf.container);
+  row.remove();
+  leaf.member.remove();
+  removeEmptyContainers(leaf.container);
 
-  return right({
-    inverse: [
-      ...changes.map(setNodeTextChange),
-      restore(rowRestore, row),
-      restore(memberRestore, leaf.member),
-      ...emptyContainers.map(({ node, restore: position }) => restore(position, node)),
-    ],
-    snapshotOut: true,
-  });
+  return right({ snapshotOut: true });
 }
 
 /* ------------------------------ addColumn -------------------------------- */
@@ -513,8 +463,6 @@ export function applyAddColumn(
   }
 
   const columnCount = columns.length;
-  const changes: TextChange[] = [];
-  const created: RdlcNode[] = [];
 
   // Una decisión por fila, **antes** de tocarla: si la columna nueva cae dentro
   // de un `ColSpan`, el ancla crece y —en las filas SSRS/BC (una celda por
@@ -554,13 +502,12 @@ export function applyAddColumn(
     const { slot, containing, underRowSpan } = decisions[rowIndex]!;
 
     if (containing) {
-      writeSpan(containing.cell, 'ColSpan', containing.colSpan + 1, changes);
+      writeSpan(containing.cell, 'ColSpan', containing.colSpan + 1);
       if (slot) {
         const cells = row.child('TablixCells');
         if (cells) {
           const placeholder = row.createElement('TablixCell');
           cells.insertChildAt(placeholder, command.column);
-          created.push(placeholder);
         }
       }
       return;
@@ -574,7 +521,6 @@ export function applyAddColumn(
         if (cells) {
           const placeholder = row.createElement('TablixCell');
           cells.insertChildAt(placeholder, command.column);
-          created.push(placeholder);
         }
       }
       return;
@@ -584,7 +530,6 @@ export function applyAddColumn(
     const position = insertCellPosition(row, command.column, columnCount, slot);
     const cell = createCellWithTextbox(ctx, cells, takenNames, undefined, formats[rowIndex]);
     cells.insertChildAt(cell, position);
-    created.push(cell);
   });
 
   // Columna nueva en la rejilla y su hoja en la jerarquía de columnas.
@@ -598,20 +543,12 @@ export function applyAddColumn(
     ),
   );
   columnsContainer.insertChildAt(column, command.column);
-  created.push(column);
 
   const point = leafInsertionPoint(columnMembers, command.column);
   const member = point.container.createElement('TablixMember');
   point.container.insertChildAt(member, point.index);
-  created.push(member);
 
-  return right({
-    inverse: [
-      ...changes.map(setNodeTextChange),
-      ...created.map((node) => ({ cmd: 'removeNode', node }) as const),
-    ],
-    snapshotOut: true,
-  });
+  return right({ snapshotOut: true });
 }
 
 /* ----------------------------- deleteColumn ------------------------------ */
@@ -644,8 +581,7 @@ export function applyDeleteColumn(
   }
 
   const columnCount = columns.length;
-  // Todas las filas se validan **antes** de tocar ninguna: un rechazo no pasa
-  // por el journal y lo ya borrado no se podría deshacer.
+  // Todas las filas se validan antes de tocar ninguna.
   const targets: { row: RdlcNode; entry: PositionedCell }[] = [];
   for (const row of rows) {
     const entry = cellCovering(row, command.column, columnCount);
@@ -663,44 +599,32 @@ export function applyDeleteColumn(
     targets.push({ row, entry });
   }
 
-  const changes: TextChange[] = [];
-  const removedCells: { node: RdlcNode; restore: Detached }[] = [];
   for (const { row, entry } of targets) {
     const slot = usesSlotCells(row, columnCount);
 
     if (entry.colSpan === 1) {
-      removedCells.push({ node: entry.cell, restore: detach(entry.cell) });
+      entry.cell.remove();
       continue;
     }
 
     // La columna cae dentro de un `ColSpan`: el ancla se acorta y, en las filas
     // SSRS/BC (una celda por columna), desaparece la celda de relleno que la
     // representaba (la última si la columna es el propio ancla).
-    writeSpan(entry.cell, 'ColSpan', entry.colSpan - 1, changes);
+    writeSpan(entry.cell, 'ColSpan', entry.colSpan - 1);
     if (slot) {
       const cell =
         tablixCells(row)[
           entry.col === command.column ? entry.col + entry.colSpan - 1 : command.column
         ];
-      if (cell) removedCells.push({ node: cell, restore: detach(cell) });
+      cell?.remove();
     }
   }
 
-  const column = columns[command.column]!;
-  const columnRestore = detach(column);
-  const memberRestore = detach(leaf.member);
-  const emptyContainers = removeEmptyContainers(leaf.container);
+  columns[command.column]!.remove();
+  leaf.member.remove();
+  removeEmptyContainers(leaf.container);
 
-  return right({
-    inverse: [
-      ...changes.map(setNodeTextChange),
-      ...removedCells.map(({ node, restore: position }) => restore(position, node)),
-      restore(columnRestore, column),
-      restore(memberRestore, leaf.member),
-      ...emptyContainers.map(({ node, restore: position }) => restore(position, node)),
-    ],
-    snapshotOut: true,
-  });
+  return right({ snapshotOut: true });
 }
 
 /* ------------------------- borrado en lote ------------------------------- */
@@ -735,18 +659,11 @@ function deleteMany(
   indexes: number[],
   apply: (ctx: CommandContext, index: number) => Either<DomainError, CommandOutcome>,
 ): Either<DomainError, CommandOutcome> {
-  const inverse: DomainCommand[] = [];
   for (const index of indexes) {
     const result = apply(ctx, index);
-    if (result.isLeft()) {
-      // Atómico: un rechazo deshace los borrados ya aplicados (mismo contrato
-      // que `applyBatch`/`insertClones`); el documento queda como estaba.
-      for (const undo of [...inverse].reverse()) applyCommand(ctx, undo);
-      return left(result.value);
-    }
-    inverse.push(...inverseCommands(result.value));
+    if (result.isLeft()) return left(result.value);
   }
-  return right({ inverse, snapshotOut: true });
+  return right({ snapshotOut: true });
 }
 
 /* --------------------------- combinar celdas ----------------------------- */
@@ -825,36 +742,24 @@ export function applyMergeCells(
     }
   }
 
-  const changes: TextChange[] = [];
-  const removed: { node: RdlcNode; restore: Detached }[] = [];
-  const created: RdlcNode[] = [];
-
   // Las celdas cubiertas se vacían antes de escribir el span del ancla (si se
   // escribiera antes, el `ColSpan` desplazaría sus columnas). BC/SSRS exigen
   // **una celda por columna**: las cubiertas **se quedan** como relleno (solo
   // pierden su `CellContents`); si se quitaran, Report Builder lanza «El índice
-  // estaba fuera del intervalo» al abrir el informe. El undo lo restaura.
+  // estaba fuera del intervalo» al abrir el informe.
   for (let row = command.row; row < row1; row += 1) {
     for (const entry of positionedCells(rows[row]!, columnCount)) {
       if (row === command.row && entry.cell.equals(anchor.cell)) continue;
       if (entry.col < command.col || entry.col >= col1) continue;
       if (entry.placeholder) continue;
-      const contents = entry.cell.child('CellContents');
-      if (contents) removed.push({ node: contents, restore: detach(contents) });
+      entry.cell.child('CellContents')?.remove();
     }
   }
 
-  writeMergeSpan(anchor.cell, 'ColSpan', colSpan, changes, removed, created);
-  writeMergeSpan(anchor.cell, 'RowSpan', rowSpan, changes, removed, created);
+  writeMergeSpan(anchor.cell, 'ColSpan', colSpan);
+  writeMergeSpan(anchor.cell, 'RowSpan', rowSpan);
 
-  return right({
-    inverse: [
-      ...changes.map(setNodeTextChange),
-      ...removed.map(({ node, restore: position }) => restore(position, node)),
-      ...created.map((node) => ({ cmd: 'removeNode', node }) as const),
-    ],
-    snapshotOut: true,
-  });
+  return right({ snapshotOut: true });
 }
 
 export function applyUnmergeCells(
@@ -887,7 +792,6 @@ export function applyUnmergeCells(
     return left(CommandRejectedError.of('cellNotMerged'));
   }
 
-  const removed: { node: RdlcNode; restore: Detached }[] = [];
   // Convención de cada fila del rango **antes** de quitar el span (después ya
   // no habría rellenos que rellenar): la cobertura por `RowSpan` es la que
   // delata las celdas de relleno de la convención SSRS/BC.
@@ -896,10 +800,9 @@ export function applyUnmergeCells(
     coverage[index] = rowSpanCoverage(rows, index, columnCount);
   }
   const anchorSlot = usesSlotCells(row, columnCount, coverage[command.row]);
-  removeSpanNode(entry.cell, 'ColSpan', removed);
-  removeSpanNode(entry.cell, 'RowSpan', removed);
+  entry.cell.child('CellContents')?.child('ColSpan')?.remove();
+  entry.cell.child('CellContents')?.child('RowSpan')?.remove();
 
-  const created: RdlcNode[] = [];
   const takenNames = new Set<string>();
   // Las celdas que quedan libres heredan el formato de la celda fusionada.
   const format = cellTextbox(entry.cell);
@@ -917,24 +820,17 @@ export function applyUnmergeCells(
       if (slot) {
         const placeholder = tablixCells(target)[column];
         if (placeholder && !placeholder.child('CellContents')) {
-          fillCellWithTextbox(ctx, placeholder, takenNames, created, format);
+          fillCellWithTextbox(ctx, placeholder, takenNames, format);
         }
         continue;
       }
       const position = insertCellPosition(target, column, columnCount, slot);
       const cell = createCellWithTextbox(ctx, cells, takenNames, undefined, format);
       cells.insertChildAt(cell, position);
-      created.push(cell);
     }
   }
 
-  return right({
-    inverse: [
-      ...removed.map(({ node, restore: position }) => restore(position, node)),
-      ...created.map((node) => ({ cmd: 'removeNode', node }) as const),
-    ],
-    snapshotOut: true,
-  });
+  return right({ snapshotOut: true });
 }
 
 /* ------------------------------- helpers --------------------------------- */
@@ -1059,64 +955,30 @@ function insertCellPosition(
   return index === -1 ? tablixCells(row).length : cells[index]!.index;
 }
 
-function writeSpan(
-  cell: RdlcNode,
-  tag: 'ColSpan' | 'RowSpan',
-  value: number,
-  changes: TextChange[],
-): void {
-  const node = cell.child('CellContents')?.child(tag);
-  if (!node) return;
-  changes.push({ node, value: node.text() ?? '' });
-  node.setText(String(value));
+function writeSpan(cell: RdlcNode, tag: 'ColSpan' | 'RowSpan', value: number): void {
+  cell.child('CellContents')?.child(tag)?.setText(String(value));
 }
 
 /**
  * Span del ancla de una fusión: escribe el tag si hace falta (`>1`), o lo quita
- * cuando la fusión no aplica en ese eje. Todo queda registrado para el undo.
+ * cuando la fusión no aplica en ese eje.
  */
-function writeMergeSpan(
-  cell: RdlcNode,
-  tag: 'ColSpan' | 'RowSpan',
-  value: number,
-  changes: TextChange[],
-  removed: { node: RdlcNode; restore: Detached }[],
-  created: RdlcNode[],
-): void {
-  const contents = cellContents(cell, created);
+function writeMergeSpan(cell: RdlcNode, tag: 'ColSpan' | 'RowSpan', value: number): void {
+  const contents = cellContents(cell);
   const node = contents.child(tag);
 
-  if (value > 1) {
-    if (node) {
-      changes.push({ node, value: node.text() ?? '' });
-      node.setText(String(value));
-    } else {
-      const span = contents.createElement(tag, String(value));
-      contents.appendChild(span);
-      created.push(span);
-    }
-  } else if (node) {
-    removed.push({ node, restore: detach(node) });
-  }
+  if (value <= 1) node?.remove();
+  else if (node) node.setText(String(value));
+  else contents.appendChild(contents.createElement(tag, String(value)));
 }
 
-/** `CellContents` de la celda, creándolo si falta (queda en `created` para el undo). */
-function cellContents(cell: RdlcNode, created: RdlcNode[]): RdlcNode {
+/** `CellContents` de la celda, creándolo si falta. */
+function cellContents(cell: RdlcNode): RdlcNode {
   const existing = cell.child('CellContents');
   if (existing) return existing;
   const contents = cell.createElement('CellContents');
   cell.insertChildAt(contents, 0);
-  created.push(contents);
   return contents;
-}
-
-function removeSpanNode(
-  cell: RdlcNode,
-  tag: 'ColSpan' | 'RowSpan',
-  removed: { node: RdlcNode; restore: Detached }[],
-): void {
-  const node = cell.child('CellContents')?.child(tag);
-  if (node) removed.push({ node, restore: detach(node) });
 }
 
 /**
@@ -1141,18 +1003,15 @@ function createCellWithTextbox(
 
 /**
  * Rellena una celda existente (un hueco de una fusión SSRS/BC) con un
- * `CellContents` + textbox vacío. El nodo creado se registra para el undo.
+ * `CellContents` + textbox vacío.
  */
 function fillCellWithTextbox(
   ctx: CommandContext,
   cell: RdlcNode,
   taken: Set<string>,
-  created: RdlcNode[],
   format?: RdlcNode,
 ): void {
-  const contents = contentsWithTextbox(ctx, cell, taken, undefined, format);
-  cell.appendChild(contents);
-  created.push(contents);
+  cell.appendChild(contentsWithTextbox(ctx, cell, taken, undefined, format));
 }
 
 /** `CellContents` con un Textbox vacío (sin longitudes: las pone la celda). */
@@ -1282,22 +1141,13 @@ function referenceText(
   return neighbor?.child(tag)?.text() ?? formatLength(fallback);
 }
 
-/** Nodo desprendido con la posición donde el undo debe restaurarlo. */
-interface RemovedNode {
-  node: RdlcNode;
-  restore: Detached;
-}
-
 /**
  * Sube por la jerarquía quitando los contenedores que se quedaron vacíos y los
  * grupos que, tras perder a su única hija, quedarían como hojas **sin fila o
  * columna** del body (la jerarquía tendría más hojas que filas: informe
  * inválido en Report Builder).
- * Devuelve los nodos quitados del más interno al más externo (el journal los
- * restaura en orden inverso).
  */
-function removeEmptyContainers(container: RdlcNode): RemovedNode[] {
-  const removed: RemovedNode[] = [];
+function removeEmptyContainers(container: RdlcNode): void {
   let current: RdlcNode | null = container;
 
   while (current) {
@@ -1315,9 +1165,7 @@ function removeEmptyContainers(container: RdlcNode): RemovedNode[] {
     } else {
       break;
     }
-    removed.push({ node: current, restore: detach(current) });
+    current.remove();
     current = parent;
   }
-
-  return removed;
 }

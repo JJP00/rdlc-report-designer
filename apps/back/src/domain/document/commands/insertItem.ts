@@ -7,7 +7,7 @@ import type { Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
 import { createReportItem } from './itemFactory.js';
-import { openScope, tablixCellBox } from './scope.js';
+import { resolveScope, tablixCellBox } from './scope.js';
 import { hasGroupNamed } from './scopeNames.js';
 import { applyStyleToNode } from './setStyle.js';
 
@@ -54,26 +54,20 @@ export function applyInsertItem(
   ctx: CommandContext,
   command: InsertItemCommand,
 ): Either<DomainError, CommandOutcome> {
-  const opened = openScope(ctx, command.scope);
-  if (!opened) {
+  const container = resolveScope(ctx, command.scope);
+  if (!container) {
     return left(CommandRejectedError.of('scopeContainerMissing'));
   }
-  const { container, created: containerCreated } = opened;
-  // Un rechazo no pasa por el journal: el contenedor recién creado se quita aquí.
-  const reject = (error: DomainError): Either<DomainError, CommandOutcome> => {
-    if (containerCreated) container.remove();
-    return left(error);
-  };
 
   const name = command.item.name ?? nextItemName(ctx, command.item.kind);
   // Grupos y items comparten namespace (BUG-11): el nombre no puede ser el de
   // un grupo existente aunque el índice de items no lo vea.
   if (ctx.index.has(name) || hasGroupNamed(ctx.root, name)) {
-    return reject(CommandRejectedError.of('nameTaken', { name }));
+    return left(CommandRejectedError.of('nameTaken', { name }));
   }
 
-  const occupied = occupiedCell(container, command.scope);
-  if (occupied) return reject(CommandRejectedError.of(occupied));
+  const slot = claimSlot(container, command.scope);
+  if (slot.isLeft()) return left(CommandRejectedError.of(slot.value));
 
   // Dentro de una celda del body, manda la celda (como en RB): el item nace en
   // su origen y con su caja, aunque el llamante (front, MCP) pida otra cosa; si
@@ -112,19 +106,12 @@ export function applyInsertItem(
   );
   // `item.style` viaja en el contrato (MCP/IPC): se aplica con la misma lógica
   // que `setStyle` (fuente a los runs, `TextAlign` a los párrafos, bordes…).
-  // Se hace **antes** de colgar el item: un parche con claves no soportadas
-  // se rechaza y no queda nada a medias. El inverso (`removeNode`) ya se lleva
-  // el estilo consigo, no hace falta uno propio.
   const style = applyItemStyle(node, name, command.item.style);
-  if (style.isLeft()) return reject(style.value);
+  if (style.isLeft()) return left(style.value);
 
-  container.insertChildAt(node, command.index);
+  container.insertChildAt(node, slot.value ?? command.index);
 
   return right({
-    inverse: [
-      ...(containerCreated ? [{ cmd: 'removeNode', node: container } as const] : []),
-      { cmd: 'removeNode', node },
-    ],
     applied: [
       {
         id: name,
@@ -183,15 +170,45 @@ function boundsForRegion(
   return bounds.body;
 }
 
+/** Hijos de `CellContents` que no son el report item. */
+const CELL_METADATA = ['ColSpan', 'RowSpan', 'Height'];
+
 /**
- * Una celda de cabecera o esquina admite **un** report item (como en RB).
- * Devuelve el motivo (`reason`) si ya tiene contenido (ignorando `ColSpan`/`RowSpan`).
+ * Prepara el destino de un item. Una celda de Tablix admite **un** report item
+ * (como en RB): en el cuerpo, un Textbox vacío es solo el hueco con el que nace
+ * la celda y se sustituye (devuelve el índice que ocupaba); cualquier otro
+ * contenido, y el de cabecera o esquina, rechaza con su motivo.
  */
-export function occupiedCell(container: RdlcNode, scope: ScopeRef): ErrorReason | undefined {
-  if (scope.kind !== 'tablixHeader' && scope.kind !== 'tablixCorner') return undefined;
-  const hasContent = container
-    .children()
-    .some((child) => !['ColSpan', 'RowSpan', 'Height'].includes(child.tagName));
-  if (!hasContent) return undefined;
-  return scope.kind === 'tablixHeader' ? 'headerCellOccupied' : 'cornerCellOccupied';
+export function claimSlot(
+  container: RdlcNode,
+  scope: ScopeRef,
+): Either<ErrorReason, number | undefined> {
+  if (
+    scope.kind !== 'tablixCell' &&
+    scope.kind !== 'tablixHeader' &&
+    scope.kind !== 'tablixCorner'
+  ) {
+    return right(undefined);
+  }
+
+  const children = container.children();
+  const index = children.findIndex((child) => !CELL_METADATA.includes(child.tagName));
+  const content = children[index];
+  if (!content) return right(undefined);
+
+  if (scope.kind === 'tablixHeader') return left('headerCellOccupied');
+  if (scope.kind === 'tablixCorner') return left('cornerCellOccupied');
+  if (!isEmptyTextbox(content)) return left('cellOccupied');
+  content.remove();
+  return right(index);
+}
+
+function isEmptyTextbox(node: RdlcNode): boolean {
+  if (node.tagName !== 'Textbox') return false;
+  const paragraphs = node.child('Paragraphs')?.children('Paragraph') ?? [];
+  return paragraphs.every((paragraph) =>
+    (paragraph.child('TextRuns')?.children('TextRun') ?? []).every(
+      (run) => (run.child('Value')?.text() ?? '') === '',
+    ),
+  );
 }

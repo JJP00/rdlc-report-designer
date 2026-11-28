@@ -218,7 +218,7 @@ fixtures/corpus/      10 real reports for the golden tests
 docs/                 ADRs, performance, packaging, UX, bugs and feature designs
 ```
 
-The renderer never touches the XML: it sends typed **commands** to the backend, which applies them to the _lossless_ tree (with their inverse for undo) and returns a **projection** to paint. More in the [architecture documentation](./RDLC%20Report%20Designer%20-%20arquitectura.md) and the ADRs: [lossless XML parser](./docs/adr/0001-parser-xml-lossless.md) · [NestJS in the main process](./docs/adr/0002-nest-en-electron-main.md).
+The renderer never touches the XML: it sends typed **commands** to the backend, which applies each one to the _lossless_ tree as a transaction (recorded for undo) and returns a **projection** to paint. More in the [architecture documentation](./RDLC%20Report%20Designer%20-%20arquitectura.md) and the ADRs: [lossless XML parser](./docs/adr/0001-parser-xml-lossless.md) · [NestJS in the main process](./docs/adr/0002-nest-en-electron-main.md).
 
 <details>
 <summary><b>Troubleshooting</b></summary>

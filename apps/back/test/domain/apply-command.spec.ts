@@ -1,17 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { applyCommand } from '../../src/domain/document/commands/applyCommand.js';
-import {
-  inverseCommands,
-  type DomainCommand,
-} from '../../src/domain/document/commands/CommandContext.js';
+import type { DomainCommand } from '../../src/domain/document/commands/CommandContext.js';
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
-import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { undoAll } from './command-test-utils.js';
 
 /**
- * Despachador de comandos: lo que no implementa se rechaza, los internos del
- * journal (undo) hacen su cambio y `insertClones` es un solo paso atómico.
+ * Despachador de comandos: lo que no implementa se rechaza, cada comando es una
+ * transacción (atómica y reversible) y `insertClones` es un solo paso.
  */
 
 const adapter = new TrueFormatXmlAdapter();
@@ -45,61 +41,49 @@ describe('applyCommand', () => {
   });
 });
 
-describe('applyCommand · internos del journal', () => {
-  const ITEMS = `<Rectangle Name="A"><ToolTip>uno</ToolTip></Rectangle><Rectangle Name="B"></Rectangle>`;
+describe('applyCommand · transacción', () => {
+  const ITEMS = `<Textbox Name="A"><Paragraphs><Paragraph><TextRuns><TextRun><Value>uno</Value></TextRun></TextRuns></Paragraph></Paragraphs></Textbox>`;
+  const setText = { cmd: 'setText', id: 'A', p: 0, r: 0, value: 'dos' } as const;
+  const rename = { cmd: 'setName', id: 'A', name: 'B' } as const;
 
-  type Nodes = { a: RdlcNode; b: RdlcNode };
-
-  it.each<[string, (nodes: Nodes) => DomainCommand, string]>([
-    ['removeNode', ({ b }) => ({ cmd: 'removeNode', node: b }), '<Rectangle Name="A">'],
-    [
-      'setNodeText',
-      ({ a }) => ({ cmd: 'setNodeText', node: a.child('ToolTip')!, value: 'dos' }),
-      '<ToolTip>dos</ToolTip>',
-    ],
-    [
-      'setAttribute',
-      ({ a }) => ({ cmd: 'setAttribute', node: a, name: 'Name', value: 'C' }),
-      '<Rectangle Name="C">',
-    ],
-    [
-      'moveNode',
-      ({ a, b }) => ({ cmd: 'moveNode', node: a.child('ToolTip')!, container: b, index: 0 }),
-      '<Rectangle Name="A"></Rectangle><Rectangle Name="B"><ToolTip>uno</ToolTip></Rectangle>',
-    ],
-  ])('%s aplica su cambio y no genera inversos', (_cmd, build, expected) => {
+  it('undo y redo son byte-exactos', () => {
     const { source, doc, ctx } = open(ITEMS);
 
-    const result = applyCommand(ctx, build({ a: ctx.index.get('A')!, b: ctx.index.get('B')! }));
-    expect(result.isRight()).toBe(true);
-    if (!result.isRight()) return;
+    const result = applyCommand(ctx, rename);
+    if (!result.isRight()) throw new Error('rechazado');
+    const edited = adapter.serialize(doc);
 
-    const output = adapter.serialize(doc);
-    expect(output).not.toBe(source);
-    expect(output).toContain(expected);
-    expect(inverseCommands(result.value)).toEqual([]);
+    result.value.change.undo();
+    expect(adapter.serialize(doc)).toBe(source);
+    result.value.change.redo();
+    expect(adapter.serialize(doc)).toBe(edited);
   });
 
-  it('restoreNode reinserta en el índice pedido y su inverso lo vuelve a quitar', () => {
-    const { source, doc, ctx } = open(box('A', 0) + box('B', 2));
-    const items = ctx.index.get('A')!.parent!;
-    const first = ctx.index.get('A')!;
-    first.remove();
-    const removed = adapter.serialize(doc);
+  it('un lote rechazado no deja nada, aunque renombre lo que antes editó', () => {
+    const { source, doc, ctx } = open(ITEMS);
 
-    const restored = applyCommand(ctx, {
-      cmd: 'restoreNode',
-      node: first,
-      container: items,
-      index: 0,
-      name: 'A',
-    });
-    expect(restored.isRight()).toBe(true);
-    if (!restored.isRight()) return;
+    // `setText` no se admite en el `batch` del contrato: aquí se prueba el dominio.
+    const result = applyCommand(ctx, {
+      cmd: 'batch',
+      commands: [setText, rename, { cmd: 'deleteItem', id: 'NoExiste' }],
+    } as unknown as DomainCommand);
+
+    expect(result.isLeft()).toBe(true);
     expect(adapter.serialize(doc)).toBe(source);
+  });
 
-    expect(undoAll(ctx, restored.value).isRight()).toBe(true);
-    expect(adapter.serialize(doc)).toBe(removed);
+  it('un comando que lanza a medias deja el documento como estaba', () => {
+    const { source, doc, ctx } = open(ITEMS);
+    const failing = {
+      cmd: 'setPageSize',
+      width: { value: 21, unit: 'cm' },
+      get height(): never {
+        throw new Error('fallo a medias');
+      },
+    } as unknown as DomainCommand;
+
+    expect(() => applyCommand(ctx, failing)).toThrow('fallo a medias');
+    expect(adapter.serialize(doc)).toBe(source);
   });
 });
 

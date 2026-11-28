@@ -4,8 +4,7 @@ import { CommandRejectedError, type DomainError } from '../../../shared/domainEr
 import { childOrCreate, insertCanonical, readLength } from '../geometry/geometry.js';
 import { formatLength, fromCm, toCm, type Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
-import type { CommandContext, CommandOutcome, DomainCommand } from './CommandContext.js';
-import { setNodeTextChange } from './nodeChanges.js';
+import type { CommandContext, CommandOutcome } from './CommandContext.js';
 
 export type SetRegionHeightCommand = Extract<RdlcCommand, { cmd: 'setRegionHeight' }>;
 export type SetSectionWidthCommand = Extract<RdlcCommand, { cmd: 'setSectionWidth' }>;
@@ -19,8 +18,7 @@ const DEFAULT_BAND_HEIGHT_CM = 1.25;
  * Bandas de página (`PageHeader`/`PageFooter`) y **cuerpo** (`Body`): alto,
  * ancho de la sección (`ReportSection > Width`, que manda en las tres bandas) e
  * impresión en la primera y/o última página. El `Page` se crea si el fichero no
- * lo trae (igual que los márgenes) y el undo es byte-exacto: lo creado se quita
- * y los textos vuelven a su valor anterior.
+ * lo trae (igual que los márgenes).
  */
 
 /** Alto de la banda o del cuerpo (`Height` del contenedor). */
@@ -37,26 +35,21 @@ export function applySetRegionHeight(
   if (command.region === 'body') {
     const body = section.child('Body');
     if (!body) return left(CommandRejectedError.of('bodyMissing'));
-    return right(writeHeight(body, clampBandHeight(body, command.height)));
+    writeHeight(body, clampBandHeight(body, command.height));
+    return right({});
   }
 
   const tag = regionTag(command.region);
-  const pageExisted = section.child('Page') !== undefined;
   const page = childOrCreate(section, 'Page');
   const existing = page.child(tag);
-  if (!existing) {
+  if (existing) {
+    writeHeight(existing, clampBandHeight(existing, command.height));
+  } else {
     const created = page.createElement(tag);
     created.appendChild(created.createElement('Height', formatLength(command.height)));
     insertCanonical(page, tag, created);
-    return right({
-      inverse: [
-        ...(pageExisted ? [] : [{ cmd: 'removeNode' as const, node: page }]),
-        { cmd: 'removeNode', node: created },
-      ],
-    });
   }
-
-  return right(writeHeight(existing, clampBandHeight(existing, command.height)));
+  return right({});
 }
 
 /**
@@ -103,18 +96,14 @@ export function applySetSectionWidth(
   const width: Length = contentCm > toCm(command.width) ? fromCm(contentCm) : command.width;
 
   const existing = section.child('Width');
-  if (existing) {
-    const previous = existing.text() ?? '';
-    const next = formatLength(width);
-    // Sin cambio real (p. ej. el clamp devuelve el ancho actual): no-op.
-    if (previous === next) return right({ inverse: [] });
+  const next = formatLength(width);
+  if (!existing) {
+    insertCanonical(section, 'Width', section.createElement('Width', next));
+  } else if (existing.text() !== next) {
+    // Sin cambio real (p. ej. el clamp devuelve el ancho actual) no se toca.
     existing.setText(next);
-    return right({ inverse: [setNodeTextChange({ node: existing, value: previous })] });
   }
-
-  const created = section.createElement('Width', formatLength(width));
-  insertCanonical(section, 'Width', created);
-  return right({ inverse: [{ cmd: 'removeNode', node: created }] });
+  return right({});
 }
 
 /**
@@ -141,26 +130,21 @@ function contentRightCm(section: RdlcNode): number {
 }
 
 /** Escribe `Height` en la banda/cuerpo (lo crea en orden canónico si falta). */
-function writeHeight(container: RdlcNode, height: Length): CommandOutcome {
+function writeHeight(container: RdlcNode, height: Length): void {
   const existing = container.child('Height');
-  if (existing) {
-    const previous = existing.text() ?? '';
-    const next = formatLength(height);
-    // Sin cambio real (p. ej. el clamp devuelve el alto actual): no-op.
-    if (previous === next) return { inverse: [] };
+  const next = formatLength(height);
+  if (!existing) {
+    insertCanonical(container, 'Height', container.createElement('Height', next));
+  } else if (existing.text() !== next) {
+    // Sin cambio real (p. ej. el clamp devuelve el alto actual) no se toca.
     existing.setText(next);
-    return { inverse: [setNodeTextChange({ node: existing, value: previous })] };
   }
-
-  const created = container.createElement('Height', formatLength(height));
-  insertCanonical(container, 'Height', created);
-  return { inverse: [{ cmd: 'removeNode', node: created }] };
 }
 
 /**
  * Inserta o quita una banda de página (`PageHeader`/`PageFooter`). Al insertar
  * nace con un alto por defecto (`Height`); al quitar se elimina el nodo entero
- * (con su contenido) y el undo lo restaura tal cual.
+ * (con su contenido).
  */
 export function applySetRegionPresent(
   ctx: CommandContext,
@@ -172,49 +156,21 @@ export function applySetRegionPresent(
   }
 
   const tag = regionTag(command.region);
-  const pageExisted = section.child('Page') !== undefined;
   // Al **quitar** no se crea un `Page` vacío: si no existe la banda, es no-op.
   const page = command.present ? childOrCreate(section, 'Page') : section.child('Page');
-  if (!page) return right({ inverse: [], snapshotOut: true });
+  if (!page) return right({ snapshotOut: true });
   const existing = page.child(tag);
 
-  if (command.present) {
-    if (existing) return right({ inverse: [], snapshotOut: true });
+  if (!command.present) {
+    existing?.remove();
+  } else if (!existing) {
     const created = page.createElement(tag);
     created.appendChild(
       created.createElement('Height', formatLength(fromCm(DEFAULT_BAND_HEIGHT_CM))),
     );
     insertCanonical(page, tag, created);
-    return right({
-      inverse: [
-        // Si el comando creó el `<Page>`, el undo también se lo lleva: nada de
-        // dejar un `<Page>` vacío (el documento vuelve byte a byte).
-        ...(pageExisted ? [] : [{ cmd: 'removeNode' as const, node: page }]),
-        { cmd: 'removeNode', node: created },
-      ],
-      snapshotOut: true,
-    });
   }
-
-  if (!existing || !existing.parent) {
-    return right({ inverse: [], snapshotOut: true });
-  }
-
-  const parent = existing.parent;
-  const index = parent.children().findIndex((node) => node.equals(existing));
-  existing.remove();
-  return right({
-    inverse: [
-      {
-        cmd: 'restoreNode',
-        node: existing,
-        container: parent,
-        index: Math.max(index, 0),
-        name: tag,
-      },
-    ],
-    snapshotOut: true,
-  });
+  return right({ snapshotOut: true });
 }
 
 /** `PrintOnFirstPage` / `PrintOnLastPage` de la banda (literales booleanos). */
@@ -231,28 +187,17 @@ export function applySetHeaderFooterOptions(
     return left(CommandRejectedError.of('reportSectionMissing'));
   }
 
-  const tag = regionTag(command.region);
-  const pageExisted = section.child('Page') !== undefined;
   const page = childOrCreate(section, 'Page');
-  const regionExisted = page.child(tag) !== undefined;
-  const region = childOrCreate(page, tag);
-
-  // Lo que este comando creó (Page/banda) se quita al deshacer; el journal
-  // aplica los inversos al revés, así que los flags se deshacen primero y los
-  // contenedores se quitan después (de dentro hacia fuera al aplicarlos).
-  const inverse: DomainCommand[] = [
-    ...(pageExisted ? [] : [{ cmd: 'removeNode' as const, node: page }]),
-    ...(regionExisted ? [] : [{ cmd: 'removeNode' as const, node: region }]),
-  ];
+  const region = childOrCreate(page, regionTag(command.region));
   if (command.printOnFirstPage !== undefined) {
-    writeFlag(region, 'PrintOnFirstPage', command.printOnFirstPage, inverse);
+    writeFlag(region, 'PrintOnFirstPage', command.printOnFirstPage);
   }
   if (command.printOnLastPage !== undefined) {
-    writeFlag(region, 'PrintOnLastPage', command.printOnLastPage, inverse);
+    writeFlag(region, 'PrintOnLastPage', command.printOnLastPage);
   }
 
   // La banda no es un item: el front no puede parchearla, se refresca sola.
-  return right({ inverse, snapshotOut: true });
+  return right({ snapshotOut: true });
 }
 
 function regionTag(region: 'pageHeader' | 'pageFooter'): 'PageHeader' | 'PageFooter' {
@@ -268,18 +213,11 @@ function writeFlag(
   region: RdlcNode,
   tag: 'PrintOnFirstPage' | 'PrintOnLastPage',
   value: boolean,
-  inverse: DomainCommand[],
 ): void {
   const existing = region.child(tag);
-  if (existing) {
-    const previous = existing.text() ?? '';
-    if (previous === String(value)) return;
+  if (!existing) {
+    insertCanonical(region, tag, region.createElement(tag, String(value)));
+  } else if (existing.text() !== String(value)) {
     existing.setText(String(value));
-    inverse.push(setNodeTextChange({ node: existing, value: previous }));
-    return;
   }
-
-  const created = region.createElement(tag, String(value));
-  insertCanonical(region, tag, created);
-  inverse.push({ cmd: 'removeNode', node: created });
 }

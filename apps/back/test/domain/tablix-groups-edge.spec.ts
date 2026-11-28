@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import type { RdlcCommand } from '@rdlc-designer/contracts';
 import { undoAll } from './command-test-utils.js';
 import { applyCommand } from '../../src/domain/document/commands/applyCommand.js';
-import type { CommandOutcome } from '../../src/domain/document/commands/CommandContext.js';
+import type { AppliedCommand } from '../../src/domain/document/commands/CommandContext.js';
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
 import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
@@ -131,7 +131,7 @@ function outline(node: RdlcNode): string {
   return text ? `${head}[${text}]` : head;
 }
 
-function applied(ctx: Parameters<typeof applyCommand>[0], command: RdlcCommand): CommandOutcome {
+function applied(ctx: Parameters<typeof applyCommand>[0], command: RdlcCommand): AppliedCommand {
   const result = applyCommand(ctx, command);
   if (result.isLeft()) throw new Error(`rechazado: ${result.value.reason}`);
   return result.value;
@@ -159,7 +159,9 @@ function roundTrip(
 /** No-op: sin inversos, sin proyección y documento intacto. */
 function expectNoop(options: TablixOptions, command: RdlcCommand): void {
   const fixture = openXml(options);
-  expect(applied(fixture.ctx, command)).toEqual({ inverse: [] });
+  expect(applied(fixture.ctx, command)).toEqual({
+    change: expect.objectContaining({ isEmpty: true }),
+  });
   expect(adapter.serialize(fixture.doc)).toBe(fixture.xml);
 }
 
@@ -955,7 +957,7 @@ describe('setGroupSorting · reconcilia la lista existente', () => {
 
   it('vaciar un grupo sin ordenación no toca el documento', () => {
     const fixture = openXml({ rowMembers: [group('G')] });
-    expect(applied(fixture.ctx, sorting()).inverse).toEqual([]);
+    expect(applied(fixture.ctx, sorting()).change.isEmpty).toBe(true);
     expect(adapter.serialize(fixture.doc)).toBe(fixture.xml);
   });
 
@@ -1002,7 +1004,7 @@ describe('grupos · reenviar los valores actuales no marca el documento como mod
 
     // Sin cambios que guardar: la sesión no debe quedar «sin guardar».
     expect(fixture.doc.isDirty()).toBe(false);
-    expect(outcome.inverse).toEqual([]);
+    expect(outcome.change.isEmpty).toBe(true);
     expect(adapter.serialize(fixture.doc)).toBe(fixture.xml);
   });
 });

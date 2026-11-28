@@ -44,23 +44,8 @@ export function resolveScope(ctx: CommandContext, scope: ScopeRef): RdlcNode | u
 }
 
 /**
- * Como `resolveScope`, indicando si el contenedor se ha creado ahora: quien lo
- * abre debe quitarlo al rechazar el comando y en su inverso.
- */
-export function openScope(
-  ctx: CommandContext,
-  scope: ScopeRef,
-): { container: RdlcNode; created: boolean } | undefined {
-  const existing = findScope(ctx, scope);
-  if (existing) return { container: existing, created: false };
-  const container = resolveScope(ctx, scope);
-  return container ? { container, created: true } : undefined;
-}
-
-/**
  * Como `resolveScope` pero **sin crear nada**: devuelve el contenedor solo si
- * ya existe (los comandos que necesitan deshacer la creación lo usan para
- * saber si tienen que quitar el contenedor en su inverso).
+ * ya existe.
  */
 export function findScope(ctx: CommandContext, scope: ScopeRef): RdlcNode | undefined {
   switch (scope.kind) {

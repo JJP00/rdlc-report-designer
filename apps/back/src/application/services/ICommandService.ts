@@ -6,7 +6,7 @@ export const COMMAND_SERVICE = Symbol('ICommandService');
 
 /**
  * Caso de uso: ejecutar comandos y hacer undo/redo.
- * El *cómo invertir* es dominio; el journal de la sesión es aplicación.
+ * Registrar qué cambia es cosa del documento; el journal de la sesión es aplicación.
  */
 export interface ICommandService {
   execute(sessionId: string, command: RdlcCommand): Either<DomainError, CommandResult>;

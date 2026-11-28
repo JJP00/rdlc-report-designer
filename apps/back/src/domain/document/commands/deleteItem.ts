@@ -6,10 +6,7 @@ import { pruneEmptyReportItems } from './nodeChanges.js';
 
 export type DeleteItemCommand = Extract<RdlcCommand, { cmd: 'deleteItem' }>;
 
-/**
- * Elimina el elemento. El inverso (`restoreNode`, interno) reinserta el mismo
- * subárbol en su sitio: no hace falta serializar nada.
- */
+/** Elimina el elemento. */
 export function applyDeleteItem(
   ctx: CommandContext,
   command: DeleteItemCommand,
@@ -22,12 +19,8 @@ export function applyDeleteItem(
     return left(CommandRejectedError.of('itemHasNoContainer', { id: command.id }));
   }
 
-  const index = container.children().findIndex((sibling) => sibling.equals(node));
   node.remove();
-  const pruned = pruneEmptyReportItems(container);
+  pruneEmptyReportItems(container);
 
-  // El undo va al revés: primero vuelve el contenedor y luego el item.
-  return right({
-    inverse: [{ cmd: 'restoreNode', node, container, index, name: command.id }, ...pruned],
-  });
+  return right({});
 }

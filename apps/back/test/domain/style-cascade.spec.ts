@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { StylePatch } from '@rdlc-designer/contracts';
 import { applyCommand } from '../../src/domain/document/commands/applyCommand.js';
-import type { CommandOutcome } from '../../src/domain/document/commands/CommandContext.js';
+import type { AppliedCommand } from '../../src/domain/document/commands/CommandContext.js';
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
 import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
@@ -57,7 +57,7 @@ function open(items: string) {
 }
 
 /** Aplica `setStyle` sobre `id` y exige que no se rechace. */
-function style(ctx: ReturnType<typeof open>['ctx'], patch: StylePatch, id = 'T'): CommandOutcome {
+function style(ctx: ReturnType<typeof open>['ctx'], patch: StylePatch, id = 'T'): AppliedCommand {
   const result = applyCommand(ctx, { cmd: 'setStyle', id, style: patch });
   if (result.isLeft()) throw new Error(`rechazado: ${result.value.reason}`);
   return result.value;

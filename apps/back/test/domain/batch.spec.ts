@@ -15,19 +15,26 @@ async function openFixture(): Promise<{
   commands: CommandService;
   service: Awaited<ReturnType<typeof makeService>>['service'];
   sessionId: string;
-  path: string;
-  original: Buffer;
+  /** XML del documento **en memoria**: sin guardar, el fichero no cambia nunca. */
+  xml: () => string;
+  original: string;
 }> {
   const { service, tmp } = await makeService();
   const path = await writeFixture(tmp, 'PalletOutput.rdlc');
   const opened = await service.open(path);
   if (!opened.isRight()) throw new Error('no abrió');
+  const sessionId = opened.value.sessionId;
+  const xml = (): string => {
+    const target = service.getEditTarget(sessionId);
+    if (!target.isRight()) throw new Error('sin sesión');
+    return new TrueFormatXmlAdapter().serialize(target.value.document);
+  };
   return {
     commands: new CommandService(service),
     service,
-    sessionId: opened.value.sessionId,
-    path,
-    original: await readFile(path),
+    sessionId,
+    xml,
+    original: await readFile(path, 'utf8'),
   };
 }
 
@@ -39,7 +46,7 @@ const styled = (id: string, color: string): { cmd: 'setStyle'; id: string; style
 
 describe('U3 · batch (edición en lote)', () => {
   it('aplica varios comandos con un único undo byte-exacto', async () => {
-    const { commands, sessionId, path, original } = await openFixture();
+    const { commands, sessionId, xml, original } = await openFixture();
 
     const applied = commands.execute(sessionId, {
       cmd: 'batch',
@@ -47,13 +54,15 @@ describe('U3 · batch (edición en lote)', () => {
     });
     expect(applied.isRight()).toBe(true);
 
-    // Deshacer una sola vez devuelve el fichero a sus bytes originales.
+    expect(xml()).not.toBe(original);
+
+    // Deshacer una sola vez devuelve el documento a sus bytes originales.
     expect(commands.undo(sessionId).isRight()).toBe(true);
-    expect(await readFile(path)).toEqual(original);
+    expect(xml()).toBe(original);
   });
 
   it('si un comando de dentro falla, no deja nada aplicado (atómico)', async () => {
-    const { commands, sessionId, path, original } = await openFixture();
+    const { commands, sessionId, xml, original } = await openFixture();
 
     const applied = commands.execute(sessionId, {
       cmd: 'batch',
@@ -61,8 +70,8 @@ describe('U3 · batch (edición en lote)', () => {
     });
     expect(applied.isLeft()).toBe(true);
 
-    // El primero se revirtió: bytes idénticos y el documento sigue válido.
-    expect(await readFile(path)).toEqual(original);
+    // El primero se revirtió: bytes idénticos.
+    expect(xml()).toBe(original);
   });
 
   it('el rehacer reaplica el lote completo', async () => {

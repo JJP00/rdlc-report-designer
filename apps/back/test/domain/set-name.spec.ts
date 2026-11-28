@@ -182,7 +182,7 @@ describe('F1 · setName', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
     // Sin estructurales: no hay ningún nodo que restaurar.
-    expect(applied.value.inverse).toEqual([]);
+    expect(applied.value.change.isEmpty).toBe(true);
     expect(adapter.serialize(doc)).toBe(xml);
   });
 });

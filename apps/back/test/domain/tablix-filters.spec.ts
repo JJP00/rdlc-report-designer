@@ -190,7 +190,7 @@ describe('G10 · setTablixFilters', () => {
       { cmd: 'setTablixFilters', id: 'Tablix4', filters: [] },
     );
 
-    expect(applied.isRight() && applied.value.inverse).toEqual([]);
+    expect(applied.isRight() && applied.value.change.isEmpty).toBe(true);
     expect(xmlAdapter.serialize(doc)).toBe(xml);
   });
 

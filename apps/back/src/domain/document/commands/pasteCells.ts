@@ -3,10 +3,9 @@ import { CommandRejectedError, type DomainError } from '../../../shared/domainEr
 import { readLength, writeLength } from '../geometry/geometry.js';
 import { fromCm, toCm, type Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
-import type { CommandContext, CommandOutcome, DomainCommand } from './CommandContext.js';
+import type { CommandContext, CommandOutcome } from './CommandContext.js';
 import { insertCloneAt } from './cloneInsert.js';
 import type { InsertCellClonesCommand } from './internal.js';
-import { detach, restore } from './nodeChanges.js';
 import {
   positionedCells,
   rowSpanCoverage,
@@ -122,8 +121,7 @@ export function copyCellContents(
 
 /**
  * Pega el bloque de celdas del portapapeles con `(row, col)` como ancla. Un solo
- * paso de undo: el inverso quita los clones, restaura el contenido sustituido y
- * quita los `CellContents` que hubo que crear.
+ * paso de undo.
  */
 export function applyInsertCellClones(
   ctx: CommandContext,
@@ -162,7 +160,6 @@ export function applyInsertCellClones(
   const total = command.entries.length;
   if (plan.length === 0) return left(CommandRejectedError.of('pasteCellsNothingFits'));
 
-  const inverse: DomainCommand[] = [];
   // Registro compartido: el índice no ve los clones hasta terminar el comando.
   const taken = new Set<string>();
 
@@ -172,27 +169,22 @@ export function applyInsertCellClones(
     if (!contents) {
       contents = entry.cell.createElement('CellContents');
       entry.cell.insertChildAt(contents, 0);
-      inverse.push({ cmd: 'removeNode', node: contents });
     }
 
-    // Una celda lleva un solo item: el contenido previo se desprende (su
-    // inverso lo reinserta en su sitio) y el clon ocupa su lugar.
-    for (const previous of contentItems(entry.cell)) {
-      inverse.push(restore(detach(previous), previous));
-    }
+    // Una celda lleva un solo item: el clon sustituye al contenido previo.
+    for (const previous of contentItems(entry.cell)) previous.remove();
 
     const { clone } = insertCloneAt(ctx, contents, source, 0, undefined, taken);
-    inverse.push({ cmd: 'removeNode', node: clone });
     fitToCell(clone, cellBox(rows, columns, anchor));
   }
 
-  return right({ inverse, snapshotOut: true, cells: { done: plan.length, total } });
+  return right({ snapshotOut: true, cells: { done: plan.length, total } });
 }
 
 /**
  * Un Textbox en una celda no declara longitudes (las pone la celda, como BC);
  * el resto de items (Rectangle, Image, Line…) necesita `Top/Left` a 0 y el
- * tamaño de la celda. El clon es nuevo: el undo lo quita entero.
+ * tamaño de la celda.
  */
 function fitToCell(clone: RdlcNode, box: { width: Length; height: Length } | undefined): void {
   if (clone.tagName === 'Textbox') {

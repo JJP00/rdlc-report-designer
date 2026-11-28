@@ -127,7 +127,7 @@ describe('G9 · setItemPageBreak', () => {
     if (!applied.isRight()) return;
 
     expect(applied.value).toEqual({
-      inverse: [],
+      change: expect.objectContaining({ isEmpty: true }),
       applied: [{ id: 'R', values: { pageBreak: 'None' } }],
     });
     expect(xmlAdapter.serialize(doc)).toBe(source);

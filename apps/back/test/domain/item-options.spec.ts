@@ -290,7 +290,7 @@ describe('F1 · setItemOptions', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    expect(applied.value.inverse).toEqual([]);
+    expect(applied.value.change.isEmpty).toBe(true);
     expect(adapter.serialize(doc)).toBe(source);
   });
 });

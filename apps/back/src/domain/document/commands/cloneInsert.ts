@@ -39,8 +39,7 @@ export function insertCloneAt(
   container.insertChildAt(clone, index);
   // Si el destino es una banda, el clon necesita `Top/Left/Width/Height`
   // explícitos (RB estira al tamaño de la banda los items sin tamaño y tapa el
-  // informe). El inverso de insertar es quitar el clon, así que no hace falta
-  // registrar estos nodos por separado.
+  // informe).
   ensureBandGeometry(clone, container);
   return { name, clone };
 }

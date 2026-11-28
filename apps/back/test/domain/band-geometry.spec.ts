@@ -201,25 +201,27 @@ describe('contrato de `ensureBandGeometry` / `isBandContainer`', () => {
     ).toEqual([false, false, false]);
   });
 
-  it('la posición dada pisa la existente y los inversos devuelven la anterior', () => {
+  it('la posición dada pisa la existente y deshacer devuelve la anterior', () => {
     const { doc, ctx, section } = openBands();
     const container = section.child('Body')!.child('ReportItems')!;
     const node = ctx.index.get('A')!;
 
-    const inverse = ensureBandGeometry(node, container, cm(5), cm(6));
+    const transaction = ctx.root.beginTransaction();
+    ensureBandGeometry(node, container, cm(5), cm(6));
+    const change = transaction.commit();
 
     expect(geometry(node)).toEqual(box('5cm', '6cm', '3cm', '1cm'));
-    for (const command of [...inverse].reverse()) {
-      expect(applyCommand(ctx, command).isRight()).toBe(true);
-    }
+    change.undo();
     expect(adapter.serialize(doc)).toBe(BANDS);
   });
 
-  it('si la posición dada es la que ya tiene, no marca el documento ni deja inversos', () => {
+  it('si la posición dada es la que ya tiene, no marca el documento', () => {
     const { doc, ctx, section } = openBands();
     const container = section.child('Body')!.child('ReportItems')!;
 
-    expect(ensureBandGeometry(ctx.index.get('A')!, container, cm(1), cm(2))).toEqual([]);
+    const transaction = ctx.root.beginTransaction();
+    ensureBandGeometry(ctx.index.get('A')!, container, cm(1), cm(2));
+    expect(transaction.commit().isEmpty).toBe(true);
     expect(doc.isDirty()).toBe(false);
   });
 });

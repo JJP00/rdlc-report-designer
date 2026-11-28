@@ -4,14 +4,13 @@ import { CommandRejectedError, type DomainError } from '../../../shared/domainEr
 import { insertCanonical } from '../geometry/geometry.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
-import { detach, restore } from './nodeChanges.js';
+import { detach } from './nodeChanges.js';
 
 export type SetTablixFiltersCommand = Extract<RdlcCommand, { cmd: 'setTablixFilters' }>;
 
 /**
  * Reemplaza los filtros del Tablix (`Filters > Filter`). El bloque entero se
- * reconstruye en orden canónico: el inverso **devuelve el nodo original** a su
- * índice exacto (undo byte-exacto aunque el fichero no siga el orden canónico).
+ * reconstruye en orden canónico, en el índice que ocupaba.
  * Una lista vacía quita el bloque.
  */
 export function applySetTablixFilters(
@@ -38,23 +37,14 @@ export function applySetTablixFilters(
   const existing = tablix.child('Filters');
 
   if (command.filters.length === 0) {
-    if (!existing) return right({ inverse: [], snapshotOut: true });
-    const position = detach(existing);
-    return right({ inverse: [restore(position, existing)], snapshotOut: true });
+    existing?.remove();
+    return right({ snapshotOut: true });
   }
 
   const created = buildFilters(tablix, command.filters);
-  if (existing) {
-    const position = detach(existing);
-    tablix.insertChildAt(created, position.index);
-    return right({
-      inverse: [restore(position, existing), { cmd: 'removeNode', node: created }],
-      snapshotOut: true,
-    });
-  }
-
-  insertCanonical(tablix, 'Filters', created);
-  return right({ inverse: [{ cmd: 'removeNode', node: created }], snapshotOut: true });
+  if (existing) tablix.insertChildAt(created, detach(existing).index);
+  else insertCanonical(tablix, 'Filters', created);
+  return right({ snapshotOut: true });
 }
 
 /** Subárbol `<Filters>` canónico desde la lista del contrato. */

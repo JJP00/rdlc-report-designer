@@ -2,15 +2,8 @@ import type { RdlcCommand } from '@rdlc-designer/contracts';
 import { left, right, type Either } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
-import type { CommandContext, CommandOutcome, DomainCommand } from './CommandContext.js';
-import {
-  detach,
-  insertAfterTags,
-  moveNode,
-  restore,
-  setNodeTextChange,
-  type Detached,
-} from './nodeChanges.js';
+import type { CommandContext, CommandOutcome } from './CommandContext.js';
+import { detach, insertAfterTags } from './nodeChanges.js';
 import { findMember } from './memberVisibility.js';
 import { leafAt, memberAt, memberLeafRange, tablixColumns, tablixRows } from './tablixParts.js';
 import { findGroupByName } from './scopeNames.js';
@@ -87,13 +80,12 @@ export function applySetGroupExpression(
   }
 
   const previous = existing[0]?.text();
-  if (previous === expression) return right({ inverse: [] });
+  if (previous === expression) return right({});
 
-  const inverse: DomainCommand[] = [];
-  writeGroupExpressions(group, [expression], inverse);
-  syncSortExpressions(member, previous !== undefined ? [previous] : [], [expression], inverse);
+  writeGroupExpressions(group, [expression]);
+  syncSortExpressions(member, previous !== undefined ? [previous] : [], [expression]);
 
-  return right({ inverse, snapshotOut: true });
+  return right({ snapshotOut: true });
 }
 
 /**
@@ -123,11 +115,10 @@ export function applySetGroupExpressions(
       ?.children('GroupExpression')
       .map((node) => node.text() ?? '') ?? [];
 
-  const inverse: DomainCommand[] = [];
-  writeGroupExpressions(group, expressions, inverse);
-  syncSortExpressions(member, previous, expressions, inverse);
+  writeGroupExpressions(group, expressions);
+  syncSortExpressions(member, previous, expressions);
 
-  return right({ inverse, snapshotOut: true });
+  return right({ snapshotOut: true });
 }
 
 /* ------------------------------ addRowGroup ------------------------------ */
@@ -225,11 +216,7 @@ function addLeafGroup(
 
   position.container.insertChildAt(groupMember, position.index);
 
-  // El undo quita el grupo (con sus nodos nuevos) y devuelve la hoja a su sitio.
-  return right({
-    inverse: [restore(position, leaf.member), { cmd: 'removeNode', node: groupMember }],
-    snapshotOut: true,
-  });
+  return right({ snapshotOut: true });
 }
 
 /* ---------------------------- addRowToGroup ------------------------------ */
@@ -338,14 +325,11 @@ function addLeafToGroup(
     );
   }
 
-  const position = detach(leaf.member);
+  leaf.member.remove();
   if (index < range.start) nested.insertChildAt(leaf.member, 0);
   else nested.appendChild(leaf.member);
 
-  return right({
-    inverse: [moveNode(leaf.member, position.container, position.index)],
-    snapshotOut: true,
-  });
+  return right({ snapshotOut: true });
 }
 
 /* ------------------------------ setGroupName ----------------------------- */
@@ -370,7 +354,7 @@ export function applySetGroupName(
   }
 
   const previous = group.attribute('Name');
-  if (previous === name) return right({ inverse: [] });
+  if (previous === name) return right({});
 
   // Los nombres de item y de grupo comparten espacio (ToggleItem, scopes); los
   // campos de DataSet, no: renombrar a un nombre de campo es legítimo. La
@@ -381,10 +365,7 @@ export function applySetGroupName(
   }
 
   group.setAttribute('Name', name);
-  return right({
-    inverse: [{ cmd: 'setAttribute', node: group, name: 'Name', value: previous }],
-    snapshotOut: true,
-  });
+  return right({ snapshotOut: true });
 }
 
 /* ---------------------------- deleteRowGroup ----------------------------- */
@@ -410,36 +391,21 @@ export function applyDeleteRowGroup(
     return right(hoistGroup(member, children));
   }
 
-  const inverse: DomainCommand[] = [];
-  const groupPosition = detach(group);
-  inverse.push(restore(groupPosition, group));
+  group.remove();
+  member.child('SortExpressions')?.remove();
 
-  const sorts = member.child('SortExpressions');
-  if (sorts) {
-    const sortsPosition = detach(sorts);
-    inverse.push(restore(sortsPosition, sorts));
-  }
-
-  return right({ inverse, snapshotOut: true });
+  return right({ snapshotOut: true });
 }
 
-/** Eleva las filas de un grupo al padre y lo quita (undo: al revés). */
+/** Eleva las filas de un grupo al padre y lo quita. */
 function hoistGroup(member: RdlcNode, children: RdlcNode[]): CommandOutcome {
   const position = detach(member);
-  const childPositions: Detached[] = children.map((child) => detach(child));
+  for (const child of children) child.remove();
   children.forEach((child, index) => {
     position.container.insertChildAt(child, position.index + index);
   });
 
-  return {
-    inverse: [
-      ...children.map((child, index) =>
-        moveNode(child, childPositions[index]!.container, childPositions[index]!.index),
-      ),
-      restore(position, member),
-    ],
-    snapshotOut: true,
-  };
+  return { snapshotOut: true };
 }
 
 /* --------------------------- opciones del grupo --------------------------- */
@@ -468,8 +434,7 @@ function hoistGroup(member: RdlcNode, children: RdlcNode[]): CommandOutcome {
  * Ficheros legacy con varios `PageBreak` (salida anterior de este diseñador)
  * se entienden al leerlos (la proyección expande `StartAndEnd` y descarta
  * `None`) y se reescriben a la forma única en la siguiente edición: se conserva
- * el primer `PageBreak` con un valor gestionado y los demás se quitan, y el
- * undo los restaura en su posición.
+ * el primer `PageBreak` con un valor gestionado y los demás se quitan.
  */
 export function applySetGroupPageBreaks(
   ctx: CommandContext,
@@ -484,14 +449,11 @@ export function applySetGroupPageBreaks(
     return left(CommandRejectedError.of('groupResetPageNumberNeedsBreak'));
   }
 
-  const inverse: DomainCommand[] = [];
   const pageBreaks = group.children('PageBreak');
 
   if (location === undefined) {
-    for (const pageBreak of pageBreaks) {
-      inverse.push(restore(detach(pageBreak), pageBreak));
-    }
-    return right(inverse.length > 0 ? { inverse, snapshotOut: true } : { inverse });
+    for (const pageBreak of pageBreaks) pageBreak.remove();
+    return right(snapshotIf(pageBreaks.length > 0));
   }
 
   // Omitido, el reset que ya tuviera el fichero (en cualquiera de los saltos
@@ -503,9 +465,11 @@ export function applySetGroupPageBreaks(
       : undefined);
 
   const keeper = pageBreaks.find(hasManagedLocation) ?? pageBreaks[0];
+  let changed = false;
   for (const pageBreak of pageBreaks) {
     if (pageBreak.equals(keeper!)) continue;
-    inverse.push(restore(detach(pageBreak), pageBreak));
+    pageBreak.remove();
+    changed = true;
   }
 
   if (!keeper) {
@@ -515,40 +479,44 @@ export function applySetGroupPageBreaks(
       created.appendChild(created.createElement('ResetPageNumber', 'true'));
     }
     insertAfterTags(group, created, ['DocumentMapLabel', 'GroupExpressions', 'ReGroupExpressions']);
-    inverse.push({ cmd: 'removeNode', node: created });
-    return right({ inverse, snapshotOut: true });
+    return right({ snapshotOut: true });
   }
 
   const locations = keeper.children('BreakLocation');
   const locationNode = locations[0];
   if (!locationNode) {
-    const created = keeper.createElement('BreakLocation', location);
-    keeper.insertChildAt(created, 0);
-    inverse.push({ cmd: 'removeNode', node: created });
+    keeper.insertChildAt(keeper.createElement('BreakLocation', location), 0);
+    changed = true;
   } else if (locationNode.text() !== location) {
-    inverse.push(setNodeTextChange({ node: locationNode, value: locationNode.text() ?? '' }));
     locationNode.setText(location);
+    changed = true;
   }
   // Un `BreakLocation` repetido dentro del mismo `PageBreak` no es válido en RB.
   for (const extra of locations.slice(1)) {
-    inverse.push(restore(detach(extra), extra));
+    extra.remove();
+    changed = true;
   }
 
   const reset = keeper.child('ResetPageNumber');
   if (resetPageNumber === true) {
     if (!reset) {
-      const created = keeper.createElement('ResetPageNumber', 'true');
-      insertAfterTags(keeper, created, ['BreakLocation']);
-      inverse.push({ cmd: 'removeNode', node: created });
+      insertAfterTags(keeper, keeper.createElement('ResetPageNumber', 'true'), ['BreakLocation']);
+      changed = true;
     } else if (reset.text() !== 'true') {
-      inverse.push(setNodeTextChange({ node: reset, value: reset.text() ?? '' }));
       reset.setText('true');
+      changed = true;
     }
   } else if (resetPageNumber === false && reset) {
-    inverse.push(restore(detach(reset), reset));
+    reset.remove();
+    changed = true;
   }
 
-  return right(inverse.length > 0 ? { inverse, snapshotOut: true } : { inverse });
+  return right(snapshotIf(changed));
+}
+
+/** Pide la proyección nueva solo si el comando cambió algo. */
+function snapshotIf(changed: boolean): CommandOutcome {
+  return changed ? { snapshotOut: true } : {};
 }
 
 /**
@@ -564,26 +532,23 @@ export function applySetGroupPageName(
   const { group } = found.value;
 
   const existing = group.child('PageName');
-  const inverse: DomainCommand[] = [];
   if (command.pageName.trim() === '') {
-    if (existing) inverse.push(restore(detach(existing), existing));
-  } else if (existing) {
-    if (existing.text() !== command.pageName) {
-      inverse.push(setNodeTextChange({ node: existing, value: existing.text() ?? '' }));
-      existing.setText(command.pageName);
-    }
-  } else {
-    const created = group.createElement('PageName', command.pageName);
-    insertAfterTags(group, created, [
-      'DocumentMapLabel',
-      'GroupExpressions',
-      'ReGroupExpressions',
-      'PageBreak',
-    ]);
-    inverse.push({ cmd: 'removeNode', node: created });
+    existing?.remove();
+    return right(snapshotIf(existing !== undefined));
+  }
+  if (existing) {
+    if (existing.text() === command.pageName) return right({});
+    existing.setText(command.pageName);
+    return right({ snapshotOut: true });
   }
 
-  return right(inverse.length > 0 ? { inverse, snapshotOut: true } : { inverse });
+  insertAfterTags(group, group.createElement('PageName', command.pageName), [
+    'DocumentMapLabel',
+    'GroupExpressions',
+    'ReGroupExpressions',
+    'PageBreak',
+  ]);
+  return right({ snapshotOut: true });
 }
 
 /** Ordenación del miembro (`SortExpressions`) con dirección por entrada. */
@@ -605,22 +570,17 @@ export function applySetGroupSorting(
   }
 
   const container = member.child('SortExpressions');
-  const inverse: DomainCommand[] = [];
 
   if (sorts.length === 0) {
-    if (container) {
-      const position = detach(container);
-      inverse.push(restore(position, container));
-    }
-    return right({ inverse, snapshotOut: true });
+    container?.remove();
+    return right({ snapshotOut: true });
   }
 
   if (!container) {
     const created = member.createElement('SortExpressions');
     for (const sort of sorts) created.appendChild(createSortExpression(created, sort));
     insertAfterTags(member, created, ['Group']);
-    inverse.push({ cmd: 'removeNode', node: created });
-    return right({ inverse, snapshotOut: true });
+    return right({ snapshotOut: true });
   }
 
   const existing = container.children('SortExpression');
@@ -628,19 +588,12 @@ export function applySetGroupSorting(
   for (let index = 0; index < count; index += 1) {
     const current = existing[index];
     const sort = sorts[index];
-    if (current && sort) {
-      writeSortExpression(current, sort, inverse);
-    } else if (current) {
-      const position = detach(current);
-      inverse.push(restore(position, current));
-    } else if (sort) {
-      const created = createSortExpression(container, sort);
-      container.appendChild(created);
-      inverse.push({ cmd: 'removeNode', node: created });
-    }
+    if (current && sort) writeSortExpression(current, sort);
+    else if (current) current.remove();
+    else if (sort) container.appendChild(createSortExpression(container, sort));
   }
 
-  return right({ inverse, snapshotOut: true });
+  return right({ snapshotOut: true });
 }
 
 /* ------------------------------- helpers --------------------------------- */
@@ -679,11 +632,7 @@ function headerHasContent(member: RdlcNode): boolean {
 }
 
 /** Escribe la lista de expresiones en `GroupExpressions` (crea/quita nodos). */
-function writeGroupExpressions(
-  group: RdlcNode,
-  expressions: string[],
-  inverse: DomainCommand[],
-): void {
+function writeGroupExpressions(group: RdlcNode, expressions: string[]): void {
   const container = group.child('GroupExpressions');
   if (!container) {
     const created = group.createElement('GroupExpressions');
@@ -692,7 +641,6 @@ function writeGroupExpressions(
     }
     // Canónico: `GroupExpressions` va al principio (tras `DocumentMapLabel`).
     group.insertChildAt(created, group.child('DocumentMapLabel') ? 1 : 0);
-    inverse.push({ cmd: 'removeNode', node: created });
     return;
   }
 
@@ -702,68 +650,40 @@ function writeGroupExpressions(
     const current = existing[index];
     const expression = expressions[index];
     if (current && expression !== undefined) {
-      if (current.text() === expression) continue;
-      inverse.push(setNodeTextChange({ node: current, value: current.text() ?? '' }));
-      current.setText(expression);
+      if (current.text() !== expression) current.setText(expression);
     } else if (current) {
-      const position = detach(current);
-      inverse.push(restore(position, current));
+      current.remove();
     } else if (expression !== undefined) {
-      const created = container.createElement('GroupExpression', expression);
-      container.appendChild(created);
-      inverse.push({ cmd: 'removeNode', node: created });
+      container.appendChild(container.createElement('GroupExpression', expression));
     }
   }
 }
 
 /** Sincroniza la ordenación que espejaba la primera expresión anterior. */
-function syncSortExpressions(
-  member: RdlcNode,
-  previous: string[],
-  next: string[],
-  inverse: DomainCommand[],
-): void {
+function syncSortExpressions(member: RdlcNode, previous: string[], next: string[]): void {
   const from = previous[0];
   const to = next[0];
   if (from === undefined || to === undefined || from === to) return;
   for (const sort of member.child('SortExpressions')?.children('SortExpression') ?? []) {
     const value = sort.child('Value');
-    if (value?.text() !== from) continue;
-    inverse.push(setNodeTextChange({ node: value, value: from }));
-    value.setText(to);
+    if (value?.text() === from) value.setText(to);
   }
 }
 
 /** Escribe `Value`/`Direction` de un `SortExpression` (ascendente = sin nodo). */
-function writeSortExpression(sort: RdlcNode, wanted: GroupSort, inverse: DomainCommand[]): void {
+function writeSortExpression(sort: RdlcNode, wanted: GroupSort): void {
   const value = sort.child('Value');
-  if (value) {
-    if (value.text() !== wanted.expression) {
-      inverse.push(setNodeTextChange({ node: value, value: value.text() ?? '' }));
-      value.setText(wanted.expression);
-    }
-  } else {
-    const created = sort.createElement('Value', wanted.expression);
-    sort.insertChildAt(created, 0);
-    inverse.push({ cmd: 'removeNode', node: created });
-  }
+  if (!value) sort.insertChildAt(sort.createElement('Value', wanted.expression), 0);
+  else if (value.text() !== wanted.expression) value.setText(wanted.expression);
 
   const direction = sort.child('Direction');
-  if (wanted.direction === 'Descending') {
-    if (direction) {
-      if (direction.text() !== 'Descending') {
-        inverse.push(setNodeTextChange({ node: direction, value: direction.text() ?? '' }));
-        direction.setText('Descending');
-      }
-    } else {
-      const created = sort.createElement('Direction', 'Descending');
-      sort.appendChild(created);
-      inverse.push({ cmd: 'removeNode', node: created });
-    }
-  } else if (direction) {
+  if (wanted.direction !== 'Descending') {
     // Ascendente es el valor por defecto: se omite (canónico en BC).
-    const position = detach(direction);
-    inverse.push(restore(position, direction));
+    direction?.remove();
+  } else if (!direction) {
+    sort.appendChild(sort.createElement('Direction', 'Descending'));
+  } else if (direction.text() !== 'Descending') {
+    direction.setText('Descending');
   }
 }
 

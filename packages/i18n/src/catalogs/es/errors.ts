@@ -49,6 +49,7 @@ export const errors = {
   scopeContainerMissing: 'No se encontró el contenedor del scope',
   nameTaken: "Ya existe un elemento o grupo con el nombre ''{name}''",
   itemHasNoContainer: "El elemento ''{id}'' no tiene contenedor",
+  cellOccupied: 'La celda ya tiene contenido',
   headerCellOccupied: 'La celda de cabecera ya tiene contenido',
   cornerCellOccupied: 'La celda de la esquina ya tiene contenido',
   commandNotImplemented: "Comando no implementado: ''{cmd}''",

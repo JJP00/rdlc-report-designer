@@ -7,7 +7,12 @@ import {
   XmlProcessing,
   XmlText,
 } from 'xml-trueformat';
-import type { RdlcDocument, RdlcNode } from '../../../domain/document/tree/RdlcNode.js';
+import type {
+  DocumentTransaction,
+  RdlcDocument,
+  RdlcNode,
+} from '../../../domain/document/tree/RdlcNode.js';
+import { ChangeRecorder } from './ChangeRecorder.js';
 
 type XmlChildNode = XmlElement['children'][number];
 
@@ -21,6 +26,7 @@ type XmlChildNode = XmlElement['children'][number];
 export class TrueFormatDocument implements RdlcDocument {
   readonly root: TrueFormatNode;
   private dirty = false;
+  readonly changes = new ChangeRecorder(() => this.markDirty());
 
   /**
    * Elementos que venían **autocerrados** (`<TablixMember />`) y se expandieron
@@ -114,11 +120,13 @@ export class TrueFormatNode implements RdlcNode {
   /* --------------------------- escritura -------------------------- */
 
   setAttribute(name: string, value: string): void {
+    this.doc.changes.beforeChange(this.el);
     this.el.setAttributeValue(name, value);
     this.doc.markDirty();
   }
 
   removeAttribute(name: string): void {
+    this.doc.changes.beforeChange(this.el);
     this.el.attributes = this.el.attributes.filter((attribute) => attribute.name !== name);
     this.doc.markDirty();
   }
@@ -128,6 +136,7 @@ export class TrueFormatNode implements RdlcNode {
     // como hacen los ficheros de BC; así los comandos son byte-fieles al
     // deshacer textos con comillas (p. ej. el bloque <Code> VB).
     const escaped = escapeXmlText(value);
+    this.doc.changes.beforeChange(this.el);
     this.rememberOriginalText();
     // Un elemento autocerrado no serializa a sus hijos: sin expandirlo, el texto
     // se vería en memoria pero **no llegaría al fichero** guardado.
@@ -160,6 +169,7 @@ export class TrueFormatNode implements RdlcNode {
 
   appendChild(child: RdlcNode): void {
     const wrapped = this.unwrap(child);
+    this.doc.changes.beforeChange(this.el);
     this.markExpanded();
     this.insertFormatted(wrapped);
     wrapped.parentNode = this;
@@ -169,6 +179,7 @@ export class TrueFormatNode implements RdlcNode {
   insertBefore(child: RdlcNode, reference: RdlcNode): void {
     const wrapped = this.unwrap(child);
     const ref = this.unwrap(reference);
+    this.doc.changes.beforeChange(this.el);
     this.markExpanded();
     this.insertFormatted(wrapped, ref.el);
     wrapped.parentNode = this;
@@ -189,6 +200,7 @@ export class TrueFormatNode implements RdlcNode {
     const wrapped = this.unwrap(child);
     const index = this.el.children.indexOf(wrapped.el);
     if (index === -1) return;
+    this.doc.changes.beforeChange(this.el);
     this.el.children.splice(index, 1);
     // Quita también el whitespace de indentación que precede al elemento, pero
     // lo **recuerda**: si el nodo vuelve (undo), se reinserta tal cual.
@@ -204,6 +216,10 @@ export class TrueFormatNode implements RdlcNode {
 
   remove(): void {
     this.parentNode?.removeChild(this);
+  }
+
+  beginTransaction(): DocumentTransaction {
+    return this.doc.changes.begin();
   }
 
   /* --------------------------- interno ---------------------------- */

@@ -1,6 +1,6 @@
 import type { RdlcCommand } from '@rdlc-designer/contracts';
 import type { DocumentIndex } from '../index/DocumentIndex.js';
-import type { RdlcNode } from '../tree/RdlcNode.js';
+import type { DocumentChange, RdlcNode } from '../tree/RdlcNode.js';
 import type { InternalCommand } from './internal.js';
 
 /** Contexto de edición: el árbol + índice por nombre. */
@@ -9,7 +9,7 @@ export interface CommandContext {
   readonly index: DocumentIndex;
 }
 
-/** Comando que el journal puede aplicar: público (IPC) o interno. */
+/** Comando que se puede aplicar: público (IPC) o interno. */
 export type DomainCommand = RdlcCommand | InternalCommand;
 
 /** Valores normalizados de un elemento tras aplicar un comando. */
@@ -18,14 +18,8 @@ export interface AppliedEntry {
   values: Record<string, unknown>;
 }
 
-/**
- * Resultado de aplicar un comando: siempre incluye su(s) inverso(s).
- *
- * Puede haber varios: mover un hijo fuera de su rectángulo genera también un
- * `setSize` del contenedor. El journal los aplica en orden inverso al deshacer.
- */
+/** Resultado de aplicar un comando. */
 export interface CommandOutcome {
-  readonly inverse: DomainCommand | DomainCommand[];
   /** Valores normalizados por el dominio (el front reconcilia su optimismo). */
   readonly applied?: AppliedEntry[];
   /**
@@ -45,7 +39,5 @@ export interface CommandOutcome {
   readonly snapshotOut?: boolean;
 }
 
-/** Normaliza el inverso a una lista (orden de aplicación; el undo lo invierte). */
-export function inverseCommands(outcome: CommandOutcome): DomainCommand[] {
-  return Array.isArray(outcome.inverse) ? outcome.inverse : [outcome.inverse];
-}
+/** Resultado de `applyCommand`: lo del comando más el cambio registrado. */
+export type AppliedCommand = CommandOutcome & { readonly change: DocumentChange };

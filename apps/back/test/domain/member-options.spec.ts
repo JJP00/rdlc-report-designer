@@ -258,7 +258,7 @@ describe('setMemberOptions', () => {
     );
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
-    expect(applied.value.inverse).toEqual([]);
+    expect(applied.value.change.isEmpty).toBe(true);
     expect(adapter.serialize(doc)).toBe(before);
   });
 
@@ -367,7 +367,7 @@ describe('setMemberOptions · solo toca las opciones presentes', () => {
       },
     );
 
-    expect(applied.isRight() && applied.value.inverse).toEqual([]);
+    expect(applied.isRight() && applied.value.change.isEmpty).toBe(true);
     expect(adapter.serialize(doc)).toBe(baseline);
   });
 

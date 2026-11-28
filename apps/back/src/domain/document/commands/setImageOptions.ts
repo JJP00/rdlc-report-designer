@@ -3,8 +3,7 @@ import { left, right, type Either } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
 import { insertCanonical } from '../geometry/geometry.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
-import type { CommandContext, CommandOutcome, DomainCommand } from './CommandContext.js';
-import { detach, restore, setNodeTextChange } from './nodeChanges.js';
+import type { CommandContext, CommandOutcome } from './CommandContext.js';
 
 export type SetImageOptionsCommand = Extract<RdlcCommand, { cmd: 'setImageOptions' }>;
 
@@ -36,43 +35,24 @@ export function applySetImageOptions(
     sizing: command.sizing,
   };
 
-  const inverse = applyPatch(node, patch);
+  applyPatch(node, patch);
 
   return right({
-    inverse,
     applied: [{ id: command.id, values: { ...readImage(node) } }],
   });
 }
 
-/**
- * Aplica el parche y devuelve su inverso **byte-exacto**: cada propiedad quitada
- * vuelve a su índice, la modificada recupera su texto y la creada se quita.
- */
-function applyPatch(
-  node: RdlcNode,
-  patch: Record<string, string | null | undefined>,
-): DomainCommand[] {
-  const inverse: DomainCommand[] = [];
+/** Escribe cada propiedad del parche; `null` la quita. */
+function applyPatch(node: RdlcNode, patch: Record<string, string | null | undefined>): void {
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
     const tag = TAGS[key]!;
     const existing = node.child(tag);
 
-    if (value === null) {
-      if (existing) inverse.push(restore(detach(existing), existing));
-      continue;
-    }
-
-    if (existing) {
-      inverse.push(setNodeTextChange({ node: existing, value: existing.text() ?? '' }));
-      existing.setText(value);
-      continue;
-    }
-    const created = node.createElement(tag, value);
-    insertCanonical(node, tag, created);
-    inverse.push({ cmd: 'removeNode', node: created });
+    if (value === null) existing?.remove();
+    else if (existing) existing.setText(value);
+    else insertCanonical(node, tag, node.createElement(tag, value));
   }
-  return inverse;
 }
 
 export function readImage(node: RdlcNode): Record<string, unknown> {

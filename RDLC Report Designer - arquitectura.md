@@ -270,7 +270,7 @@ Los módulos NestJS son **solo el cableado de DI** (binding por tokens: `provide
 2. store del front aplica el cambio local (optimista) + zundo registra
 3. api.executeCommand(sessionId, { cmd:"setLocation", id, top, left })
 4. IpcController: zod valida → CommandService.execute(sessionId, cmd)
-5. dominio aplica/invierte, journal de la sesión guarda el inverso
+5. dominio aplica en una transacción; el journal de la sesión guarda lo que cambió
 6. CommandResult { ok:true } → controller mapea → front
    (si ok:false → front revierte optimismo con los valores normalizados)
 7. dominio emite DirtyChanged → EventBusPort → webContents.send
@@ -282,7 +282,7 @@ Los módulos NestJS son **solo el cableado de DI** (binding por tokens: `provide
 ## Puntos clave
 
 1. **Zod en el borde, no en el dominio**: los DTOs se validan en el adaptador IPC (entrada) y en `ProjectionService` (salida). El dominio mantiene sus invariantes propias (ej: un tablix siempre tiene `columnas ≥ jerarquía de columnas`).
-2. **El journal de undo** es estado de sesión (aplicación), pero **cómo invertir un comando es dominio** (`command.inverse()`).
+2. **El journal de undo** es estado de sesión (aplicación). Ningún comando describe cómo invertirse: el documento registra lo que cambia cada transacción y deshacer lo devuelve byte a byte.
 3. **La Fase 0 es un experimento de adaptadores**: `TrueFormatXmlAdapter` y `FastXmlAdapter` implementan el mismo `RdlcParserPort`; los golden tests corren contra ambos y se elige. El dominio no cambia.
 4. **Pestañas múltiples desde el MVP**: `SessionService` mantiene `Map<sessionId, Session>` con `{ document, filePath, watcher, dirty, lastMtime, journal }`. El watcher filtra la propia escritura por `mtime` para evitar bucles. Política de conflicto: diálogo explícito (Recargar / Sobrescribir / Guardar como), nunca decisión automática. **En el front**, llevar esa capacidad a la UI es la fase § «Fase MVP — Pestañas».
 5. **Evolutivos encajan solos**: `PreviewModule` consumiría una sesión; la IA emitiría comandos a una sesión como si fuera el usuario (otro adaptador de entrada, o un CLI/HTTP implementando `ReportEditorApi`).
@@ -509,7 +509,7 @@ El corazón: el aggregate root `Document` (árbol + índice) y toda la semántic
 | **Estilo / geometría (value objects)** | `Style`, `Border`, `Position`, `Size`, `Length` (con unidad `cm`)                                                  | `Top/Left/Width/Height`, `FontWeight`, `BackgroundColor`                                     |
 | **Índice**                             | `Map<Name, nodo>` + reglas de unicidad                                                                             | `H1`, `H2`, `BTC_PickUpGroupKeyCtx`                                                          |
 | **`ReportItemFactory`**                | Construye subárboles nuevos válidos según el orden del XSD                                                         | insertar un Textbox genera `Paragraphs, Style, Top, Left...`                                 |
-| **Comandos (servicios de dominio)**    | La semántica de editar: aplicar + inverso + marcar dirty                                                           | `setLocation`, `insertItem`, `deleteItem`, `resizeColumn`, `setExpression`, `addRowGroup`... |
+| **Comandos (servicios de dominio)**    | La semántica de editar: aplicar + marcar dirty (el undo lo registra el documento)                                  | `setLocation`, `insertItem`, `deleteItem`, `resizeColumn`, `setExpression`, `addRowGroup`... |
 | **Invariantes**                        | Reglas que no se pueden violar                                                                                     | tablix coherente con sus jerarquías, bounds dentro de la página, ZIndex válido               |
 
 ## Dominio 2: `expression` — las expresiones RDL (pequeño pero real)
@@ -583,7 +583,7 @@ type CommandResult =
 - **IDs = `Name` del elemento** (el índice del dominio). Al insertar, el **front propone el nombre** (lo calcula de la proyección: `Textbox17` libre) → el backend valida unicidad → permite UI optimista sin esperar round-trip.
 - **`Length`**: `{ value: number, unit: 'cm' | 'mm' | 'in' | 'pt' }` (en el corpus todo es `cm`). El backend lo serializa al formato XML.
 - **Semántica de commit**: los comandos representan **acciones completadas** (mouseup, blur, "Aplicar"), no cada frame. Un drag = un comando. Esto simplifica el undo (un drag = un paso) y elimina el problema de batching.
-- **Todo comando tiene inverso** (`command.inverse(prevState)`) → el journal del undo sale gratis.
+- **Todo comando es una transacción**: se aplica entero o nada, y el undo/redo sale del registro de cambios del documento.
 
 ## 1. Forma y estructura (items)
 
@@ -627,7 +627,7 @@ Con estos dos se cubre el 100% del texto: el caso normal usa `setText` (mínimo 
 | `setPageMargins`         | `{ top, bottom, left, right }`                    |                                      |
 | `setRegionHeight`        | `{ region: 'header' \| 'footer', height }`        |                                      |
 | `setHeaderFooterOptions` | `{ region, printOnFirstPage?, printOnLastPage? }` |                                      |
-| `setReportCode`          | `{ code: string }`                                | atómico; inverso = texto VB anterior |
+| `setReportCode`          | `{ code: string }`                                | atómico                              |
 
 ## 4. Tablix — Fase 2
 
@@ -679,7 +679,7 @@ Misma familia que los grupos de fila, sobre `TablixColumnHierarchy`:
 
 1. **Acción completada = 1 comando** (no por frame).
 2. **Front propone nombre, back valida** (UI optimista sin round-trip).
-3. **Todo comando tiene inverso** (undo/redo en el journal del backend).
+3. **Todo comando es una transacción** reversible (undo/redo en el journal del backend).
 
 # Esquema de proyección
 

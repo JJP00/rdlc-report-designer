@@ -293,7 +293,9 @@ describe('setMemberToggleItem · forma del XML, no-ops y rechazos', () => {
     const { doc, ctx, before } = openMember(inner);
     const applied = applyCommand(ctx, toggle(item));
 
-    expect(applied.isRight() && applied.value).toEqual({ inverse: [] });
+    expect(applied.isRight() && applied.value).toEqual({
+      change: expect.objectContaining({ isEmpty: true }),
+    });
     expect(adapter.serialize(doc)).toBe(before);
   });
 

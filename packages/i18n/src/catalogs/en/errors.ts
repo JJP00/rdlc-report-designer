@@ -50,6 +50,7 @@ export const errors = {
   scopeContainerMissing: 'The scope container was not found',
   nameTaken: "An item or group named ''{name}'' already exists",
   itemHasNoContainer: "Item ''{id}'' has no container",
+  cellOccupied: 'The cell already has content',
   headerCellOccupied: 'The header cell already has content',
   cornerCellOccupied: 'The corner cell already has content',
   commandNotImplemented: "Command not implemented: ''{cmd}''",
