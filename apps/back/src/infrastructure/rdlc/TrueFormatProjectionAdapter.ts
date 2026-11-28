@@ -1021,21 +1021,31 @@ function rowHasAggregate(row: XmlElement): boolean {
 /** Extrae firmas `Function`/`Sub` del bloque VB custom (`Code.`). */
 function parseVbFunctions(code: string): CodeFunctionDto[] {
   const functions: CodeFunctionDto[] = [];
-  const re =
-    /(?:^|\n)\s*(?:Public|Private|Protected|Friend)?\s*(?:Shared\s+)?(?:Function|Sub)\s+([A-Za-z_]\w*)\s*\(([^)]*)\)/g;
+  // Anclada al inicio de línea y sin `\s*` contiguos: con ellos, una racha de
+  // líneas en blanco tenía coste cúbico y bloqueaba el proceso. La regex llega
+  // solo hasta `(`; el `)` se busca aparte para no recorrer el resto en cada intento.
+  const declaration =
+    /^[^\S\r\n\u2028\u2029]*(?:(?:Public|Private|Protected|Friend)\s*)?(?:Shared\s+)?(?:Function|Sub)\s+([A-Za-z_]\w*)\s*\(/gm;
   let match: RegExpExecArray | null;
-  while ((match = re.exec(code)) !== null) {
+  while ((match = declaration.exec(code)) !== null) {
+    const open = declaration.lastIndex;
+    const close = code.indexOf(')', open);
+    // Sin `)` por delante, tampoco lo tendrá ninguna firma posterior.
+    if (close === -1) break;
+    declaration.lastIndex = close + 1;
     const name = match[1];
     if (!name) continue;
-    const params = (match[2] ?? '')
+    const params = code
+      .slice(open, close)
       .split(',')
       .map(
         (p) =>
           p
             .trim()
             // `ByVal Value As String` → `Value` (sin modo de paso ni tipo).
-            .split(/\s+As\s+/i)[0]
-            ?.replace(/^(?:ByVal|ByRef|Optional|ParamArray)\s+/i, '')
+            .split(/\sAs\s/i)[0]
+            ?.trimEnd()
+            .replace(/^(?:ByVal|ByRef|Optional|ParamArray)\s+/i, '')
             .trim() ?? '',
       )
       .filter((p) => p.length > 0);

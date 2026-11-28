@@ -38,6 +38,22 @@ describe('proyección · funciones del bloque <Code>', () => {
     }
   });
 
+  it('un bloque con miles de líneas en blanco se analiza sin bloquear', () => {
+    const { xml } = corpusByName('PalletOutput.rdlc');
+    // Con la expresión regular anterior (coste cúbico) esto tardaba minutos.
+    const padded = xml.replace('<Code>', `<Code>${'\n'.repeat(20_000)}`);
+    expect(padded).not.toBe(xml);
+
+    const projection = projectionAdapter.project({
+      sessionId: 'test',
+      filePath: 'PalletOutput.rdlc',
+      document: xmlAdapter.parse(padded),
+      version: 1,
+    });
+
+    expect(projection.meta.code.functions).toEqual(functionsOf('PalletOutput.rdlc'));
+  }, 5_000);
+
   it('PalletOutput: las funciones con parámetros traen el nombre pelado', () => {
     const functions = functionsOf('PalletOutput.rdlc');
     const names = functions.map((fn) => fn.name);
