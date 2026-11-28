@@ -179,7 +179,11 @@ async function installOverlay(page) {
             ],
             { duration: 450, easing: 'ease-out' },
           )
-          .finished.then(() => ring.remove());
+          // También si la animación se cancela.
+          .finished.then(
+            () => ring.remove(),
+            () => ring.remove(),
+          );
       },
       true,
     );
