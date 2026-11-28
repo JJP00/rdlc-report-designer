@@ -1,0 +1,115 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`benchmark > la proyección sintética completa 1`] = `
+{
+  "meta": {
+    "code": {
+      "functions": [],
+      "text": "",
+    },
+    "fields": [],
+    "parameters": [],
+  },
+  "page": {
+    "body": {
+      "height": {
+        "unit": "cm",
+        "value": 29.7,
+      },
+      "items": [
+        {
+          "height": {
+            "unit": "cm",
+            "value": 0.5,
+          },
+          "id": "Textbox1",
+          "kind": "textbox",
+          "left": {
+            "unit": "cm",
+            "value": 1,
+          },
+          "paragraphs": [
+            {
+              "runs": [
+                {
+                  "value": "=Fields!Item_No_0.Value",
+                },
+              ],
+            },
+          ],
+          "style": {
+            "fontFamily": "Segoe UI",
+            "fontSize": {
+              "unit": "pt",
+              "value": 9,
+            },
+          },
+          "top": {
+            "unit": "cm",
+            "value": 1,
+          },
+          "width": {
+            "unit": "cm",
+            "value": 2.8,
+          },
+        },
+      ],
+      "width": {
+        "unit": "cm",
+        "value": 21,
+      },
+    },
+    "footer": {
+      "height": {
+        "unit": "cm",
+        "value": 0,
+      },
+      "items": [],
+      "width": {
+        "unit": "cm",
+        "value": 21,
+      },
+    },
+    "header": {
+      "height": {
+        "unit": "cm",
+        "value": 0,
+      },
+      "items": [],
+      "width": {
+        "unit": "cm",
+        "value": 21,
+      },
+    },
+    "height": {
+      "unit": "cm",
+      "value": 29.7,
+    },
+    "margins": {
+      "bottom": {
+        "unit": "cm",
+        "value": 2.5,
+      },
+      "left": {
+        "unit": "cm",
+        "value": 1.9,
+      },
+      "right": {
+        "unit": "cm",
+        "value": 1.9,
+      },
+      "top": {
+        "unit": "cm",
+        "value": 2.5,
+      },
+    },
+    "width": {
+      "unit": "cm",
+      "value": 21,
+    },
+  },
+  "reportName": "Bench",
+  "sessionId": "bench",
+  "version": 1,
+}
+`;

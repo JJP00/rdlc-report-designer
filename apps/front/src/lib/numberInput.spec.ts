@@ -7,6 +7,7 @@ describe('parseNumberDraft (BUG-44)', () => {
     expect(parseNumberDraft('1.5')).toBe(1.5);
     expect(parseNumberDraft('1,5')).toBe(1.5);
     expect(parseNumberDraft('.5')).toBe(0.5);
+    expect(parseNumberDraft('.55')).toBe(0.55);
     expect(parseNumberDraft('-2,25')).toBe(-2.25);
     expect(parseNumberDraft('  3  ')).toBe(3);
   });
