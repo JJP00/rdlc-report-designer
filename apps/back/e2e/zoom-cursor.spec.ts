@@ -11,28 +11,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/**
- * Ctrl+rueda sobre el lienzo: el zoom se ancla al **cursor**. El punto del
- * papel que hay bajo el puntero al empezar el gesto debe seguir bajo él cuando
- * el zoom se confirma (~120 ms tras el último paso de rueda).
- *
- * Se mide en espacio de papel con el stage de Konva (`__rdlcStage`):
- * `p = (cliente − rect del contenedor del stage − stage.x/y) / zoom`, antes del
- * gesto; después se proyecta ese mismo `p` a pantalla con el zoom/posición nuevos
- * y se compara con la posición original del cursor.
- *
- * Límite conocido: si el papel cabe en el hueco (sin rango de scroll en un eje),
- * el layout se centra y el anclaje exacto es imposible en ese eje; también se
- * satura el scroll en los extremos. Por eso los escenarios parten de un zoom
- * alto (con rango de scroll a ambos lados) y el extremo inferior (20 %) no
- * afirma anclaje, solo que el zoom se acota y no hay errores.
- */
-
 const here = fileURLToPath(new URL('.', import.meta.url));
 const mainEntry = join(here, '..', 'out', 'main', 'main.js');
 const fixture = join(here, '..', '..', '..', 'fixtures', 'corpus', 'SalesCreditMemoESP.rdlc');
 
-/** Tolerancia del anclaje (px de pantalla) en cada eje. */
 const TOLERANCE_PX = 2;
 
 let app: ElectronApplication;
@@ -65,7 +47,6 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (!app) return;
-  // El cierre pide confirmación si el test dejó cambios: se descartan.
   const closing = app.close().catch(() => undefined);
   await page
     .getByTestId('unsaved-changes-dialog')
@@ -99,7 +80,6 @@ interface Measure {
   viewHeight: number;
   viewLeft: number;
   viewTop: number;
-  /** `transform` provisional del papel (vacío = sin gesto pendiente). */
   transform: string;
 }
 
@@ -108,7 +88,6 @@ interface Point {
   y: number;
 }
 
-/** Estado vivo del stage y del scroller (el stage puede re-montarse: se lee siempre fresco). */
 async function measure(): Promise<Measure> {
   return page.evaluate(() => {
     const stage = (window as never as Record<string, unknown>)['__rdlcStage'] as {
@@ -140,7 +119,6 @@ async function measure(): Promise<Measure> {
   });
 }
 
-/** Punto del papel (px a zoom 1) bajo una posición de pantalla. */
 function paperPointAt(m: Measure, client: Point): Point {
   return {
     x: (client.x - m.left - m.stageX) / m.zoom,
@@ -148,15 +126,10 @@ function paperPointAt(m: Measure, client: Point): Point {
   };
 }
 
-/** Posición de pantalla de un punto del papel con la medida dada. */
 function screenOf(m: Measure, p: Point): Point {
   return { x: m.left + m.stageX + p.x * m.zoom, y: m.top + m.stageY + p.y * m.zoom };
 }
 
-/**
- * Espera a que el lienzo esté en calma: sin escala provisional pendiente y con
- * el estado (zoom, stage, scroll, rect) sin cambios durante varios frames.
- */
 async function settle(): Promise<Measure> {
   await expect.poll(async () => (await measure()).transform, { timeout: 10_000 }).toBe('');
   await page.evaluate(
@@ -199,14 +172,12 @@ async function settle(): Promise<Measure> {
   return measure();
 }
 
-/** Preset del menú de zoom (200 % → '200 %'). */
 async function setZoomPreset(label: string): Promise<void> {
   await page.getByRole('button', { name: /^Zoom:/ }).click();
   await page.getByRole('menuitem', { name: label, exact: true }).click();
   await settle();
 }
 
-/** Coloca el scroll del lienzo (px) y espera a que la ventana del stage se actualice. */
 async function scrollTo(left: number, top: number): Promise<Measure> {
   await page.evaluate(
     ([l, t]) => {
@@ -219,11 +190,6 @@ async function scrollTo(left: number, top: number): Promise<Measure> {
   return settle();
 }
 
-/**
- * Gesto real: ratón sobre `at`, Ctrl pulsado, `ticks` pasos de rueda. Devuelve la
- * medida previa y la ya confirmada y en calma. Si `expectChange`, espera a que el
- * zoom confirmado difiera del inicial.
- */
 async function wheelGesture(
   at: Point,
   ticks: number,
@@ -247,13 +213,11 @@ async function wheelGesture(
   return { before, after };
 }
 
-/** Deriva (px) del punto de papel `p` respecto a la posición de pantalla `at`. */
 function drift(after: Measure, p: Point, at: Point): Point {
   const s = screenOf(after, p);
   return { x: s.x - at.x, y: s.y - at.y };
 }
 
-/** Punto de pantalla a una fracción del hueco visible del lienzo. */
 function fractionOfView(m: Measure, fx: number, fy: number): Point {
   return { x: m.viewLeft + m.viewWidth * fx, y: m.viewTop + m.viewHeight * fy };
 }
@@ -264,7 +228,6 @@ function expectAnchored(label: string, d: Point): void {
   expect(Math.abs(d.y), `${label}: deriva Y`).toBeLessThanOrEqual(TOLERANCE_PX);
 }
 
-/** Deja el lienzo a un zoom con rango de scroll y el scroll a mitad de recorrido. */
 async function startAt(label: string): Promise<Measure> {
   await setZoomPreset(label);
   const m = await measure();
@@ -283,8 +246,6 @@ test('zoom in: el punto bajo el cursor (descentrado) sigue bajo el cursor', asyn
   expect(after.zoom).toBeCloseTo(Math.min(4, before.zoom * 1.1 ** 5), 2);
   expectAnchored('zoom in 200 % (25 %, 25 %)', drift(after, p, at));
 
-  // (e) La corrección de scroll corrió: el scroll cambió (el cursor no está en
-  // el origen del contenido).
   console.log(
     `[zoom-cursor] scroll (${before.scrollLeft.toFixed(1)}, ${before.scrollTop.toFixed(1)}) -> (${after.scrollLeft.toFixed(1)}, ${after.scrollTop.toFixed(1)}); rango máx. X=${after.maxScrollLeft}, Y=${after.maxScrollTop}`,
   );
@@ -293,8 +254,6 @@ test('zoom in: el punto bajo el cursor (descentrado) sigue bajo el cursor', asyn
 
 test('zoom in sobre un textbox del informe: el textbox sigue bajo el cursor', async () => {
   const start = await startAt('150 %');
-  // Primer texto del informe visible en el hueco del lienzo, localizado en el
-  // stage de Konva (rect del nodo en el contenedor → pantalla).
   const target = await page.evaluate(
     ([viewLeft, viewTop, viewWidth, viewHeight]) => {
       const stage = (window as never as Record<string, unknown>)['__rdlcStage'] as {
@@ -344,7 +303,6 @@ test('zoom out en otro punto descentrado mantiene el punto bajo el cursor', asyn
   const { before, after } = await wheelGesture(at, 4, 'out');
   expect(after.zoom).toBeLessThan(before.zoom);
   expect(after.zoom).toBeCloseTo(before.zoom / 1.1 ** 4, 2);
-  // De 3 a ~2,05 el papel sigue desbordando el hueco: anclaje exacto.
   expect(after.maxScrollTop).toBeGreaterThan(0);
   expectAnchored('zoom out 300 % (70 %, 40 %)', drift(after, p, at));
 });
@@ -356,17 +314,13 @@ test('un segundo gesto seguido en otro punto recaptura el ancla', async () => {
   const first = await wheelGesture(atA, 4, 'in');
   expectAnchored('gesto 1 (30 %, 30 %)', drift(first.after, pA, atA));
 
-  // Sin recolocar el scroll: otro punto del hueco, acercando de nuevo.
   const atB = fractionOfView(first.after, 0.75, 0.65);
   const pB = paperPointAt(first.after, atB);
   const second = await wheelGesture(atB, 3, 'in');
   expectAnchored('gesto 2 (75 %, 65 %)', drift(second.after, pB, atB));
-  // El ancla del primer gesto ya no manda: ese punto de papel no sigue bajo el
-  // primer cursor (si no se recapturara, el segundo gesto lo mantendría ahí).
   const stale = drift(second.after, pA, atA);
   expect(Math.hypot(stale.x, stale.y), 'el ancla vieja no debe persistir').toBeGreaterThan(20);
 
-  // Y un tercero alejando, otra vez en un punto distinto.
   const atC = fractionOfView(second.after, 0.4, 0.55);
   const pC = paperPointAt(second.after, atC);
   const third = await wheelGesture(atC, 2, 'out');
@@ -374,7 +328,6 @@ test('un segundo gesto seguido en otro punto recaptura el ancla', async () => {
 });
 
 test('límites: el zoom se acota a 400 % y 20 % sin errores ni deriva en el tope', async () => {
-  // --- Tope superior (400 %): más pasos de los necesarios.
   const start = await startAt('300 %');
   const at = fractionOfView(start, 0.35, 0.3);
   const p = paperPointAt(start, at);
@@ -382,15 +335,12 @@ test('límites: el zoom se acota a 400 % y 20 % sin errores ni deriva en el tope
   expect(up.after.zoom).toBe(4);
   expectAnchored('hasta el tope 400 %', drift(up.after, p, at));
 
-  // Ya en el tope: más pasos no cambian nada (zoom, scroll) ni derivan.
   const again = await wheelGesture(at, 3, 'in', false);
   expect(again.after.zoom).toBe(4);
   expect(again.after.scrollLeft).toBeCloseTo(up.after.scrollLeft, 0);
   expect(again.after.scrollTop).toBeCloseTo(up.after.scrollTop, 0);
   expectAnchored('en el tope 400 % (sin cambio)', drift(again.after, p, at));
 
-  // --- Tope inferior (20 %): el papel cabe en el hueco y se centra, así que el
-  // anclaje exacto es imposible; solo se exige el acotado y que no haya errores.
   await setZoomPreset('50 %');
   const mid = await measure();
   const atLow = fractionOfView(mid, 0.5, 0.3);
@@ -403,7 +353,6 @@ test('límites: el zoom se acota a 400 % y 20 % sin errores ni deriva en el tope
   const lowAgain = await wheelGesture(atLow, 3, 'out', false);
   expect(lowAgain.after.zoom).toBe(0.2);
 
-  // Restablece el zoom inicial de la suite (60 %: 100 % y cuatro pasos de −).
   await page.keyboard.press('Control+0');
   for (let step = 0; step < 4; step += 1) {
     await page.getByRole('button', { name: 'Reducir zoom' }).click();

@@ -7,14 +7,6 @@ import { growContainerToFit } from './growContainer.js';
 
 export type SetLocationCommand = Extract<RdlcCommand, { cmd: 'setLocation' }>;
 
-/**
- * Drag = 1 comando al soltar: mueve el item.
- *
- * - El dominio normaliza la posición para que el item no salga de su región
- *   (invariante: bounds dentro de la página).
- * - Si el item es hijo de un rectángulo con tamaño explícito y se sale de él,
- *   el contenedor **crece** para envolverlo.
- */
 export function applySetLocation(
   ctx: CommandContext,
   command: SetLocationCommand,

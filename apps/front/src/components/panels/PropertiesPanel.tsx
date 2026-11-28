@@ -14,7 +14,6 @@ import { BorderField } from './BorderField';
 import { PaddingSection } from './PaddingSection';
 import { VisibilityField } from './VisibilityField';
 
-/** Kinds cuyo borde se pinta en el lienzo (donde la UI no engaña). */
 const BORDER_KINDS = new Set(['textbox', 'rectangle', 'image']);
 
 const WRITING_MODES = [
@@ -24,13 +23,11 @@ const WRITING_MODES = [
   'Rotate270',
 ] as const satisfies readonly WritingMode[];
 
-/** Kinds que admiten `PageBreak` en el XSD (y que el editor soporta). */
 const PAGE_BREAK_KINDS = new Set(['rectangle', 'tablix']);
 
 const SELECT_CLASS =
   'h-7 rounded-md border border-input bg-background px-1 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring';
 
-/** Opciones del item que no son estilo (`CanGrow`/`KeepTogether`, cabeceras y `NoRowsMessage` del Tablix). */
 export interface ItemOptionsPatch {
   canGrow?: boolean;
   keepTogether?: boolean;
@@ -41,22 +38,16 @@ export interface ItemOptionsPatch {
 
 interface PropertiesPanelProps {
   item: ItemDto;
-  /** El item es contenido directo de una celda: la celda fija posición y tamaño. */
   cellContent?: boolean;
   onSetLocation: (top: Length, left: Length) => void;
   onSetSize: (width: Length, height: Length) => void;
   onSetStyle: (patch: StylePatch) => void;
-  /** Renombra el elemento (el dominio valida el nombre único). */
   onSetName: (name: string) => void;
-  /** `null` = quitar la visibilidad declarada. */
   onSetVisibility: (hidden: boolean | string | null) => void;
-  /** `CanGrow`/`KeepTogether` (solo Textbox). */
   onSetItemOptions: (options: ItemOptionsPatch) => void;
-  /** Salto de página del item (Rectangle/Tablix). */
   onSetPageBreak: (breakLocation: 'None' | 'Start' | 'End' | 'Between') => void;
 }
 
-/** Panel de propiedades: geometría, nombre, fondo y visibilidad. */
 export function PropertiesPanel({
   item,
   cellContent,
@@ -69,7 +60,6 @@ export function PropertiesPanel({
   onSetPageBreak,
 }: PropertiesPanelProps): ReactNode {
   const t = useT();
-  // Vista previa en el lienzo al arrastrar un valor (sin comando ni undo).
   const previewStyle = useStylePreview([item.id]);
   return (
     <div className="flex flex-col gap-3 p-3">
@@ -105,9 +95,6 @@ export function PropertiesPanel({
       <div className="text-xs font-medium text-muted-foreground">
         {t('panels.properties.appearance')}
       </div>
-      {/* `key` por item: al cambiar de selección el borrador diferido de color
-          se entrega al item anterior (flush del desmontaje) en vez de pintar
-          el nuevo (BUG-38). */}
       <BackgroundField key={`${item.id}-background`} item={item} onSetStyle={onSetStyle} />
       {item.kind === 'textbox' ? (
         <WritingModeField value={item.style?.writingMode} onSetStyle={onSetStyle} />
@@ -134,7 +121,6 @@ export function PropertiesPanel({
   );
 }
 
-/** Posición y tamaño; dentro de una celda los fija la celda. */
 function GeometrySection({
   item,
   cellContent,
@@ -142,7 +128,6 @@ function GeometrySection({
   onSetSize,
 }: Pick<PropertiesPanelProps, 'item' | 'cellContent' | 'onSetLocation' | 'onSetSize'>): ReactNode {
   const t = useT();
-  // Vista previa en el lienzo al arrastrar un valor (sin comando ni undo).
   const previewItem = useItemPreview(item.id);
   return (
     <>
@@ -151,7 +136,6 @@ function GeometrySection({
       </div>
       {cellContent ? (
         <p className="rounded-md border bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground">
-          {/* Barrido de microcopy (guía 0006): trim — sobraba el paréntesis «igual que en Report Builder». */}
           {t('panels.properties.cellNote')}
         </p>
       ) : null}
@@ -230,7 +214,6 @@ function PageBreakSection({
   );
 }
 
-/** Opciones que no son estilo; solo los kinds que las admiten. */
 function ItemOptionsSection({
   item,
   onSetItemOptions,
@@ -264,7 +247,6 @@ function ItemOptionsSection({
   );
 }
 
-/** Cabeceras repetidas y mensaje sin filas. */
 function TablixOptions({
   item,
   onSetItemOptions,
@@ -327,7 +309,6 @@ function WritingModeField({
   );
 }
 
-/** Checkbox de una opción booleana del item (`false` = etiqueta ausente). */
 function OptionField({
   id,
   label,
@@ -347,7 +328,6 @@ function OptionField({
   );
 }
 
-/** Campo de texto de una opción del item: commit al confirmar (Enter o blur). */
 function TextOptionField({
   id,
   label,
@@ -359,7 +339,6 @@ function TextOptionField({
   value: string;
   onCommit: (value: string) => void;
 }): ReactNode {
-  // Borrador mientras se teclea; el resto del tiempo manda la proyección.
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? value;
 
@@ -388,7 +367,6 @@ function TextOptionField({
   );
 }
 
-/** Nombre del elemento: editable con commit al confirmar (Enter o blur). */
 function NameField({
   name,
   onCommit,
@@ -397,7 +375,6 @@ function NameField({
   onCommit: (name: string) => void;
 }): ReactNode {
   const t = useT();
-  // Borrador mientras se teclea; el resto del tiempo manda la proyección.
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? name;
 
@@ -423,11 +400,6 @@ function NameField({
   );
 }
 
-/**
- * Campo de geometría con el `NumberInput` estándar (teclear, flechas y
- * arrastre). Mientras se escribe manda el borrador: el resto del tiempo pinta
- * la proyección (arrastrar el item actualiza estos campos sin pisar lo tecleado).
- */
 function LengthField({
   label,
   value,
@@ -443,7 +415,6 @@ function LengthField({
   axis: 'x' | 'y';
   invert?: boolean;
   onCommit: (valueCm: number) => void;
-  /** Vista previa en el lienzo mientras se arrastra (`null` = revertir). */
   onPreview?: (valueCm: number | null) => void;
 }): ReactNode {
   return (

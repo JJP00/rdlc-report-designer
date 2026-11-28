@@ -13,7 +13,6 @@ export interface CanvasPointerOptions {
   projection: ProjectionDto;
   zoom: number;
   layout: Parameters<typeof hitAtEvent>[2];
-  /** Elemento que mide el marco de selección (item o Tablix de la celda). */
   frameId: ChromeHitInput['frameId'];
   selectionRect: ChromeHitInput['rect'];
   selectedFrame: ChromeHitInput['selectedFrame'];
@@ -27,7 +26,6 @@ export interface CanvasPointerHandlers {
   onDrop: (event: DragEvent<HTMLDivElement>) => void;
 }
 
-/** Click derecho y arrastre desde la toolbox sobre el hueco del lienzo. */
 export function useCanvasPointerHandlers({
   stageRef,
   projection,
@@ -43,10 +41,6 @@ export function useCanvasPointerHandlers({
     onContextMenu: (event) => {
       const stage = stageRef.current;
       if (!stage) return;
-      // El «chrome» del marco (cabeceras/esquina) y el borde de la tabla
-      // mandan sobre celdas y contenido: así el click derecho ofrece las
-      // acciones de la tabla, como el click izquierdo la selecciona. Fuera
-      // del papel no hay hit (`null`): el menú queda con la selección.
       const hit =
         tablixChromeHitAt({
           stage,
@@ -61,7 +55,6 @@ export function useCanvasPointerHandlers({
     },
     onDragOver: (event) => {
       if (!event.dataTransfer.types.includes(ITEM_DRAG_TYPE)) return;
-      // Sin preventDefault el navegador no permite soltar aquí.
       event.preventDefault();
       event.dataTransfer.dropEffect = 'copy';
     },

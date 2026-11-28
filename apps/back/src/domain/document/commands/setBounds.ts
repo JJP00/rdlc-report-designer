@@ -7,11 +7,6 @@ import { growContainerToFit } from './growContainer.js';
 
 export type SetBoundsCommand = Extract<RdlcCommand, { cmd: 'setBounds' }>;
 
-/**
- * Mueve **y** redimensiona en un solo comando: es lo que necesitan los
- * tiradores de la selección (arrastrar una esquina cambia posición y tamaño) y
- * así el undo es un único paso. Normaliza como `setLocation` + `setSize`.
- */
 export function applySetBounds(
   ctx: CommandContext,
   command: SetBoundsCommand,
@@ -20,7 +15,6 @@ export function applySetBounds(
   if (!node) return left(CommandRejectedError.of('itemMissing', { id: command.id }));
 
   const bounds = ctx.index.boundsOf(command.id);
-  // Primero la posición (la región manda) y luego el tamaño desde esa posición.
   const position = clampPosition(command.top, command.left, command.width, command.height, bounds);
   const size = clampSize(command.width, command.height, position.top, position.left, bounds);
 

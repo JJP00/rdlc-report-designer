@@ -11,12 +11,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appEnv } from './launch.js';
 
-/**
- * T2 — endurecimiento del renderer: sin ventanas nuevas, sin navegación fuera
- * de la app, `webview` bloqueado y sandbox activo. Se abre una copia temporal
- * del corpus (la app con documento publica la proyección).
- */
-
 const here = fileURLToPath(new URL('.', import.meta.url));
 const mainEntry = join(here, '..', 'out', 'main', 'main.js');
 const fixture = join(here, '..', '..', '..', 'fixtures', 'corpus', 'SalesCreditMemoESP.rdlc');
@@ -76,7 +70,6 @@ test('bloquea la navegación fuera de la app', async () => {
   await new Promise((resolve) => setTimeout(resolve, 800));
 
   expect(page.url()).toBe(before);
-  // El error del renderer sigue vivo: la app no se ha descargado.
   const projection = await page.evaluate(() =>
     Boolean((window as never as Record<string, unknown>)['__rdlcProjection']),
   );

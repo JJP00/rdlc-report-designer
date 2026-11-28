@@ -1,10 +1,3 @@
-/**
- * Toolbar superior: menú Fichero, acciones de edición, zoom, breadcrumb y
- * barra de formato (ES).
- *
- * Valores **byte a byte** los que la app mostraba hardcodeados;
- * «Superior»/«Izquierdo»/«Inferior»/«Derecho» reutilizan `common.*`.
- */
 export const toolbar = {
   file: {
     new: 'Nuevo',
@@ -33,7 +26,6 @@ export const toolbar = {
     toggleHierarchy: 'Mostrar u ocultar Jerarquía',
     inspector: 'Propiedades',
     toggleInspector: 'Mostrar u ocultar Propiedades',
-    /** Cabecera del panel de Propiedades y su tira plegada. */
     inspectorTitle: 'Propiedades',
     collapseInspector: 'Ocultar Propiedades',
     expandInspector: 'Mostrar Propiedades',

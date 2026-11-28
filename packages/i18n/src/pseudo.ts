@@ -1,13 +1,3 @@
-/**
- * Pseudo-idioma (`qps-ploc`, herramienta de desarrollo): deriva un catálogo del
- * EN sustituyendo cada letra por una variante acentuada y expandiendo el texto
- * ~150 %. Sirve para cazar textos hardcodeados, concatenaciones, truncados y
- * roturas de layout **antes** de traducir nada.
- *
- * Solo se transforman los tramos *literales* del mensaje ICU (los argumentos,
- * plurales y `#` se conservan intactos): el pseudo-catálogo sigue siendo ICU
- * válido y formatea igual que el EN.
- */
 import {
   parse,
   TYPE,
@@ -72,7 +62,6 @@ const ACCENTS: Record<string, string> = {
   Z: 'Ž',
 };
 
-/** Sustituye letras por acentos y expande ~50 % (un `·` cada dos letras). */
 function pseudoText(text: string): string {
   let out = '';
   let letters = 0;
@@ -89,7 +78,6 @@ function pseudoText(text: string): string {
   return out;
 }
 
-/** Serializa el AST de vuelta a patrón ICU (escapando lo que haga falta). */
 function printElements(elements: readonly MessageFormatElement[], inPlural = false): string {
   return elements.map((element) => printElement(element, inPlural)).join('');
 }
@@ -122,14 +110,12 @@ function printElement(element: MessageFormatElement, inPlural: boolean): string 
     case TYPE.plural:
       return `{${element.value}, plural, offset:${element.offset} ${printOptions(element.options, true)}}`;
     case TYPE.tag:
-      // Los catálogos no usan tags (`ignoreTag` al formatear).
       return `{${element.value}>${printElements(element.children, inPlural)}<${element.value}>}`;
     default:
       return '';
   }
 }
 
-/** Re-escapa un literal para que `parse` lo lea igual. */
 function escapeLiteral(value: string, inPlural: boolean): string {
   return value
     .replace(/'/g, "''")
@@ -138,7 +124,6 @@ function escapeLiteral(value: string, inPlural: boolean): string {
     .replace(/#/g, inPlural ? "'#'" : '#');
 }
 
-/** Transforma un patrón ICU: literales acentuados, argumentos intactos. */
 export function pseudoMessage(source: string): string {
   if (!source.includes('{') && !source.includes("'")) {
     return `⟦${pseudoText(source)}⟧`;
@@ -152,7 +137,6 @@ export function pseudoMessage(source: string): string {
   }
 }
 
-/** Deriva el catálogo pseudo de un catálogo (estructuralmente idéntico). */
 export function pseudoCatalog<T extends CatalogShape<object>>(catalog: T): CatalogShape<T> {
   const visit = (node: Record<string, unknown>): Record<string, unknown> => {
     const out: Record<string, unknown> = {};

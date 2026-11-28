@@ -13,22 +13,12 @@ import {
 import { ExpressionEditor } from './ExpressionEditor';
 
 export interface ExpressionDialogProps {
-  /** Título del diálogo (p. ej. «Expresión de visibilidad»). */
   title: string;
-  /** Expresión actual (vacía si aún no hay). */
   value: string;
   onClose: () => void;
-  /** Se llama al confirmar (con el valor del editor). */
   onApply: (value: string) => void;
 }
 
-/**
- * Diálogo para editar una expresión RDL con Monaco **con números de línea y
- * todo** (plegado, scroll, autocompletado): lo que en el panel va inline aquí se
- * edita cómodo. Se monta al abrir, así el borrador nace del valor actual. Marco
- * redimensionable estándar (BUG-63): cabecera y pie fijos, scroll en el cuerpo
- * para que Monaco tenga sitio.
- */
 export function ExpressionDialog({
   title,
   value,
@@ -36,8 +26,6 @@ export function ExpressionDialog({
   onApply,
 }: ExpressionDialogProps): ReactNode {
   const t = useT();
-  // El commit del editor (blur o Ctrl+Intro) puede llegar en el mismo gesto que
-  // el click en «Aplicar»: el ref garantiza el valor más reciente.
   const draftRef = useRef(value);
 
   return (

@@ -9,12 +9,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * F2 parte 3 · estructura del Tablix: `addRow`/`deleteRow`/`addColumn`/
- * `deleteColumn` sincronizan la rejilla (`TablixBody`) con las jerarquías y
- * respetan las celdas fusionadas. El undo es byte-exacto.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -57,17 +51,14 @@ function rowCells(row: RdlcNode | undefined): RdlcNode[] {
   return row?.child('TablixCells')?.children('TablixCell') ?? [];
 }
 
-/** Textbox de una celda (el contenido real, no los `ColSpan`/`RowSpan`). */
 function cellTextbox(cell: RdlcNode | undefined): RdlcNode | undefined {
   return cell?.child('CellContents')?.children('Textbox')[0];
 }
 
-/** Nombres de los textboxes de una lista de celdas, en orden. */
 function textboxNames(cells: RdlcNode[]): (string | undefined)[] {
   return cells.map((cell) => cellTextbox(cell)?.attribute('Name'));
 }
 
-/** Hojas de una jerarquía: cada hoja es una fila/columna del body. */
 function leafCount(hierarchy: RdlcNode | undefined): number {
   const members = hierarchy?.child('TablixMembers');
   if (!members) return 0;
@@ -123,14 +114,11 @@ describe('F2 · addRow / deleteRow', () => {
     expect(cells).toHaveLength(columns(index.get('Tablix3')).length);
     const names = textboxNames(cells);
     for (const name of names) expect(name).toMatch(/^Textbox\d+$/);
-    // Sin duplicados dentro del mismo comando.
     expect(new Set(names).size).toBe(names.length);
     for (const cell of cells) {
       const textbox = cellTextbox(cell);
-      // Sin longitudes: el tamaño lo pone la celda, como en BC.
       expect(textbox?.child('Width')).toBeUndefined();
       expect(textbox?.child('Height')).toBeUndefined();
-      // Listo para escribir: un párrafo con un run vacío.
       expect(textbox?.child('Paragraphs')?.children('Paragraph')).toHaveLength(1);
       expect(textOfCell(cell)).toBe('');
     }
@@ -207,12 +195,10 @@ describe('F2 · addRowOutsideGroup', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // La fila nace justo antes de la primera hoja del grupo (índice 2).
     expect(rows(index.get('LinesTable'))).toHaveLength(rowsBefore + 1);
     expect(rowCells(rows(index.get('LinesTable'))[2])).toHaveLength(
       columns(index.get('LinesTable')).length,
     );
-    // El miembro nuevo es el anterior al grupo en el nivel raíz: 5 miembros.
     const rootMembers = index
       .get('LinesTable')
       ?.child('TablixRowHierarchy')
@@ -242,7 +228,6 @@ describe('F2 · addRowOutsideGroup', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // El grupo cubre las hojas 2-3: la fila nueva nace en la 4 (tras el grupo).
     expect(rows(index.get('LinesTable'))).toHaveLength(rowsBefore + 1);
     const rootMembers = index
       .get('LinesTable')
@@ -302,7 +287,6 @@ describe('F2 · addRowInsideGroup', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // El grupo (raíz [2]) gana un hijo; el nivel raíz no cambia.
     const rootMembers = tablix
       ?.child('TablixRowHierarchy')
       ?.child('TablixMembers')
@@ -310,7 +294,6 @@ describe('F2 · addRowInsideGroup', () => {
     expect(rootMembers).toHaveLength(4);
     expect(rootMembers?.[2]?.child('TablixMembers')?.children('TablixMember')).toHaveLength(3);
     expect(rows(index.get('LinesTable2'))).toHaveLength(rowsBefore + 1);
-    // La fila nueva nace pegada por debajo de la última hoja del grupo (4).
     expect(rows(index.get('LinesTable2'))[3]?.equals(lastGroupRow)).toBe(true);
     expect(rowCells(rows(index.get('LinesTable2'))[4]).map(textOfCell)).toEqual(['', '', '', '']);
 
@@ -360,13 +343,11 @@ describe('F2 · addRowInsideGroup', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // La fila original pasa a ser el primer miembro y nace la segunda.
     expect(group?.child('TablixMembers')?.children('TablixMember')).toHaveLength(2);
     expect(rows(index.get('Tablix7'))).toHaveLength(2);
     expect(
       tablix?.child('TablixRowHierarchy')?.child('TablixMembers')?.children('TablixMember'),
     ).toHaveLength(1);
-    // La cabecera del grupo se conserva (el grupo sigue siendo el mismo).
     expect(group?.child('TablixHeader')).toBeDefined();
 
     const problems = validator.validate(adapter.serialize(doc)).problems;
@@ -410,7 +391,6 @@ describe('F2 · addColumn / deleteColumn', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // Tablix3 no tiene celdas fusionadas: la celda 2 de cada fila es la nueva.
     const names: (string | undefined)[] = [];
     for (const row of rows(index.get('Tablix3'))) {
       const name = cellTextbox(rowCells(row)[2])?.attribute('Name');
@@ -466,8 +446,6 @@ describe('F2 · addColumn / deleteColumn', () => {
     if (!applied.isRight()) return;
 
     expect(spanned.child('CellContents')?.child('ColSpan')?.text()).toBe('7');
-    // BC/SSRS: una celda por columna; la fila del span gana una celda de relleno
-    // (vacía) para la columna nueva y las demás ganan una celda con textbox.
     expect(rowCells(rows(index.get('LinesTable'))[2])).toHaveLength(spanCellsBefore + 1);
     expect(
       rows(index.get('LinesTable'))[2]
@@ -495,7 +473,6 @@ describe('F2 · addColumn / deleteColumn', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
     expect(spanned.child('CellContents')?.child('ColSpan')?.text()).toBe('5');
-    // Una celda por columna: al quitar la columna desaparece también su relleno.
     expect(rowCells(rows(index.get('LinesTable'))[2])).toHaveLength(cellsBefore - 1);
     expect(rowCells(rows(index.get('LinesTable'))[2])).toHaveLength(
       columns(index.get('LinesTable')).length,
@@ -506,8 +483,6 @@ describe('F2 · addColumn / deleteColumn', () => {
     expect(adapter.serialize(doc)).toBe(xml);
   });
 });
-
-/* ---------------- celdas fusionadas verticales (RowSpan) ---------------- */
 
 const ROWSPAN_XML = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
@@ -613,7 +588,6 @@ describe('F2 · borrado en lote y fusión de celdas', () => {
     for (const [position, source] of survivors.entries()) {
       expect(remaining[position]?.equals(source)).toBe(true);
     }
-    // La fila sin fusiones se queda con una celda por columna superviviente.
     expect(rowCells(rows(index.get('LinesTable'))[0])).toHaveLength(before - 2);
     expect(leafCount(index.get('LinesTable')?.child('TablixColumnHierarchy'))).toBe(before - 2);
 
@@ -636,9 +610,6 @@ describe('F2 · borrado en lote y fusión de celdas', () => {
 
     const anchor = rowCells(rows(index.get('LinesTable2'))[0])[0];
     expect(anchor?.child('CellContents')?.child('ColSpan')?.text()).toBe('2');
-    // La celda cubierta se queda como relleno vacío (BC/SSRS exigen una celda
-    // por columna: RB lanza «índice fuera de intervalo» si desaparece); las
-    // demás filas no se tocan.
     const row0After = rowCells(rows(index.get('LinesTable2'))[0]);
     expect(row0After).toHaveLength(row0Before);
     expect(row0After[1]?.child('CellContents')).toBeUndefined();
@@ -658,7 +629,6 @@ describe('F2 · borrado en lote y fusión de celdas', () => {
     );
     expect(applied.isLeft()).toBe(true);
     if (applied.isLeft()) expect(applied.value.reason).toBe('mergeNeedsSingleRow');
-    // El documento queda intacto: se rechaza antes de tocar nada.
     expect(adapter.serialize(doc)).toBe(xml);
   });
 
@@ -681,8 +651,6 @@ describe('F2 · borrado en lote y fusión de celdas', () => {
     if (!split.isRight()) return;
     expect(rowCells(rows(index.get('LinesTable2'))[0])).toHaveLength(cellsBefore);
 
-    // La celda cubierta se recrea con un textbox vacío (sin longitudes: el
-    // tamaño lo pone la celda) y el documento sigue siendo válido.
     const recreated = rowCells(rows(index.get('LinesTable2'))[0])[1];
     const textbox = recreated?.child('CellContents')?.children('Textbox')[0];
     expect(textbox?.attribute('Name')).toMatch(/^Textbox\d+$/);
@@ -691,7 +659,6 @@ describe('F2 · borrado en lote y fusión de celdas', () => {
     const problems = validator.validate(adapter.serialize(doc)).problems;
     expect(problems, problems.join(' | ')).toEqual([]);
 
-    // El undo del split vuelve exactamente al documento combinado.
     const undoneSplit = undoAll({ root: doc.root, index }, split.value);
     expect(undoneSplit.isRight()).toBe(true);
     expect(adapter.serialize(doc)).toBe(afterMerge);
@@ -700,7 +667,6 @@ describe('F2 · borrado en lote y fusión de celdas', () => {
   it('rechaza fusiones que cortan celdas ya combinadas o de una sola celda', () => {
     const { doc, index } = open('SalesCreditMemoESP.rdlc');
 
-    // La fila 2 de LinesTable tiene un ColSpan 6 en la columna 1.
     const crossing = applyCommand(
       { root: doc.root, index },
       { cmd: 'mergeCells', id: 'LinesTable', row: 2, col: 0, rowSpan: 1, colSpan: 3 },
@@ -723,8 +689,6 @@ describe('F2 · convención SSRS/BC (una celda por columna)', () => {
     const row = rows(index.get('SalesLine'))[2]!;
     const cellsBefore = rowCells(row).length;
 
-    // `Textbox55` (columna 6) y `Textbox64` (columna 7): detrás de un `ColSpan`
-    // con celdas de relleno.
     const applied = applyCommand(
       { root: doc.root, index },
       { cmd: 'mergeCells', id: 'SalesLine', row: 2, col: 6, rowSpan: 1, colSpan: 2 },
@@ -733,7 +697,6 @@ describe('F2 · convención SSRS/BC (una celda por columna)', () => {
     if (!applied.isRight()) return;
 
     const after = rows(index.get('SalesLine'))[2]!;
-    // Una celda por columna: la cubierta se queda como relleno vacío.
     expect(rowCells(after)).toHaveLength(cellsBefore);
     expect(rowCells(after)).toHaveLength(columns(index.get('SalesLine')).length);
     expect(rowCells(after)[6]?.child('CellContents')?.child('ColSpan')?.text()).toBe('2');
@@ -787,7 +750,6 @@ describe('F2 · convención SSRS/BC (una celda por columna)', () => {
       text: '',
     };
 
-    // La columna 6 es `Textbox55`, detrás de un `ColSpan` de 5 y sus rellenos.
     const applied = applyCommand(ctx, { cmd: 'insertItem', scope, index: 0, item });
     expect(applied.isRight()).toBe(true);
     const cell = rows(index.get('SalesLine'))[2]?.child('TablixCells')?.children('TablixCell')[6];
@@ -795,7 +757,6 @@ describe('F2 · convención SSRS/BC (una celda por columna)', () => {
       'TxtColumnaRejilla',
     );
 
-    // Una columna cubierta por el `ColSpan` es relleno: no admite contenido.
     const covered = applyCommand(ctx, {
       cmd: 'insertItem',
       scope: { kind: 'tablixCell', id: 'SalesLine', row: 2, col: 3 },
@@ -824,8 +785,6 @@ describe('F2 · celdas fusionadas verticales', () => {
         ?.child('RowSpan')
         ?.text(),
     ).toBe('3');
-    // La fila nueva nace con una celda por columna: relleno vacío en la columna
-    // cubierta por el RowSpan y textbox en la libre.
     expect(rowCells(rowsAfter[1])).toHaveLength(2);
     expect(rowCells(rowsAfter[1])[0]?.child('CellContents')).toBeUndefined();
     expect(cellTextbox(rowCells(rowsAfter[1])[1])?.attribute('Name')).toMatch(/^Textbox\d+$/);
@@ -876,7 +835,6 @@ describe('F2 · celdas fusionadas verticales', () => {
         ?.child('CellContents')
         ?.child('RowSpan'),
     ).toBeUndefined();
-    // La fila de abajo recupera su celda (posición 0, vacía).
     expect(rowCells(rows(index.get('T'))[1])).toHaveLength(2);
 
     const undone = undoAll({ root: doc.root, index }, split.value);
@@ -885,16 +843,11 @@ describe('F2 · celdas fusionadas verticales', () => {
   });
 });
 
-/* ------------------------ formato heredado de la vecina ------------------------ */
-
 interface CellStyles {
-  /** Contenido del `Style` del run / párrafo / textbox. */
   run?: string;
   para?: string;
   box?: string;
-  /** `ColSpan`/`RowSpan` de la celda (XML ya escrito). */
   span?: string;
-  /** Nodos extra del textbox que NO deben heredarse (visibilidad, acciones…). */
   extra?: string;
 }
 
@@ -903,7 +856,6 @@ function styledCell(name: string, styles: CellStyles = {}): string {
   return `<TablixCell><CellContents>${span}<Textbox Name="${name}"><CanGrow>true</CanGrow><Paragraphs><Paragraph><TextRuns><TextRun><Value>${name} texto</Value>${run ? `<Style>${run}</Style>` : ''}</TextRun></TextRuns>${para ? `<Style>${para}</Style>` : ''}</Paragraph></Paragraphs>${extra}${box ? `<Style>${box}</Style>` : ''}</Textbox></CellContents></TablixCell>`;
 }
 
-/** Tablix `T` de 2 columnas con las filas dadas (XML de `TablixRow`). */
 function tablixXml(tablixRows: string[]): string {
   const members = tablixRows.map(() => '<TablixMember />').join('');
   return `<?xml version="1.0" encoding="utf-8"?>
@@ -935,7 +887,6 @@ function row(...cells: string[]): string {
   return `<TablixRow><Height>0.6cm</Height><TablixCells>${cells.join('')}</TablixCells></TablixRow>`;
 }
 
-/** Cabecera / cuerpo / pie con un formato distinto por fila y por columna. */
 const FORMAT_XML = tablixXml([
   row(
     styledCell('H0', {
@@ -1002,18 +953,15 @@ describe('F2 · las filas/columnas nuevas heredan el formato de la vecina', () =
 
     const tablix = index.get('T');
     expect(rows(tablix)).toHaveLength(4);
-    // La fila 1 nueva copia la antigua fila 1 (ahora en la 2): rojo / azul.
     expect(runStyle(cellAt(tablix, 1, 0), 'Color')).toBe('Red');
     expect(runStyle(cellAt(tablix, 1, 1), 'Color')).toBe('Blue');
     expect(textOfCell(cellAt(tablix, 1, 0))).toBe('');
     expect(textOfCell(cellAt(tablix, 1, 1))).toBe('');
-    // Es una celda nueva: nombre propio, no el de la original.
     expect(cellTextbox(cellAt(tablix, 1, 0))?.attribute('Name')).toMatch(/^Textbox\d+$/);
   });
 
   it('fila debajo: copia la fila de arriba; sin `where` rige el índice (la que baja)', () => {
     const below = openXml(FORMAT_XML);
-    // "Debajo de la fila 1" = índice 2: copia la fila 1 (arriba), no la 2.
     const applied = applyCommand(
       { root: below.doc.root, index: below.index },
       { cmd: 'addRow', id: 'T', row: 2, where: 'below' },
@@ -1037,26 +985,21 @@ describe('F2 · las filas/columnas nuevas heredan el formato de la vecina', () =
     expect(runStyle(cell, 'FontWeight')).toBe('Bold');
     expect(paragraphStyle(cell, 'TextAlign')).toBe('Center');
     expect(boxStyle(cell, 'BackgroundColor')).toBe('LightGrey');
-    // Nada comportamental: ni la visibilidad ni el nombre de la original.
     expect(cellTextbox(cell)?.child('Visibility')).toBeUndefined();
     expect(cellTextbox(cell)?.attribute('Name')).not.toBe('H0');
-    // Orden canónico: el `Style` del textbox cierra tras los párrafos.
     expect(
       cellTextbox(cell)
         ?.children()
         .map((child) => child.tagName),
     ).toEqual(['CanGrow', 'Paragraphs', 'Style']);
-    // La original no se toca.
     expect(boxStyle(cellAt(index.get('T'), 1, 0), 'BackgroundColor')).toBe('LightGrey');
   });
 
   it('en el borde de la tabla usa la otra vecina', () => {
-    // Al final (índice = nº de filas): no hay "la que baja", copia la última.
     const end = openXml(FORMAT_XML);
     applyCommand({ root: end.doc.root, index: end.index }, { cmd: 'addRow', id: 'T', row: 3 });
     expect(runStyle(cellAt(end.index.get('T'), 3, 0), 'FontSize')).toBe('14pt');
 
-    // Debajo de nada (índice 0 con `below`): no hay fila previa, copia la primera.
     const start = openXml(FORMAT_XML);
     applyCommand(
       { root: start.doc.root, index: start.index },
@@ -1072,7 +1015,6 @@ describe('F2 · las filas/columnas nuevas heredan el formato de la vecina', () =
       { cmd: 'addColumn', id: 'T', column: 1 },
     );
     expect(applied.isRight()).toBe(true);
-    // Copia la columna 1 original (azul / cursiva / 16pt), celda a celda.
     expect(runStyle(cellAt(left.index.get('T'), 0, 1), 'FontStyle')).toBe('Italic');
     expect(runStyle(cellAt(left.index.get('T'), 1, 1), 'Color')).toBe('Blue');
     expect(runStyle(cellAt(left.index.get('T'), 2, 1), 'FontSize')).toBe('16pt');
@@ -1083,7 +1025,6 @@ describe('F2 · las filas/columnas nuevas heredan el formato de la vecina', () =
       { root: right.doc.root, index: right.index },
       { cmd: 'addColumn', id: 'T', column: 1, where: 'right' },
     );
-    // "A la derecha de la columna 0": copia la 0 (negrita / rojo / 14pt).
     expect(runStyle(cellAt(right.index.get('T'), 0, 1), 'FontWeight')).toBe('Bold');
     expect(paragraphStyle(cellAt(right.index.get('T'), 0, 1), 'TextAlign')).toBe('Center');
     expect(runStyle(cellAt(right.index.get('T'), 1, 1), 'Color')).toBe('Red');
@@ -1119,7 +1060,6 @@ describe('F2 · las filas/columnas nuevas heredan el formato de la vecina', () =
       row(styledCell('C', { run: '<Color>Red</Color>' }), styledCell('D')),
     ]);
 
-    // Fila debajo de la fusionada: las dos columnas heredan el estilo del ancla.
     const addedRow = openXml(MERGED_XML);
     const rowApplied = applyCommand(
       { root: addedRow.doc.root, index: addedRow.index },
@@ -1130,7 +1070,6 @@ describe('F2 · las filas/columnas nuevas heredan el formato de la vecina', () =
     expect(runStyle(cellAt(addedRow.index.get('T'), 1, 1), 'FontWeight')).toBe('Bold');
     expect(boxStyle(cellAt(addedRow.index.get('T'), 1, 1), 'BackgroundColor')).toBe('Gold');
 
-    // Columna nueva al borde derecho: la fila fusionada recibe el estilo del ancla.
     const addedColumn = openXml(MERGED_XML);
     const columnApplied = applyCommand(
       { root: addedColumn.doc.root, index: addedColumn.index },
@@ -1174,7 +1113,6 @@ describe('F2 · las filas/columnas nuevas heredan el formato de la vecina', () =
     expect(created?.child('Style')).toBeUndefined();
     expect(created?.child('Paragraphs')?.child('Paragraph')?.child('Style')).toBeUndefined();
 
-    // Referencia con contenido que no es un Textbox (una Line): nada que copiar.
     const NOT_TEXTBOX_XML = tablixXml([
       row(
         '<TablixCell><CellContents><Line Name="L"><Height>0cm</Height></Line></CellContents></TablixCell>',
@@ -1255,9 +1193,6 @@ describe('F2 · las filas/columnas nuevas heredan el formato de la vecina', () =
   });
 });
 
-/* ----------------- alto/ancho heredado de la misma vecina ----------------- */
-
-/** Tablix `T` con las alturas de fila y anchuras de columna dadas (una celda por hueco). */
 function sizedXml(heights: string[], widths: string[]): string {
   const cells = widths.map((_, c) => styledCell(`C${c}`)).join('');
   const sizedRows = heights

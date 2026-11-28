@@ -39,8 +39,6 @@ function CommandDialog({
   className?: string;
   showCloseButton?: boolean;
 }) {
-  // Título y descripción por defecto de la primitiva; la paleta (Ctrl+K) pasa
-  // los suyos (`palette.dialog.*`).
   const t = useT();
 
   return (

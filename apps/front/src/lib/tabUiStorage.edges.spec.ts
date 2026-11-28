@@ -121,7 +121,6 @@ describe('benchmark', () => {
   });
 
   it('los percentiles salen de los frames ordenados', () => {
-    // Ordenados: 10, 20, 40, 50.
     expect(summarize([40, 10, 50, 20], 1, 0)).toMatchObject({
       fpsP50: 25,
       fpsP95: 20,

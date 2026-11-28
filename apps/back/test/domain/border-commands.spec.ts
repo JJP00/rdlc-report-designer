@@ -10,17 +10,6 @@ import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validati
 import { corpusByName } from '../golden/fixtures.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * G2 · bordes por lado.
- *
- * Casos reales del corpus:
- * - `SalesCreditMemoESP · Textbox4`: genérico `<Border><Style>None</Style>` sin
- *   overrides (escribir un lado lo crea).
- * - `PalletOutput · Textbox25`: genérico Solid + `TopBorder`/`BottomBorder`
- *   **solo con `Width`** (herencia propiedad a propiedad).
- * - `BTCWhseShipment · Textbox24`: genérico None + `BottomBorder` Solid.
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 const here = dirname(fileURLToPath(import.meta.url));
@@ -38,7 +27,6 @@ function open(name: string): {
   return { xml, doc, index: DocumentIndex.build(doc.root) };
 }
 
-/** Subárbol XML del Textbox (del `Name` a su cierre). */
 function textboxSlice(output: string, id: string): string {
   const start = output.indexOf(`Name="${id}"`);
   return output.slice(start, output.indexOf('</Textbox>', start));
@@ -57,7 +45,6 @@ describe('G2 · setStyle · border', () => {
 
     const item = textboxSlice(xmlAdapter.serialize(doc), 'Textbox4');
     expect(item).toMatch(/<TopBorder>\s*<Style>Solid<\/Style>\s*<\/TopBorder>/);
-    // El genérico sigue declarando None para los demás lados.
     expect(item).toContain('<Border>');
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
@@ -84,11 +71,9 @@ describe('G2 · setStyle · border', () => {
     if (!applied.isRight()) return;
 
     const item = textboxSlice(xmlAdapter.serialize(doc), 'Textbox24');
-    // Orden de BC: Color, Style, Width.
     expect(item).toMatch(
       /<BottomBorder>\s*<Color>Red<\/Color>\s*<Style>Dashed<\/Style>\s*<Width>2pt<\/Width>\s*<\/BottomBorder>/,
     );
-    // Se reescribe el override que había: no se duplica.
     expect(item.split('<BottomBorder>')).toHaveLength(2);
     const problems = validator.validate(xmlAdapter.serialize(doc)).problems;
     expect(problems, problems.join(' | ')).toEqual([]);
@@ -197,7 +182,6 @@ describe('G2 · proyección · border', () => {
     });
   }
 
-  /** Busca un item en todas las regiones (incluye rectángulos y celdas). */
   function findById(items: ItemDto[], id: string): ItemDto | undefined {
     for (const item of items) {
       if (item.id === id) return item;
@@ -233,7 +217,6 @@ describe('G2 · proyección · border', () => {
   it('resuelve la herencia del genérico propiedad a propiedad (PalletOutput)', () => {
     const border = borderOf(project('PalletOutput.rdlc'), 'Textbox25');
 
-    // El genérico aporta el `Style` (Solid) y cada lado su `Width` (1pt).
     for (const side of ['top', 'left', 'bottom', 'right'] as const) {
       expect(border?.[side]).toEqual({ style: 'Solid', width: { value: 1, unit: 'pt' } });
     }

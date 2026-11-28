@@ -1,11 +1,3 @@
-/**
- * Shell de la aplicación: banners, pestañas, pie de estado del documento,
- * mensajes de estado de apertura/guardado/cierre y avisos de workspace (ES).
- *
- * Valores **byte a byte** los del barrido (fase 1); los plurales son reales
- * (ICU) y el par singular/plural de copiar/cortar/pegar son mensajes distintos
- * porque el singular interpola el nombre del elemento y el plural su conteo.
- */
 export const app = {
   fatal: {
     title: 'La interfaz ha fallado',
@@ -78,7 +70,6 @@ export const app = {
   fileDrop: {
     invalid: 'Solo se pueden abrir ficheros .rdlc o .rdl',
   },
-  /** Último recurso de `apiErrorMessage` cuando el motivo no tiene traducción. */
   error: {
     open: 'error al abrir',
     create: 'no se pudo crear el informe',

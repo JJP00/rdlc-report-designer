@@ -119,7 +119,6 @@ describe('tablixChromeHitAt', () => {
     y: () => 6,
   } as unknown as Konva.Stage;
   const rect = { x: 100, y: 100, width: 200, height: 80 };
-  /** Evento sobre el punto (px de papel) con zoom 2. */
   const at = (x: number, y: number) => ({ clientX: 10 + 5 + x * 2, clientY: 20 + 6 + y * 2 });
 
   const hit = (overrides: Partial<Parameters<typeof tablixChromeHitAt>[0]> = {}) =>
@@ -130,7 +129,6 @@ describe('tablixChromeHitAt', () => {
       frameId: 't',
       rect,
       selectedFrame: frame,
-      // Banda de cabeceras de columna: encima del marco.
       event: at(150, 95),
       ...overrides,
     });

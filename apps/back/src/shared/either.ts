@@ -1,8 +1,3 @@
-/**
- * Either<L, A> — manejo de errores sin excepciones (patrón tomado de 3DChess).
- * Todos los servicios de aplicación devuelven `Either<DomainError, T>`.
- */
-
 interface EitherProps<L, A> {
   value: L | A;
   isLeft(): this is Left<L, A>;

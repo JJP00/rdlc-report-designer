@@ -8,12 +8,6 @@ import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * Resolución de scopes: dónde acaba un item insertado o movido a cada tipo de
- * contenedor (bandas, rectángulo, celda, cabecera y esquina de Tablix) y qué
- * pasa cuando el destino no existe.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 const cm = (value: number): { value: number; unit: 'cm' } => ({ value, unit: 'cm' });
@@ -31,13 +25,6 @@ function section(body: string, page = ''): string {
   );
 }
 
-/**
- * Tablix `T`: columnas de 2, 3 y 4 cm; filas de 1, 0.5 y 0.7 cm.
- * - (0,0) baja dos filas (`RowSpan`).
- * - (1,1) no tiene `CellContents`.
- * - (2,0) ocupa dos columnas (`ColSpan`, convención del editor).
- * La columna 0 tiene cabecera con `CellContents`; la columna 1, no.
- */
 const TABLIX =
   '<Tablix Name="T">' +
   '<TablixCorner><TablixCornerRows><TablixCornerRow><TablixCornerCell><CellContents /></TablixCornerCell></TablixCornerRow></TablixCornerRows></TablixCorner>' +
@@ -78,12 +65,10 @@ function insert(ctx: CommandContext, scope: ScopeRef) {
   return applyCommand(ctx, { cmd: 'insertItem', scope, index: 0, item: NEW_TEXTBOX });
 }
 
-/** El item recién insertado, buscado en el árbol (el índice no se refresca solo). */
 function inserted(ctx: CommandContext): RdlcNode {
   return DocumentIndex.build(ctx.root).get('Nuevo')!;
 }
 
-/** Cadena de tags desde el padre del nodo hasta `ReportSection` o `Tablix`. */
 function ancestors(node: RdlcNode, depth: number): string[] {
   const tags: string[] = [];
   let current = node.parent;
@@ -130,7 +115,6 @@ describe('scopes · bandas', () => {
       `<${band}>`,
       `<${band}><ReportItems><Rectangle Name="Holder"><ReportItems>${textbox('Hijo')}</ReportItems></Rectangle></ReportItems>`,
     );
-    // El destino es **otra** banda: la que no tiene `ReportItems`.
     const target = kind === 'body' ? 'pageHeader' : kind === 'pageHeader' ? 'pageFooter' : 'body';
     const targetBand = { body: 'Body', pageHeader: 'PageHeader', pageFooter: 'PageFooter' }[target];
     const { ctx, doc } = open(xml);
@@ -190,7 +174,6 @@ describe('scopes · celdas bajo un RowSpan', () => {
     `<Body><ReportItems><Tablix Name="T"><TablixBody><TablixColumns><TablixColumn /><TablixColumn /></TablixColumns><TablixRows><TablixRow><TablixCells>${cellWith('Alta', '<RowSpan>2</RowSpan>')}${cellWith('B')}</TablixCells></TablixRow><TablixRow><TablixCells><TablixCell />${cellWith('C')}</TablixCells></TablixRow></TablixRows></TablixBody></Tablix></ReportItems><Height>5cm</Height></Body>`,
   );
 
-  // Regresión: el scope resolvía al relleno oculto y el item quedaba dentro de él.
   it('la posición cubierta no es un destino y el documento no cambia', () => {
     const { ctx, doc } = open(TALL);
 
@@ -400,7 +383,6 @@ describe('scopes · piezas del Tablix', () => {
       TABLIX.slice(TABLIX.indexOf('<TablixColumns>'), TABLIX.indexOf('<TablixRows>')),
     ],
   ])('si la rejilla no declara %s, se respeta el tamaño pedido', (_name, measure) => {
-    // Sin la medida no hay caja que calcular: nada de cajas a medias.
     const { ctx } = open(section(BODY).replace(measure, ''));
 
     expect(insert(ctx, { kind: 'tablixCell', id: 'T', row: 2, col: 0 }).isRight()).toBe(true);

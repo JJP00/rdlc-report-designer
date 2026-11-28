@@ -10,12 +10,6 @@ import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 
-/**
- * Grupos del Tablix: casos límite sobre un Tablix mínimo y controlado.
- * Rechazos (código, motivo, parámetros y documento intacto), forma exacta del
- * XML que escribe cada comando, no-ops sin inversos y undo byte-exacto.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -24,15 +18,11 @@ const validator = new LibXml2SchemaValidatorAdapter(
   ),
 );
 
-/* ------------------------------- fixtures -------------------------------- */
-
-/** Hoja estática identificable (el marcador permite comprobar el orden). */
 const leaf = (id: string): string =>
   `<TablixMember><DataElementName>${id}</DataElementName></TablixMember>`;
 
 const members = (...inner: string[]): string => `<TablixMembers>${inner.join('')}</TablixMembers>`;
 
-/** Miembro de grupo; sin `children` es un grupo hoja. */
 function group(
   name: string,
   options: { body?: string; extra?: string; children?: string[] } = {},
@@ -56,7 +46,6 @@ interface TablixOptions {
   columns?: number;
   rowMembers?: string[];
   columnMembers?: string[];
-  /** Sustituyen la jerarquía entera (para documentos incompletos). */
   rowHierarchy?: string;
   columnHierarchy?: string;
   dataSets?: string;
@@ -115,13 +104,11 @@ function openXml(options: TablixOptions = {}) {
     ctx,
     rootMembers,
     xml: adapter.serialize(doc),
-    /** `<Group>` del primer miembro raíz de filas. */
     group: (): RdlcNode => rootMembers()[0]!.child('Group')!,
     member: (): RdlcNode => rootMembers()[0]!,
   };
 }
 
-/** Resumen exacto de un subárbol: `Tag#Name(Hijo[texto] …)`. */
 function outline(node: RdlcNode): string {
   const name = node.attribute('Name');
   const head = name ? `${node.tagName}#${name}` : node.tagName;
@@ -137,11 +124,6 @@ function applied(ctx: Parameters<typeof applyCommand>[0], command: RdlcCommand):
   return result.value;
 }
 
-/**
- * Aplica un comando que cambia el documento: pide proyección completa
- * (`snapshotOut`), valida contra el XSD, ejecuta `check` y comprueba que el
- * undo devuelve los bytes originales.
- */
 function roundTrip(
   options: TablixOptions,
   command: RdlcCommand,
@@ -156,7 +138,6 @@ function roundTrip(
   expect(adapter.serialize(fixture.doc)).toBe(fixture.xml);
 }
 
-/** No-op: sin inversos, sin proyección y documento intacto. */
 function expectNoop(options: TablixOptions, command: RdlcCommand): void {
   const fixture = openXml(options);
   expect(applied(fixture.ctx, command)).toEqual({
@@ -187,8 +168,6 @@ describe('fixture mínimo', () => {
     expect(validator.validate(xml).problems).toEqual([]);
   });
 });
-
-/* -------------------- rechazos comunes (buscar grupo) -------------------- */
 
 const GROUP_COMMANDS: {
   name: string;
@@ -269,7 +248,6 @@ describe.each(GROUP_COMMANDS)('$name · rechazos al localizar el grupo', ({ buil
 });
 
 describe('ruta que atraviesa una hoja', () => {
-  // Regresión: [1, 0] resolvía al miembro [0] y borraba un grupo que nadie pidió.
   it('[1, 0] con [1] hoja no existe: se rechaza y no toca el grupo [0]', () => {
     expectRejected(
       { rows: 2, rowMembers: [group('G'), leaf('r1')] },
@@ -279,8 +257,6 @@ describe('ruta que atraviesa una hoja', () => {
     );
   });
 });
-
-/* --------------------------- crear/extender ------------------------------ */
 
 const AXES = [
   {
@@ -378,7 +354,6 @@ describe.each(AXES)('crear y extender grupos · eje $axis', (spec) => {
     }
   });
 
-  // Hojas del body: 0=a · 1..2=G(b, c) · 3=H (grupo hoja) · 4=W(d) · 5=e
   const nested = spec.options(
     [
       leaf('a'),
@@ -420,7 +395,6 @@ describe.each(AXES)('crear y extender grupos · eje $axis', (spec) => {
       [leaf('a'), group('G', { children: [leaf('b'), leaf('c')] }), leaf('d')],
       4,
     );
-    // El grupo está en [1] antes de mover; si sale la hoja anterior baja a [0].
     const fixture = openXml(options);
     const outcome = applied(fixture.ctx, extend('T', index, [1]));
     expect(outcome.snapshotOut).toBe(true);
@@ -506,8 +480,6 @@ describe('addRowGroup · nombre del grupo nuevo', () => {
   });
 });
 
-/* ----------------------------- expresiones ------------------------------- */
-
 describe('setGroupExpression / setGroupExpressions', () => {
   const at = { id: 'T', axis: 'row', path: [0] } as const;
   const one = (expression: string): RdlcCommand => ({
@@ -540,7 +512,6 @@ describe('setGroupExpression / setGroupExpressions', () => {
         expect(outline(fixture.group())).toBe(
           'Group#G(GroupExpressions(GroupExpression[=Fields!X.Value]) PageName[P])',
         );
-        // No había expresión anterior que espejar: la ordenación no cambia.
         expect(outline(fixture.member().child('SortExpressions')!)).toBe(
           'SortExpressions(SortExpression(Value[=1]))',
         );
@@ -596,8 +567,6 @@ describe('setGroupExpression / setGroupExpressions', () => {
   });
 });
 
-/* -------------------------------- nombre --------------------------------- */
-
 describe('setGroupName · unicidad', () => {
   const rows: TablixOptions = { rows: 2, rowMembers: [group('Uno'), group('Dos')] };
   const rename = (name: string): RdlcCommand => ({
@@ -628,8 +597,6 @@ describe('setGroupName · unicidad', () => {
     });
   });
 });
-
-/* --------------------------- quitar el grupo ----------------------------- */
 
 describe('deleteRowGroup · cabecera sin report items', () => {
   const header = (contents: string): TablixOptions => ({
@@ -673,8 +640,6 @@ describe('deleteRowGroup · grupo hoja', () => {
     );
   });
 });
-
-/* ---------------------------- saltos de página --------------------------- */
 
 describe('setGroupPageBreaks · forma exacta del XML', () => {
   const rows = (body: string): TablixOptions => ({ rowMembers: [group('G', { body })] });
@@ -871,8 +836,6 @@ describe('setGroupPageName · casos sin cambio y edición', () => {
   });
 });
 
-/* ------------------------------ ordenación ------------------------------- */
-
 describe('setGroupSorting · reconcilia la lista existente', () => {
   const sort = (value: string, direction?: string): string =>
     `<SortExpression><Value>${value}</Value>${direction ? `<Direction>${direction}</Direction>` : ''}</SortExpression>`;
@@ -970,8 +933,6 @@ describe('setGroupSorting · reconcilia la lista existente', () => {
   });
 });
 
-/* ------------------------ valores que no cambian ------------------------- */
-
 describe('grupos · reenviar los valores actuales no marca el documento como modificado', () => {
   const current: TablixOptions = {
     rowMembers: [
@@ -1002,14 +963,11 @@ describe('grupos · reenviar los valores actuales no marca el documento como mod
     const fixture = openXml(current);
     const outcome = applied(fixture.ctx, command);
 
-    // Sin cambios que guardar: la sesión no debe quedar «sin guardar».
     expect(fixture.doc.isDirty()).toBe(false);
     expect(outcome.change.isEmpty).toBe(true);
     expect(adapter.serialize(fixture.doc)).toBe(fixture.xml);
   });
 });
-
-/* ----------------------- documentos fuera del XSD ------------------------ */
 
 describe('grupos · ficheros incompletos no se rompen ni se alteran de más', () => {
   const sorts = (inner: string): string =>
@@ -1024,7 +982,6 @@ describe('grupos · ficheros incompletos no se rompen ni se alteran de más', ()
   const sortOf = (fixture: ReturnType<typeof openXml>): string =>
     outline(fixture.member().child('SortExpressions')!);
 
-  /** Aplica, comprueba el resultado y exige el undo byte-exacto (sin XSD). */
   function applyAndUndo(
     options: TablixOptions,
     command: RdlcCommand,
@@ -1121,8 +1078,6 @@ describe('grupos · ficheros incompletos no se rompen ni se alteran de más', ()
   });
 });
 
-/* -------------------------- fidelidad del undo --------------------------- */
-
 describe('grupos · fidelidad del texto original', () => {
   const withRaw = (raw: string): TablixOptions => ({
     rowMembers: [group('G', { body: `<GroupExpressions>${expr(raw)}</GroupExpressions>` })],
@@ -1135,9 +1090,6 @@ describe('grupos · fidelidad del texto original', () => {
     expression: '=2',
   };
 
-  // Regresión: el undo guardaba el texto leído y lo volvía a escapar. Un
-  // `&quot;` volvía como `"`; una referencia numérica no se decodificaba y volvía
-  // como `&amp;#xA;`, que **cambiaba la expresión**.
   it.each(['=&quot;a&quot;', '=1&#xA;+2'])(
     'deshacer una expresión escrita como %s recupera los bytes originales',
     (raw) => {
@@ -1149,8 +1101,6 @@ describe('grupos · fidelidad del texto original', () => {
     },
   );
 
-  // Regresión: con el texto en un CDATA, el valor nuevo se añadía detrás y la
-  // expresión quedaba `=1=2`.
   it('editar una expresión escrita en CDATA la sustituye, no la concatena', () => {
     const fixture = openXml(withRaw('<![CDATA[=1]]>'));
     applied(fixture.ctx, toTwo);
@@ -1160,8 +1110,6 @@ describe('grupos · fidelidad del texto original', () => {
     );
   });
 
-  // Regresión: el inverso de un renombrado sobre un `<Group>` sin `Name` (fuera
-  // del XSD) escribía `Name=""` en vez de quitar el atributo.
   it('deshacer el renombrado de un Group sin Name no le deja un Name vacío', () => {
     const fixture = openXml({ rowMembers: ['<TablixMember><Group /></TablixMember>'] });
     const outcome = applied(fixture.ctx, {

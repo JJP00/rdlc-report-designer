@@ -6,11 +6,6 @@ import type { CommandContext, CommandOutcome } from './CommandContext.js';
 
 export type SetPageSizeCommand = Extract<RdlcCommand, { cmd: 'setPageSize' }>;
 
-/**
- * Tamaño de página (orientación = intercambio de ancho/alto en el front).
- * Si el fichero no trae `<Page>` (BC a veces lo omite) se crea en su sitio
- * canónico.
- */
 export function applySetPageSize(
   ctx: CommandContext,
   command: SetPageSizeCommand,

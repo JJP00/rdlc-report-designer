@@ -18,7 +18,6 @@ const textbox = (id: string, left: number, top: number): ItemDto => ({
   paragraphs: [],
 });
 
-/** Márgenes de 2 cm; encabezado de 3, cuerpo de 10 y pie de 1, de 17 de ancho. */
 function layoutFixture() {
   const base = makeProjection(0);
   const region = (height: number, items: ItemDto[]) => ({
@@ -38,7 +37,6 @@ function layoutFixture() {
   });
 }
 
-/** Stage con el contenedor en (100, 50) y desplazado `offset` px. */
 function stage(offset = { x: 0, y: 0 }): Konva.Stage {
   return {
     container: () => ({ getBoundingClientRect: () => ({ left: 100, top: 50 }) }),
@@ -47,7 +45,6 @@ function stage(offset = { x: 0, y: 0 }): Konva.Stage {
   } as unknown as Konva.Stage;
 }
 
-/** Evento sobre el punto (cm) del papel con el zoom y el desplazamiento dados. */
 const eventAt = (x: number, y: number, zoom = 1, offset = { x: 0, y: 0 }) => ({
   clientX: 100 + offset.x + x * PX_PER_CM * zoom,
   clientY: 50 + offset.y + y * PX_PER_CM * zoom,
@@ -89,7 +86,6 @@ describe('hitAtEvent', () => {
   });
 
   it('acota el punto a la caja de la banda', () => {
-    // En el margen: cae en el cuerpo, pegado a su borde.
     const before = hitAtEvent(stage(), 1, layout, eventAt(0.5, 20));
     expect(before?.point).toEqual({ x: 0, y: 10 });
     const after = hitAtEvent(stage(), 1, layout, eventAt(20.5, 20));
@@ -113,7 +109,6 @@ describe('scrollToItem', () => {
     const scrollTo = run('inBody', 2);
     expect(scrollTo).toHaveBeenCalledOnce();
     const [{ left, top, behavior }] = scrollTo.mock.calls[0]! as [ScrollToOptions];
-    // Banda del cuerpo en (2, 5) cm; el item, en (4, 2) dentro de ella.
     expect(left).toBeCloseTo(RULER_PX + 6 * PX_PER_CM * 2 - 120);
     expect(top).toBeCloseTo(RULER_PX + 7 * PX_PER_CM * 2 - 120);
     expect(behavior).toBe('smooth');

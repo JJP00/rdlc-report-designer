@@ -4,14 +4,11 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-/** `fixtures/corpus/` en la raíz del monorepo (corpus versionado). */
 export const CORPUS_DIR = resolve(here, '../../../../fixtures/corpus');
 
 export interface CorpusFile {
   name: string;
-  /** Bytes exactos del fichero (referencia del golden test). */
   bytes: Buffer;
-  /** Vista utf-8 (los ficheros del corpus son utf-8 sin BOM). */
   xml: string;
 }
 
@@ -31,7 +28,6 @@ export function corpusByName(name: string): CorpusFile {
   return file;
 }
 
-/** Primer índice donde difieren dos strings (para diagnósticos legibles). */
 export function firstDiff(a: string, b: string): { index: number; around: string } | null {
   const max = Math.min(a.length, b.length);
   for (let i = 0; i < max; i += 1) {

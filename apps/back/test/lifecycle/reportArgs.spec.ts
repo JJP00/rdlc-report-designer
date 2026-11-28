@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findRdlcArg } from '../../src/lifecycle/reportArgs.js';
 
-/** `findRdlcArg`: primer `.rdlc`/`.rdl` de un argv (arranque y 2.ª instancia). */
-
 describe('findRdlcArg', () => {
   it('encuentra el informe entre los argumentos', () => {
     expect(findRdlcArg(['app.js', 'C:/r/Informe.rdlc', '--user-data-dir=x'])).toBe(

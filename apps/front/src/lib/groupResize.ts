@@ -2,32 +2,14 @@ import type { BatchableCommand } from '@rdlc-designer/contracts';
 import { cm } from './projection';
 import { MIN_SIZE_CM, type BoxCm } from './resize';
 
-/**
- * Redimensionado de una **multiselección** (U3): los tiradores del marco
- * envuelven el bloque entero y el arrastre escala todos los miembros en
- * proporción a la caja de partida (como PowerPoint), en **un solo `batch`**
- * (un paso de undo).
- *
- * Todo se trabaja en cm: `frame` es la caja **medida** del nodo (px de papel →
- * cm) y `box` la caja **declarada** del item — en un Tablix, su rejilla del
- * cuerpo, que es lo que espera `resizeTable`. Con cabeceras de grupo las dos
- * difieren en `headerOffset`: la cabecera no escala, así que la rejilla nueva
- * es `frame × escala − offset`.
- */
-
 export interface GroupResizeMember {
   id: string;
-  /** Caja declarada en cm (en un Tablix, la rejilla del cuerpo). */
   box: BoxCm;
-  /** Caja medida (cm de papel); en un Tablix incluye las cabeceras. */
   frame: BoxCm;
-  /** Extensión de las cabeceras de grupo del Tablix (cm); 0 si no hay. */
   headerOffset?: { x: number; y: number };
-  /** Un Tablix se redimensiona repartiendo su rejilla (`resizeTable`). */
   tablix?: boolean;
 }
 
-/** Caja envolvente (cm) de los marcos medidos de los miembros. */
 export function groupBoxCm(members: GroupResizeMember[]): BoxCm | null {
   if (members.length === 0) return null;
   const left = Math.min(...members.map((member) => member.frame.left));
@@ -42,12 +24,6 @@ export function groupBoxCm(members: GroupResizeMember[]): BoxCm | null {
   };
 }
 
-/**
- * Comandos que llevan el bloque de `start` a `next` (los dos, cajas envolventes
- * de `groupBoxCm`; `next` sale de `computeResize`). Cada miembro escala tamaño
- * y posición en proporción a la caja de partida. Los que quedan igual no
- * generan comando.
- */
 export function groupResizeCommands(
   members: GroupResizeMember[],
   start: BoxCm,
@@ -59,14 +35,11 @@ export function groupResizeCommands(
   const commands: BatchableCommand[] = [];
 
   for (const member of members) {
-    // Posición: el miembro escala alrededor del borde de la caja envolvente.
     const frameLeft = next.left + (member.frame.left - start.left) * scaleX;
     const frameTop = next.top + (member.frame.top - start.top) * scaleY;
     const left = member.box.left + (frameLeft - member.frame.left);
     const top = member.box.top + (frameTop - member.frame.top);
 
-    // Tamaño: la caja declarada; en un Tablix, la rejilla que deja el marco
-    // medido escalado (las cabeceras no escalan).
     const size = (): { width: number; height: number } => {
       if (!member.tablix) {
         return { width: member.box.width * scaleX, height: member.box.height * scaleY };

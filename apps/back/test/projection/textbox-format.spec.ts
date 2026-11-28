@@ -4,14 +4,6 @@ import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueF
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * F1 · proyección de `<Format>` (doc `docs/features/0003-formato-numerico.md`).
- *
- * El front resuelve la precedencia run > párrafo > item sobre la proyección,
- * así que los tres niveles deben exponer `style.format`. BC escribe el formato
- * en el run: en el corpus aparece ahí, a veces con expresiones y comillas.
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 
@@ -24,7 +16,6 @@ function project(xml: string): ProjectionDto {
   });
 }
 
-/** Recorre items, rectángulos, celdas de Tablix y cabeceras. */
 function allItems(projection: ProjectionDto): ItemDto[] {
   const found: ItemDto[] = [];
   const walk = (items: ItemDto[]): void => {
@@ -121,7 +112,6 @@ describe('proyección · <Format>', () => {
       '=Fields!BTCQtyIntegerFormat.Value',
     );
 
-    // Textbox146: dos runs con el mismo formato-expresión y uno sin él (mixto).
     const mixed = textboxOf(projection, 'Textbox146');
     expect(mixed?.paragraphs[0]?.runs.map((run) => run.style?.format)).toEqual([
       '=First(Fields!BTCFormatcurrency_Lbl.Value, "DataSet_Result")',

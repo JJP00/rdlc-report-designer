@@ -3,19 +3,15 @@ import { insertCanonical, writeLength } from '../geometry/geometry.js';
 import { formatLength, fromCm, toCm, type Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
 
-/** Nombre libre que elige quien crea el item (el índice del dominio lo sabe). */
 export type ItemNamer = (kind: string) => string;
 
-/** Rejilla por defecto del Tablix nuevo: 2 filas × 3 columnas (como RB). */
 const TABLIX_ROWS = 2;
 const TABLIX_COLUMNS = 3;
 
 export interface CreateReportItemOptions {
-  /** Necesario al crear un Tablix: su celda nace con un Textbox con nombre. */
   nameFor?: ItemNamer;
 }
 
-/** Construye un item nuevo válido (hijos obligatorios en orden canónico XSD). */
 export function createReportItem(
   container: RdlcNode,
   spec: NewItemSpec & { name: string },
@@ -37,7 +33,6 @@ export function createReportItem(
   const item = container.createElement(tagName);
   item.setAttribute('Name', spec.name);
 
-  // `writeLength` inserta en orden canónico (Top, Left, Height, Width…).
   writeLength(item, 'Top', spec.top);
   writeLength(item, 'Left', spec.left);
   writeLength(item, 'Height', spec.height);
@@ -55,15 +50,6 @@ export function createReportItem(
   return item;
 }
 
-/**
- * Tablix nuevo: rejilla **2 filas × 3 columnas** (con 7,5 × 1,2 cm por defecto
- * salen celdas de 2,5 × 0,6 cm). Cada celda nace con un Textbox vacío y cada
- * hoja del body tiene su miembro en ambas jerarquías (el mínimo que exige el
- * XSD, ya «con cuerpo» para trabajar como en Report Builder).
- *
- * Los hijos van en el orden que emite BC (`TablixBody` primero y la geometría
- * después; el XSD lo admite como `choice`).
- */
 function createTablix(
   container: RdlcNode,
   spec: Extract<NewItemSpec, { kind: 'tablix' }> & { name: string },
@@ -117,7 +103,6 @@ function createTablix(
   return tablix;
 }
 
-/** Jerarquía (de fila o columna) con `count` miembros hoja. */
 function hierarchy(tablix: RdlcNode, tagName: string, count: number): RdlcNode {
   const hierarchy = tablix.createElement(tagName);
   const members = hierarchy.createElement('TablixMembers');
@@ -128,10 +113,6 @@ function hierarchy(tablix: RdlcNode, tagName: string, count: number): RdlcNode {
   return hierarchy;
 }
 
-/**
- * Reparte un ancho/alto total entre `count` celdas (el resto va a la última
- * para que la suma sea exacta; con 7,5/3 y 1,2/2 salen 2,5 y 0,6 cm).
- */
 function distributeLength(total: Length, count: number): Length[] {
   const totalCm = toCm(total);
   const each = totalCm / count;
@@ -140,14 +121,12 @@ function distributeLength(total: Length, count: number): Length[] {
   for (let index = 0; index < count; index += 1) {
     const value = index === count - 1 ? totalCm - used : each;
     const length = fromCm(value);
-    // Se acumula lo **redondeado** (lo que se escribe), no el valor exacto.
     used += toCm(length);
     result.push(length);
   }
   return result;
 }
 
-/** `Paragraphs > Paragraph > TextRuns > TextRun > Value` (+ `CanGrow`). */
 function appendTextboxContent(textbox: RdlcNode, text: string): void {
   insertCanonical(textbox, 'CanGrow', textbox.createElement('CanGrow', 'true'));
 
@@ -163,13 +142,11 @@ function appendTextboxContent(textbox: RdlcNode, text: string): void {
   textbox.appendChild(paragraphs);
 }
 
-/** Respaldo sin índice: busca el primer `PrefijoN` libre en el documento. */
 function freeName(container: RdlcNode, kind: string): string {
   const prefix = kind === 'textbox' ? 'Textbox' : kind === 'tablix' ? 'Tablix' : 'Item';
   let root = container;
   while (root.parent) root = root.parent;
 
-  // RB/VB resuelven nombres sin distinguir mayúsculas: `textbox3` ocupa `Textbox3`.
   const used = new Set<string>();
   const visit = (node: RdlcNode): void => {
     const name = node.attribute('Name');

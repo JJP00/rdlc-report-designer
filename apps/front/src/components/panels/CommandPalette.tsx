@@ -87,14 +87,10 @@ export interface CommandPaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   projection: ProjectionDto | null;
-  /** Saltar a un elemento del lienzo (seleccionarlo). */
   onSelectItem: (id: string) => void;
-  /** Insertar una variable/expresión (en el editor activo o al portapapeles). */
   onPickExpression: (expression: string, name: string) => void;
   onAction: (action: PaletteActionId) => void;
-  /** Estado del editor: qué acciones están habilitadas. */
   capabilities: PaletteCapabilities;
-  /** Informes recientes (rutas) y abrir uno. */
   recents: string[];
   onOpenRecent: (path: string) => void;
 }
@@ -156,12 +152,6 @@ const ACTION_ICONS: Record<PaletteActionId, ReactNode> = {
   'report-properties': <Settings2 />,
 };
 
-/**
- * Paleta de comandos (Ctrl+K): busca **acciones** del editor (las de la barra,
- * los menús y los atajos), **informes recientes**, **elementos** del informe
- * (por nombre y por contenido) y **variables** (campos, parámetros, funciones de
- * `<Code>`, Globals!, User!).
- */
 export function CommandPalette({
   open,
   onOpenChange,
@@ -227,7 +217,6 @@ export function CommandPalette({
                 </CommandItem>
               );
             })}
-            {/* Idioma: una entrada por cada idioma distinto del actual. */}
             {locales
               .filter((code) => code !== locale)
               .map((code) => {

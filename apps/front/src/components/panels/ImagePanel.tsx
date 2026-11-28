@@ -17,20 +17,16 @@ export interface ImageOptionsPatch {
 interface ImagePanelProps {
   item: ImageDto;
   onSetImageOptions: (patch: ImageOptionsPatch) => void;
-  /** Padding (y otros estilos) del item. */
   onSetStyle: (patch: StylePatch) => void;
-  /** Catálogo `<EmbeddedImages>` del informe (desplegable de `Source=Embedded`). */
   embeddedImages?: EmbeddedImageDto[];
 }
 
-/** Origen (`Source` del RDL); el valor no se traduce, la pista sí. */
 const SOURCES = [
   { value: 'Database', label: 'image.source.database' },
   { value: 'External', label: 'image.source.external' },
   { value: 'Embedded', label: 'image.source.embedded' },
 ] as const;
 
-/** MIME del diálogo de Report Builder (+ valor actual si es otro). */
 const MIME_TYPES = ['image/bmp', 'image/jpeg', 'image/gif', 'image/png', 'image/x-png'];
 
 const SIZINGS = [
@@ -44,12 +40,6 @@ const SIZINGS = [
   { value: 'Clip', label: 'image.sizing.clip.label', help: 'image.sizing.clip.help' },
 ] as const;
 
-/**
- * Propiedades de una imagen, como los diálogos de Report Builder: origen y
- * campo/expresión, MIME (desplegable estándar) y tamaño de visualización
- * (radios). El padding vive en el panel de propiedades (G12) y el ToolTip no se
- * ofrece (no se usa en BC).
- */
 export function ImagePanel({
   item,
   onSetImageOptions,
@@ -63,7 +53,6 @@ export function ImagePanel({
         <Badge variant="outline">{item.source ?? t('image.noSource')}</Badge>
       </div>
 
-      {/* ------------------------------ origen ------------------------------ */}
       <div className="grid gap-1">
         <Label className="text-[11px] text-muted-foreground">{t('image.source.label')}</Label>
         <select
@@ -90,7 +79,6 @@ export function ImagePanel({
 
       <MimeSection item={item} onSetImageOptions={onSetImageOptions} />
 
-      {/* ----------------------- tamaño de visualización -------------------- */}
       <div className="grid gap-1.5">
         <Label className="text-[11px] text-muted-foreground">{t('image.sizing.label')}</Label>
         {SIZINGS.map((option) => (
@@ -155,7 +143,6 @@ function ValueSection({
   const value = item.value ?? '';
   const isExpression = value.trimStart().startsWith('=');
 
-  // Incrustada: el `<Value>` debe ser el nombre de una entrada del catálogo.
   if (item.source === 'Embedded' && embeddedImages.length > 0) {
     const options =
       item.value && !embeddedImages.some((image) => image.name === item.value)
@@ -202,7 +189,6 @@ function ValueSection({
           }
         />
       </div>
-      {/* URL, campo o expresión en el mismo Monaco: el `=` no cambia de editor. */}
       <ExpressionEditor
         value={value}
         mode="expression"

@@ -10,15 +10,6 @@ import { memberAt, tablixHierarchy } from './tablixParts.js';
 export type SetMemberVisibilityCommand = Extract<RdlcCommand, { cmd: 'setMemberVisibility' }>;
 export type SetMemberToggleItemCommand = Extract<RdlcCommand, { cmd: 'setMemberToggleItem' }>;
 
-/**
- * Visibilidad de un miembro del Tablix (fila, columna o grupo): escribe el
- * `<Visibility><Hidden>` del `TablixMember` apuntado por `path` (índices de
- * `TablixMember` desde la raíz de su jerarquía, como la proyección).
- *
- * Comparte la escritura/borrado con `setVisibility` de items. El miembro no
- * viaja en `applied` (no es un item), así que el comando pide **snapshot** para
- * refrescar la proyección.
- */
 export function applySetMemberVisibility(
   ctx: CommandContext,
   command: SetMemberVisibilityCommand,
@@ -38,11 +29,6 @@ export function applySetMemberVisibility(
   return right({ snapshotOut: true });
 }
 
-/**
- * Item que alterna la visibilidad del miembro (`Visibility > ToggleItem`).
- * `null` quita el `ToggleItem`; si la `Visibility` se queda sin hijos, se quita
- * también (no se dejan bloques vacíos). La `Hidden` declarada se conserva.
- */
 export function applySetMemberToggleItem(
   ctx: CommandContext,
   command: SetMemberToggleItemCommand,
@@ -65,7 +51,6 @@ export function applySetMemberToggleItem(
   if (!visibility) {
     const created = member.createElement('Visibility');
     created.appendChild(created.createElement('ToggleItem', item));
-    // Canónico: `Visibility` va detrás de cabecera/miembros.
     insertAfterTags(member, created, [
       'TablixHeader',
       'TablixMembers',
@@ -82,12 +67,10 @@ export function applySetMemberToggleItem(
     return right({ snapshotOut: true });
   }
 
-  // Detrás de `Hidden` si lo hay (canónico).
   visibility.appendChild(visibility.createElement('ToggleItem', item));
   return right({ snapshotOut: true });
 }
 
-/** Miembro apuntado por `path`, con el motivo del rechazo si no existe. */
 export function findMember(
   ctx: CommandContext,
   id: string,

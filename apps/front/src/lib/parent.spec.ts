@@ -2,8 +2,6 @@ import type { ProjectionDto, TablixDto, TextboxDto } from '@rdlc-designer/contra
 import { describe, expect, it } from 'vitest';
 import { findParentItemId } from './projection';
 
-/** Jerarquía para «subir un nivel» (Esc): contenedores de un item. */
-
 function textbox(id: string): TextboxDto {
   return {
     kind: 'textbox',
@@ -38,7 +36,6 @@ function projectionWith(items: ProjectionDto['page']['body']['items']): Projecti
   };
 }
 
-/** Tablix con una celda que contiene `content`. */
 function tablix(id: string, content: TextboxDto): TablixDto {
   return {
     kind: 'tablix',

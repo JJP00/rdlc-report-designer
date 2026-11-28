@@ -1,12 +1,6 @@
 import { formatLength, fromCm, parseLength, toCm, type Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
 
-/**
- * Geometría de items y orden canónico de hijos (subconjunto del XSD RDL 2016
- * que usamos al crear elementos que faltan). El orden completo vivirá en
- * `ReportItemFactory` (F1); aquí basta para geometría y página.
- */
-
 export interface ItemGeometry {
   top?: Length;
   left?: Length;
@@ -42,7 +36,6 @@ const TABLIX_ORDER = [
   'TablixBody',
   'TablixColumnHierarchy',
   'TablixRowHierarchy',
-  // BC escribe el bloque de filtros justo después de las jerarquías.
   'Filters',
   'RepeatColumnHeaders',
   'RepeatRowHeaders',
@@ -53,7 +46,6 @@ const TABLIX_ORDER = [
   'NoRowsMessage',
 ];
 
-/** Rectangle: `KeepTogether` tras los campos comunes (XSD RectangleType). */
 const RECTANGLE_ORDER = [...REPORT_ITEM_ORDER, 'KeepTogether'];
 
 const IMAGE_ORDER = [...REPORT_ITEM_ORDER, 'Source', 'Value', 'MIMEType', 'Sizing'];
@@ -70,7 +62,6 @@ const PAGE_ORDER = [
   'Style',
 ];
 
-/** Bandas de página: alto, flags de impresión, items y estilo. */
 const PAGE_SECTION_ORDER = [
   'Height',
   'PrintOnFirstPage',
@@ -79,10 +70,8 @@ const PAGE_SECTION_ORDER = [
   'Style',
 ];
 
-/** Cuerpo del informe: items, alto y estilo. */
 const BODY_ORDER = ['ReportItems', 'Height', 'Style'];
 
-/** Contenido de un borde (genérico o por lado), en el orden de BC. */
 const BORDER_ORDER = ['Color', 'Style', 'Width'];
 
 const REPORT_SECTION_ORDER = ['Body', 'Width', 'Page', 'Style'];
@@ -148,24 +137,16 @@ function orderFor(parentTag: string): string[] {
   return CONTAINER_ORDERS[parentTag] ?? REPORT_ITEM_ORDER;
 }
 
-/* ---------------------- límites de la región --------------------------- */
-
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), Math.max(min, max));
 }
 
-/** Clampa en cm; si el valor no cambia, conserva la longitud original (unidad incluida). */
 function clampLength(length: Length, minCm: number, maxCm: number): Length {
   const cm = toCm(length);
   const clamped = clamp(cm, minCm, maxCm);
   return Math.abs(clamped - cm) < 1e-9 ? length : fromCm(clamped);
 }
 
-/**
- * Normaliza una posición para que el item no salga de su región
- * (`0 ≤ x`, `0 ≤ y`, `x+width ≤ región`, `y+height ≤ región`).
- * `bounds` es `undefined` para items anidados (su espacio es el contenedor).
- */
 export function clampPosition(
   top: Length,
   left: Length,
@@ -181,7 +162,6 @@ export function clampPosition(
   };
 }
 
-/** Normaliza un tamaño para que el item quepa desde su posición actual. */
 export function clampSize(
   width: Length,
   height: Length,
@@ -215,7 +195,6 @@ export function readGeometry(node: RdlcNode): ItemGeometry {
   };
 }
 
-/** Escribe (o crea, en orden canónico) un hijo de longitud. */
 export function writeLength(node: RdlcNode, tagName: string, length: Length): void {
   const existing = node.child(tagName);
   if (existing) {
@@ -225,7 +204,6 @@ export function writeLength(node: RdlcNode, tagName: string, length: Length): vo
   insertCanonical(node, tagName, node.createElement(tagName, formatLength(length)));
 }
 
-/** Inserta un hijo respetando el orden canónico del XSD dentro de su contenedor. */
 export function insertCanonical(parent: RdlcNode, tagName: string, child: RdlcNode): void {
   const order = orderFor(parent.tagName);
   const rank = order.indexOf(tagName);
@@ -244,7 +222,6 @@ export function insertCanonical(parent: RdlcNode, tagName: string, child: RdlcNo
   parent.appendChild(child);
 }
 
-/** Devuelve el hijo (creándolo en orden canónico si falta). */
 export function childOrCreate(parent: RdlcNode, tagName: string): RdlcNode {
   const existing = parent.child(tagName);
   if (existing) return existing;

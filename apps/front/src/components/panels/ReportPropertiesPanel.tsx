@@ -6,13 +6,6 @@ import { reportPropertiesSignature } from './reportPropertiesSignature';
 
 export type ReportPropertiesPanelProps = Omit<ReportPropertiesFormProps, 'variant'>;
 
-/**
- * Propiedades del informe en la columna derecha, cuando no hay nada
- * seleccionado: mismas acciones que el diálogo «Informe…», sin salir del
- * inspector. La `key` de la huella remonta el borrador si el documento cambia
- * por fuera (undo, arrastre de la página en el lienzo); la pestaña activa vive
- * aquí para no perderse en esos remontes (BUG-37).
- */
 export function ReportPropertiesPanel({
   projection,
   ...form

@@ -29,22 +29,11 @@ import {
 import { variableEntries, type VariableEntry } from '@/lib/variables';
 import { ExpressionDialog } from './ExpressionDialog';
 
-/**
- * «Propiedades del grupo» (F2.b.2), como el diálogo de Report Builder pero
- * limitado a lo que edita el diseñador: **General** (nombre + expresiones con
- * desplegable de variables y `fx`), **Saltos de página**, **Ordenación** y
- * **Visibilidad** (mostrar/ocultar + expresión, y `ToggleItem`).
- *
- * El formulario se monta al abrir y «Aplicar» manda **solo las secciones que
- * cambiaron** (cada una es un paso de undo). Marco redimensionable estándar
- * (BUG-63): cabecera y pie fijos, scroll en `DialogBody`.
- */
 export interface GroupPropertiesDialogProps {
   tablixId: string;
   axis: 'row' | 'column';
   member: TablixMemberDto;
   meta: ReportMetaDto;
-  /** Items del informe (para el desplegable del `ToggleItem`). */
   itemNames: string[];
   onApply: (commands: RdlcCommand[]) => void;
   onClose: () => void;
@@ -62,7 +51,6 @@ export function GroupPropertiesDialog({
   const t = useT();
   const [initial] = useState(() => groupPropertiesDraft(member));
   const [draft, setDraft] = useState(initial);
-  // Con `t`, cada entrada trae su `groupLabel` resuelta (namespace `report`).
   const variables = variableEntries(meta, t);
   const valid = isGroupPropertiesValid(draft);
 
@@ -81,7 +69,6 @@ export function GroupPropertiesDialog({
       <ResizableDialogContent
         className="max-h-[90vh] max-w-3xl sm:max-w-3xl"
         onKeyDown={(event) => {
-          // Ctrl+Intro = Aplicar (teclado completo en el diálogo).
           if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && valid) {
             event.preventDefault();
             apply();
@@ -164,7 +151,6 @@ function GeneralTab({
           value={draft.name}
           onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
         />
-        {/* Barrido de microcopy (Trim): la advertencia se queda; fuera el relleno. */}
         <p className="text-[11px] text-muted-foreground">{t('tablix.groupProps.nameNote')}</p>
       </div>
 
@@ -184,7 +170,6 @@ function GeneralTab({
             <Plus /> {t('tablix.add')}
           </Button>
         </div>
-        {/* Barrido (Keep): «Group on»/«And on» son jerga del XML, no se traducen. */}
         <p className="text-[11px] text-muted-foreground">
           {t('tablix.groupProps.expressionsNote')}
         </p>
@@ -245,8 +230,6 @@ function GeneralTab({
 
 function PageBreaksTab({ draft, setDraft }: TabProps): ReactNode {
   const t = useT();
-  // Como Report Builder: «inicio» y «final» cuelgan de «entre instancias» y se
-  // desmarcan con ella.
   const toggle = (key: keyof GroupPageBreakDraft) => (checked: boolean) =>
     setDraft((current) => ({
       ...current,
@@ -354,7 +337,6 @@ function SortingTab({
             }
             className="h-7 shrink-0 rounded-md border bg-background px-1 text-xs"
           >
-            {/* Símbolos, no texto: iguales en EN y ES. */}
             <option value="Ascending">A → Z</option>
             <option value="Descending">Z → A</option>
           </select>
@@ -530,7 +512,6 @@ function VisibilityTab({
   );
 }
 
-/** Desplegable de variables del informe + opción de expresión personalizada. */
 function VariableSelect({
   variables,
   value,
@@ -544,7 +525,6 @@ function VariableSelect({
 }): ReactNode {
   const t = useT();
   const known = variableForExpression(variables, value);
-  // Grupo (clave estable) → etiqueta ya resuelta por `variableEntries(meta, t)`.
   const groups = [
     ...new Map(
       variables.map((variable) => [variable.group, variable.groupLabel ?? variable.group]),
@@ -580,7 +560,6 @@ function VariableSelect({
   );
 }
 
-/** Botón `fx` (editor Monaco de expresiones). */
 function FxButton({ label, onClick }: { label: string; onClick: () => void }): ReactNode {
   const t = useT();
   return (

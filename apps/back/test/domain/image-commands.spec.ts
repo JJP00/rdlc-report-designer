@@ -5,8 +5,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { corpusByName } from '../golden/fixtures.js';
 import { appliedOf, undoAll } from './command-test-utils.js';
 
-/** F1 — opciones de `<Image>`: origen, campo/expresión, MIME y ajuste. */
-
 const adapter = new TrueFormatXmlAdapter();
 
 function open(name: string): {
@@ -19,7 +17,6 @@ function open(name: string): {
   return { xml, doc, index: DocumentIndex.build(doc.root) };
 }
 
-/** Informe de laboratorio con los items indicados en el cuerpo. */
 function openLab(items: string) {
   const source = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
@@ -166,7 +163,6 @@ describe('F1 · setImageOptions', () => {
     const applied = applyCommand(ctx, { cmd: 'setImageOptions', id: 'I', value: 'b.png' });
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
-    // Un cambio posterior en otro campo no lo puede pisar el undo del primero.
     const other = applyCommand(ctx, { cmd: 'setImageOptions', id: 'I', source: 'Database' });
     expect(other.isRight()).toBe(true);
 
@@ -177,12 +173,6 @@ describe('F1 · setImageOptions', () => {
     );
   });
 
-  /*
-   * Regresión, antes del arreglo: al quitar una propiedad, el inverso la vuelve a crear con
-   * `insertCanonical`, que no la devuelve a su sitio. Con el orden de BC
-   * (`…Sizing, Top, Left, …, Style`), `Sizing` o el último de los cuatro
-   * reaparece al final del `<Image>`: pasa en las imágenes del corpus.
-   */
   it('regresión: quitar Sizing de una imagen del corpus y deshacer es byte-exacto', () => {
     const { xml, doc, index } = open('SalesInvoiceESP.rdlc');
 

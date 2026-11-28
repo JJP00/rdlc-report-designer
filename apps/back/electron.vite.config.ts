@@ -7,10 +7,6 @@ import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 const root = dirname(fileURLToPath(import.meta.url));
 const frontSrc = resolve(root, '../front/src');
 
-/**
- * Estructura del monorepo:
- *   main + preload → apps/back      renderer → apps/front
- */
 export default defineConfig({
   main: {
     plugins: [
@@ -24,8 +20,6 @@ export default defineConfig({
     },
   },
   preload: {
-    // El sandbox de Electron no admite ESM ni `require` de `node_modules`:
-    // el preload se emite en CommonJS y con todo bundleado (T2).
     plugins: [externalizeDepsPlugin({ exclude: ['@rdlc-designer/contracts', 'zod'] })],
     build: {
       outDir: 'out/preload',

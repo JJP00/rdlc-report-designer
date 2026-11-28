@@ -1,6 +1,3 @@
-// Empaqueta el servidor MCP (stdio) en `out/mcp/server.mjs`.
-// Solo se incluye el código del monorepo (`@rdlc-designer/contracts` es TS sin
-// compilar); el resto de dependencias se resuelven desde `node_modules`.
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 

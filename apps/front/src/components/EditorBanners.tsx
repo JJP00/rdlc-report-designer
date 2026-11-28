@@ -5,19 +5,12 @@ import { useState, type ReactNode } from 'react';
 export interface EditorBannersProps {
   error: string | null;
   conflict: string | null;
-  /** Ruta de la sesión que ya no existe en disco (BUG-55). */
   fileMissing: string | null;
   hasBackend: boolean;
-  /** Cierra el aviso de error a mano (además del cierre automático). */
   onDismissError?: () => void;
-  /** Reabre el diálogo para resolver el conflicto de fichero. */
   onResolveConflict?: () => void;
 }
 
-/**
- * Avisos del editor: error del último comando, conflicto de fichero, fichero
- * desaparecido y modo navegador.
- */
 export function EditorBanners({
   error,
   conflict,
@@ -51,9 +44,6 @@ export function EditorBanners({
         </div>
       ) : null}
       {conflict || fileMissing ? (
-        // Conflicto y «fichero desaparecido» pueden coincidir: un solo aviso
-        // ámbar con las dos frases (antes se apilaban dos). El testid del
-        // fichero desaparecido se conserva en el banner fusionado.
         <div
           data-testid={fileMissing ? 'file-missing-banner' : undefined}
           className="flex items-center gap-3 border-b border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs text-amber-800 dark:text-amber-300"
@@ -85,7 +75,6 @@ export function EditorBanners({
   );
 }
 
-/** Copia el error completo (con sus detalles de validación) al portapapeles. */
 function CopyErrorButton({ error }: { error: string }): ReactNode {
   const t = useT();
   const [copied, setCopied] = useState(false);

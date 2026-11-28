@@ -8,43 +8,12 @@ import { TEST_HOOKS_ENABLED } from '@/lib/testHooks';
 import type { PaperLayout } from './bands';
 import { PX_PER_CM, toPx } from './geometry';
 
-/**
- * U10 · redimensionado de **página** en el lienzo, como Report Builder:
- *
- * - **Bandas**: el borde inferior del encabezado y del cuerpo, y el superior del
- *   pie. Cambian su `Height` (`setRegionHeight`).
- * - **Ancho de sección**: el borde derecho de la zona del informe
- *   (`ReportSection > Width`, manda en las tres bandas).
- *
- * Las **zonas** van en una capa **por debajo del papel**: donde hay contenido,
- * el contenido gana el clic (una tabla pegada al borde del cuerpo no debe
- * quedar bloqueada); la línea se agarra en los tramos libres, que es donde se
- * redimensiona de verdad. La **previsualización** (línea discontinua + etiqueta
- * con los cm) vive en una capa superior sin `listening`, y se mueve por refs
- * (sin re-render: un re-render mataría el drag de Konva).
- *
- * Los **márgenes** se arrastran desde los marcadores de la regla (estilo Word) y
- * usan la API imperativa de la capa de previsualización.
- *
- * Para que se vea que esos bordes se arrastran, cada uno lleva un **asa**
- * visible (`variant="grips"`, en la capa superior) en el margen de la página,
- * donde nunca hay contenido; al pasar por el asa o por el borde, la **pista**
- * resalta el borde entero y dice qué cambia y cuánto mide ahora.
- */
-
 export type PageRegion = 'pageHeader' | 'pageFooter' | 'body';
 
 export interface PageResizeHandle {
-  /** Previsualiza una frontera (línea + etiqueta) en px de papel. */
   showPreview: (orientation: 'horizontal' | 'vertical', position: number, label: string) => void;
-  /** Previsualiza un margen desde la regla (cm de papel). */
   showMarginPreview: (orientation: 'horizontal' | 'vertical', cm: number, label: string) => void;
-  /** Oculta la previsualización (al soltar o cancelar el arrastre). */
   hidePreview: () => void;
-  /**
-   * Pista al pasar por un borde arrastrable: el borde resaltado y su medida
-   * actual. `along` = dónde empieza la etiqueta a lo largo del borde (px de papel).
-   */
   showHint: (
     orientation: 'horizontal' | 'vertical',
     position: number,
@@ -57,24 +26,13 @@ export interface PageResizeHandle {
 export interface PageResizeZonesProps {
   layout: PaperLayout;
   zoom: number;
-  /** Alto de banda/cuerpo al soltar un borde (cm). */
   onResizeRegion?: (region: PageRegion, cm: number) => void;
-  /** Ancho de sección al soltar el borde derecho (cm). */
   onResizeSectionWidth?: (cm: number) => void;
-  /** Mínimo por contenido (cm): el cuerpo no queda a la izquierda de sus items. */
   sectionMinCm?: number;
-  /** Mínimos por contenido (cm) de cada banda: su alto no baja de sus items. */
   bandMinCm?: { header: number; body: number; footer: number };
-  /** Pinta la previsualización (vive en `PageResizePreview`, sobre el contenido). */
   onPreview: (orientation: 'horizontal' | 'vertical', position: number, label: string) => void;
-  /** Oculta la previsualización al soltar/cancelar. */
   onPreviewEnd: () => void;
-  /**
-   * `zones` (por defecto): franjas invisibles a lo largo de cada borde, bajo el
-   * papel. `grips`: un asa visible por borde, en la capa superior.
-   */
   variant?: 'zones' | 'grips';
-  /** Pista al pasar por un borde (ver `PageResizeHandle.showHint`). */
   onHint?: (
     orientation: 'horizontal' | 'vertical',
     position: number,
@@ -84,32 +42,18 @@ export interface PageResizeZonesProps {
   onHintEnd?: () => void;
 }
 
-/** Grosor de las zonas de arrastre (px de pantalla). */
 const ZONE_PX = 8;
-/** Asa: largo y grueso visibles, y margen extra de acierto alrededor (px de pantalla). */
 const GRIP_LONG_PX = 28;
-/** Asa más corta que se dibuja (en márgenes estrechos). */
 const GRIP_MIN_PX = 14;
 const GRIP_SHORT_PX = 6;
 const GRIP_HIT_PAD_PX = 6;
-/** Asa en reposo (slate-500: 4,8:1 sobre el papel blanco) y al pasar por encima. */
 const GRIP_FILL = '#64748b';
 const GRIP_HOVER = '#2563eb';
-/** Ancho **mínimo** de la etiqueta de la previsualización (px de pantalla). */
 const BADGE_PX = 74;
-/** Aire a cada lado del texto dentro de la etiqueta (px de pantalla). */
 const BADGE_PADDING_PX = 16;
-/**
- * Puntos iniciales de las líneas, **una sola referencia**: con un array nuevo
- * en cada render, react-konva reaplicaba la prop y devolvía a 0 una línea que
- * se estaba dibujando por ref (el lienzo re-renderiza a mitad del arrastre
- * cuando llega la proyección del arrastre anterior).
- */
 const NO_POINTS = [0, 0, 0, 0];
-/** Letra de las etiquetas (px de pantalla). */
 const LABEL_FONT_PX = 10;
 
-/** Zonas de arrastre de los bordes de página (van **bajo** el papel en la misma capa). */
 export function PageResizeZones({
   layout,
   zoom,
@@ -130,13 +74,10 @@ export function PageResizeZones({
   const body = layout.bands.find((band) => band.key === 'body');
   const footer = layout.bands.find((band) => band.key === 'footer');
 
-  // QA (Playwright): centro de cada zona en coordenadas de pantalla.
   useEffect(() => {
     if (!TEST_HOOKS_ENABLED || variant !== 'zones') return;
     const stage = groupRef.current?.getStage();
     const container = stage?.container().getBoundingClientRect();
-    // El stage es la **ventana** renderizada: sus `x`/`y` (px de pantalla)
-    // llevan el origen del papel al hueco visible.
     const offsetX = stage?.x() ?? 0;
     const offsetY = stage?.y() ?? 0;
     const headerBand = layout.bands.find((band) => band.key === 'header');
@@ -169,7 +110,6 @@ export function PageResizeZones({
 
   if (!header || !body || !footer) return null;
 
-  // Fronteras (px de papel).
   const headerBottom = header.y + toPx(header.region.height);
   const bodyBottom = body.y + toPx(body.region.height);
   const footerBase = footer.y + toPx(footer.region.height);
@@ -182,17 +122,12 @@ export function PageResizeZones({
   const sectionCm = layout.reportWidth / PX_PER_CM;
   const sheetWidthCm = layout.sheetWidth / PX_PER_CM;
 
-  /** Previsualiza el alto resultante de una banda con base `originY`. */
   const previewBand = (originY: number, heightCm: number): void =>
     onPreview('horizontal', originY + heightCm * PX_PER_CM, formatCm(heightCm));
 
-  /** Previsualiza el ancho de sección resultante. */
   const previewSection = (widthCm: number): void =>
     onPreview('vertical', layout.marginLeft + widthCm * PX_PER_CM, formatCm(widthCm));
 
-  // Asas: en una franja del margen donde nunca hay contenido (los items viven
-  // dentro de las bandas), centradas y más cortas si el margen es estrecho (a
-  // zoom de ajuste 1 cm son ~22 px); sin franja que valga, dentro del borde.
   const placeGrip = (
     strips: { start: number; size: number }[],
     fallback: number,
@@ -205,7 +140,6 @@ export function PageResizeZones({
     }
     return { center: fallback + (GRIP_LONG_PX / 2 + 4) / zoom, longPx: GRIP_LONG_PX };
   };
-  /** Asas de los bordes horizontales (en el margen izquierdo o en el hueco de la derecha). */
   const across = placeGrip(
     [
       { start: 0, size: layout.marginLeft },
@@ -213,7 +147,6 @@ export function PageResizeZones({
     ],
     layout.marginLeft,
   );
-  /** Asa del ancho de sección (en el margen superior o en el hueco de abajo). */
   const down = placeGrip(
     [
       { start: 0, size: layout.marginTop },
@@ -221,7 +154,6 @@ export function PageResizeZones({
     ],
     layout.marginTop,
   );
-  /** Dónde empieza la etiqueta de la pista: justo después del asa. */
   const afterGrip = (grip: { center: number; longPx: number }): number =>
     grip.center + (grip.longPx / 2 + 6) / zoom;
   const hint = (key: 'header' | 'body' | 'footer' | 'section', cm: number): string =>
@@ -236,7 +168,6 @@ export function PageResizeZones({
 
   return (
     <Group ref={groupRef}>
-      {/* Borde inferior del encabezado (alto del encabezado). */}
       {onResizeRegion && (variant === 'zones' || header.visible) ? (
         <PageResizeZone
           {...zone}
@@ -266,7 +197,6 @@ export function PageResizeZones({
         />
       ) : null}
 
-      {/* Borde inferior del cuerpo (alto del cuerpo). */}
       {onResizeRegion ? (
         <PageResizeZone
           {...zone}
@@ -291,7 +221,6 @@ export function PageResizeZones({
         />
       ) : null}
 
-      {/* Borde superior del pie (hacia arriba crece). */}
       {onResizeRegion && (variant === 'zones' || footer.visible) ? (
         <PageResizeZone
           {...zone}
@@ -310,8 +239,6 @@ export function PageResizeZones({
               bandMinCm?.footer ?? 0,
               snapStep(shift),
             );
-            // La guía va en el **nuevo borde superior** del pie (la base está
-            // pegada al margen inferior).
             onPreview('horizontal', footerBase - heightCm * PX_PER_CM, formatCm(heightCm));
           }}
           onDragged={(delta, shift) =>
@@ -323,7 +250,6 @@ export function PageResizeZones({
         />
       ) : null}
 
-      {/* Borde derecho de la sección (ancho del informe). */}
       {onResizeSectionWidth ? (
         <PageResizeZone
           {...zone}
@@ -357,7 +283,6 @@ export function PageResizeZones({
   );
 }
 
-/** Nodos de una línea con etiqueta (la previsualización o la pista). */
 interface GuideNodes {
   group: Konva.Group;
   line: Konva.Line;
@@ -365,11 +290,6 @@ interface GuideNodes {
   text: Konva.Text;
 }
 
-/**
- * Previsualización (línea discontinua + tamaño resultante, al arrastrar) y
- * pista (borde resaltado + medida actual, al pasar por encima), en la capa
- * superior y sin `listening`.
- */
 export const PageResizePreview = forwardRef<
   PageResizeHandle,
   { layout: PaperLayout; zoom: number }
@@ -391,10 +311,6 @@ export const PageResizePreview = forwardRef<
     return group && line && badge && text ? { group, line, badge, text } : null;
   };
 
-  /**
-   * Línea a lo largo de todo el papel en `position` y etiqueta junto a ella,
-   * empezando en `along` (px de papel a lo largo de la línea).
-   */
   const draw = (
     guide: GuideNodes,
     orientation: 'horizontal' | 'vertical',
@@ -403,12 +319,8 @@ export const PageResizePreview = forwardRef<
     along: number,
   ): void => {
     const { group, line, badge, text } = guide;
-    // Tamaños en px de pantalla (no escalan con el zoom). La pastilla crece con
-    // el texto para que el tamaño resultante nunca se recorte.
     const badgeHeight = 16 / zoom;
     const gap = 6 / zoom;
-    // La letra también es de pantalla (10 px): en px de papel encogía con el
-    // zoom (6 px a zoom de ajuste) dentro de una pastilla que no encogía.
     text.fontSize(LABEL_FONT_PX / zoom);
     const textPx = text.measureSize(label).width * zoom;
     const badgeWidth = Math.max(BADGE_PX, textPx + BADGE_PADDING_PX) / zoom;
@@ -424,7 +336,6 @@ export const PageResizePreview = forwardRef<
       placeBadge(x, above < gap ? position + gap : above);
     } else {
       line.setAttrs({ points: [position, 0, position, layout.sheetHeight] });
-      // Junto a la línea: a su derecha; si no cabe en el papel, a su izquierda.
       const right = position + gap;
       const badgeX =
         right + badgeWidth <= layout.sheetWidth - gap
@@ -449,7 +360,6 @@ export const PageResizePreview = forwardRef<
   ): void => {
     const guide = nodes('preview');
     if (!guide) return;
-    // Arrastrando, la pista sobra: la previsualización dice el tamaño nuevo.
     hide('hint');
     draw(guide, orientation, position, label, 6 / zoom);
   };
@@ -530,12 +440,10 @@ export const PageResizePreview = forwardRef<
   );
 });
 
-/** Paso del imán: 0,1 cm; con Shift se desactiva (lib/pageResize redondea). */
 function snapStep(shift: boolean): number {
   return shift ? 0 : 0.1;
 }
 
-/** `dragBoundFunc` de un asa. Konva la invoca con el nodo arrastrado como `this`. */
 function lockToEdgeAxis(vertical: boolean) {
   return function (this: Konva.Node, pos: Konva.Vector2d): Konva.Vector2d {
     const current = this.absolutePosition();
@@ -543,11 +451,6 @@ function lockToEdgeAxis(vertical: boolean) {
   };
 }
 
-/**
- * Un borde de la página que se arrastra (banda o ancho de sección): una franja
- * invisible a lo largo del borde (`zones`) o su asa visible (`grips`). El
- * gesto es el mismo: el delta del puntero en cm desde el mousedown.
- */
 function PageResizeZone({
   name,
   vertical = false,
@@ -573,12 +476,9 @@ function PageResizeZone({
   length: number;
   zoom: number;
   variant: 'zones' | 'grips';
-  /** Centro del asa (px de papel) y su largo (px de pantalla). */
   grip: { x: number; y: number };
   gripLongPx: number;
-  /** Texto de la pista (qué cambia y su medida actual). */
   hint: string;
-  /** Dónde empieza la etiqueta de la pista a lo largo del borde (px de papel). */
   hintAlong: number;
   onHint?: PageResizeZonesProps['onHint'];
   onHintEnd?: () => void;
@@ -589,10 +489,8 @@ function PageResizeZone({
   const thickness = ZONE_PX / zoom;
   const startPointer = useRef<{ x: number; y: number } | null>(null);
   const startLocal = useRef<{ x: number; y: number } | null>(null);
-  /** Arrastrando: la pista no vuelve hasta soltar (manda la previsualización). */
   const draggingRef = useRef(false);
 
-  /** Delta del puntero en cm (px de pantalla ÷ zoom ÷ px de papel por cm). */
   const deltaCm = (event: Konva.KonvaEventObject<DragEvent>): number | null => {
     const pointer = event.target.getStage()?.getPointerPosition();
     const start = startPointer.current;
@@ -625,8 +523,6 @@ function PageResizeZone({
       if (!draggingRef.current) onHintEnd?.();
     },
     onMouseDown: (event: Konva.KonvaEventObject<MouseEvent>) => {
-      // El gesto empieza en el mousedown: el `dragstart` de Konva llega
-      // después de su umbral (3 px) y el delta perdería ese tramo.
       startPointer.current = event.target.getStage()?.getPointerPosition() ?? null;
       startLocal.current = { x: event.target.x(), y: event.target.y() };
     },
@@ -648,7 +544,6 @@ function PageResizeZone({
       event.cancelBubble = true;
       draggingRef.current = false;
       const delta = deltaCm(event);
-      // El nodo vuelve a su sitio: la posición la fija la proyección.
       const local = startLocal.current;
       if (local) {
         event.target.x(local.x);
@@ -677,7 +572,6 @@ function PageResizeZone({
         height={height}
         cornerRadius={short / 2}
         fill={GRIP_FILL}
-        // El acierto es mayor que el asa (≥ 18 × 40 px de pantalla).
         hitFunc={(context, shape) => {
           context.beginPath();
           context.rect(-pad, -pad, width + pad * 2, height + pad * 2);
@@ -685,7 +579,6 @@ function PageResizeZone({
           context.fillStrokeShape(shape);
         }}
         draggable
-        // El asa sigue al puntero solo en el eje del borde.
         dragBoundFunc={lockToEdgeAxis(vertical)}
         {...handlers}
       />

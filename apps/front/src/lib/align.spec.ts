@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { alignCommands, distributeCommands, type AlignBox } from './align';
 
-/** Alinear/distribuir: cajas en cm, salida en comandos setLocation (cm). */
-
 const box = (id: string, left: number, top: number, width: number, height: number): AlignBox => ({
   id,
   left,
@@ -30,7 +28,6 @@ describe('alignCommands', () => {
   });
 
   it('centra horizontalmente sobre la caja envolvente', () => {
-    // Envolvente: 0..8, centro 4 → a: 4-1=3; b: 4-1.5=2.5.
     const commands = alignCommands(boxes, 'centerX');
     expect(locationOf(commands, 'a').left).toBe(3);
     expect(locationOf(commands, 'b').left).toBe(2.5);
@@ -58,7 +55,6 @@ describe('distributeCommands', () => {
   it('reparte los centros uniformemente entre el primero y el último', () => {
     const boxes = [box('a', 0, 0, 2, 1), box('b', 3, 0, 2, 1), box('c', 10, 0, 4, 1)];
     const commands = distributeCommands(boxes, 'x');
-    // Centros: 1, 4, 12 → paso 5.5 → a: 1-1=0; b: 6.5-1=5.5; c: 12-2=10.
     expect(locationOf(commands, 'a').left).toBe(0);
     expect(locationOf(commands, 'b').left).toBe(5.5);
     expect(locationOf(commands, 'c').left).toBe(10);

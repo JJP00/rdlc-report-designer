@@ -6,11 +6,9 @@ import { EXPRESSION_CLOSE, EXPRESSION_OPEN, splitMarkers } from '@/lib/textEdito
 import { cn } from '@/lib/utils';
 import type { TextDraft } from './useTextDraft';
 
-/** Documento del textbox: un párrafo por línea y las expresiones entre marcadores. */
 export function TextDocumentField({ draft }: { draft: TextDraft }): ReactNode {
   const t = useT();
   const { text, active, paragraphs } = draft;
-  /** Capa de resaltado detrás del textarea (marcadores y párrafo activo). */
   const mirrorRef = useRef<HTMLDivElement | null>(null);
   const documentId = useId();
 
@@ -30,12 +28,6 @@ export function TextDocumentField({ draft }: { draft: TextDraft }): ReactNode {
           <TextCursorInput /> {t('text.editor.insertAtCursor')}
         </Button>
       </div>
-      {/* El textarea (texto transparente: caret, selección e historial) va
-              sobre una copia que pinta lo que se ve: las expresiones como chips
-              **sin** los `⟨ ⟩` (siguen en el valor, invisibles, delimitando el
-              run) y, con varios párrafos, la línea del párrafo activo (el del
-              bloque de abajo). Misma caja, fuente y ajuste de línea: la copia
-              nunca desplaza un carácter respecto al caret. */}
       <div className="relative rounded-md bg-background">
         <div
           ref={mirrorRef}
@@ -65,13 +57,6 @@ export function TextDocumentField({ draft }: { draft: TextDraft }): ReactNode {
   );
 }
 
-/**
- * Lo que se ve del textarea (su propio texto es transparente): un bloque por
- * línea, como el textarea parte las líneas, y los marcadores `⟨…⟩` que serán
- * runs como chips con los `⟨ ⟩` transparentes (ocupan su ancho: el caret no se
- * desfasa). `activeLine` tiñe la línea del párrafo activo; `null` = sin tinte
- * (con un solo párrafo no aporta nada).
- */
 function DocumentHighlights({
   text,
   activeLine,
@@ -82,8 +67,7 @@ function DocumentHighlights({
   return text.split('\n').map((line, index) => (
     <div key={index} className={cn(index === activeLine && '-mx-2 bg-muted px-2')}>
       {line === ''
-        ? // Una línea vacía también ocupa su alto en el textarea.
-          '​'
+        ? '​'
         : splitMarkers(line).map((segment, s) =>
             segment.marker ? (
               <mark

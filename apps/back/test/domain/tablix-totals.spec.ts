@@ -9,17 +9,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * F2.c · fila de **totales del grupo** (`addTotalRow`): nace pegada al grupo
- * (encima/debajo) y precarga cada celda con el agregado de su columna, con el
- * ámbito del grupo. La heurística es documental: `Sum` si el campo aparece en
- * algún `Sum(` del informe; si no, `First` (campos no aditivos).
- *
- * Caso real: `LinesTable` (SalesCreditMemoESP), grupo `LineNo` sobre las filas
- * 2–3; la fila 3 es el detalle (`BTCNoOfBoxes` se suma en el informe,
- * `ItemReferenceNo_Line` no) y la fila 2 es un resumen con `ColSpan`.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -42,7 +31,6 @@ function rowsOf(tablix: RdlcNode | undefined): RdlcNode[] {
   return tablix?.child('TablixBody')?.child('TablixRows')?.children('TablixRow') ?? [];
 }
 
-/** Todos los `<Value>` no vacíos de una fila (en orden de documento). */
 function rowValues(row: RdlcNode | undefined): string[] {
   const values: string[] = [];
   const walk = (node: RdlcNode): void => {
@@ -82,10 +70,7 @@ describe('F2.c · addTotalRow', () => {
 
     const rows = rowsOf(index.get('LinesTable'));
     expect(rows).toHaveLength(6);
-    // Nace pegada al grupo: después de su última hoja (índice 4).
     const values = rowValues(rows[4]);
-    // Columna a columna: `Sum` solo para los campos que el informe ya suma
-    // (cajas, cantidad e importe); el resto no son aditivos y van con `First`.
     const total = (aggregate: string, field: string): string =>
       `=${aggregate}(Fields!${field}.Value, "LineNo")`;
     expect(values).toEqual([
@@ -100,7 +85,6 @@ describe('F2.c · addTotalRow', () => {
       total('First', 'LineDiscountPercentText_Line'),
       total('Sum', 'LineAmount_Line'),
     ]);
-    // El detalle no se ha tocado.
     expect(rowValues(rows[3])).toContain('=Fields!LineAmount_Line.Value');
 
     const problems = validator.validate(adapter.serialize(doc)).problems;
@@ -124,7 +108,6 @@ describe('F2.c · addTotalRow', () => {
     const rows = rowsOf(index.get('LinesTable'));
     expect(rows).toHaveLength(6);
     expect(rowValues(rows[2])).toContain('=Sum(Fields!BTCNoOfBoxes.Value, "LineNo")');
-    // El grupo (miembro [3] tras el insertado) sigue siendo el mismo.
     const hierarchy = index.get('LinesTable')?.child('TablixRowHierarchy');
     const group = memberAt(hierarchy, [3]);
     expect(group?.child('Group')?.attribute('Name')).toBe('LineNo');
@@ -151,8 +134,6 @@ describe('F2.c · addTotalRow', () => {
 
     const rows = rowsOf(index.get('Tablix7'));
     expect(rows).toHaveLength(2);
-    // El importe (sumado en el informe) se agrega con el ámbito del grupo y el
-    // porcentaje (`Format(...)`, no aditivo) con `First`.
     expect(rowValues(rows[1])).toEqual([
       '=First(Fields!VATPct_VatAmountLine.Value, "VATIdentifier_VatAmountLine")',
       '=Sum(Fields!VATAmount_VatAmountLine.Value, "VATIdentifier_VatAmountLine")',
@@ -174,8 +155,6 @@ describe('F2.c · addTotalRow', () => {
   });
 });
 
-/* ---------------------- reglas de la heurística -------------------------- */
-
 const textbox = (name: string, value: string): string =>
   `<Textbox Name="${name}"><Paragraphs><Paragraph><TextRuns><TextRun><Value>${value}</Value></TextRun></TextRuns></Paragraph></Paragraphs></Textbox>`;
 
@@ -183,10 +162,6 @@ let boxes = 0;
 const cell = (value: string): string =>
   `<TablixCell><CellContents>${textbox(`Celda${(boxes += 1)}`, value)}</CellContents></TablixCell>`;
 
-/**
- * Tablix `T` con las filas dadas y la jerarquía indicada. Fuera de la tabla,
- * el informe suma `Qty` y `Spaced` (este con espacio antes del paréntesis).
- */
 function totalsXml(rows: string[][], members: string): string {
   const columnCount = rows[0]!.length;
   const tablixRows = rows
@@ -227,7 +202,6 @@ const groupMember = (name: string, ...children: string[]): string =>
     children.length ? `<TablixMembers>${children.join('')}</TablixMembers>` : ''
   }</TablixMember>`;
 
-/** `Value` del textbox de cada celda de una fila (`''` si queda vacía). */
 function cellValues(row: RdlcNode): string[] {
   return row
     .child('TablixCells')!
@@ -235,7 +209,6 @@ function cellValues(row: RdlcNode): string[] {
     .map((entry) => rowValues(entry)[0] ?? '');
 }
 
-/** Inserta el total, valida el XSD, comprueba el undo y devuelve las filas. */
 function totalsOf(xml: string, row: number, where: 'above' | 'below' = 'below'): string[][] {
   const doc = adapter.parse(xml);
   const ctx = { root: doc.root, index: DocumentIndex.build(doc.root) };
@@ -276,7 +249,6 @@ describe('F2.c · addTotalRow: qué agrega cada columna', () => {
     ],
     ['una celda vacía', '<TablixCell />', ''],
   ])('%s', (_, detail, expected) => {
-    // La segunda columna garantiza que la fila nueva sigue alineada.
     const xml = totalsXml([[detail, cell('=Fields!Qty.Value')]], groupMember('G'));
     expect(totalsOf(xml, 0)[1]).toEqual([expected, '=Sum(Fields!Qty.Value, "G")']);
   });
@@ -298,7 +270,6 @@ describe('F2.c · addTotalRow: qué agrega cada columna', () => {
   });
 
   it('un ColSpan del detalle presta su campo a todas las columnas que cubre', () => {
-    // El XSD admite los spans antes del item dentro de `CellContents`.
     const spanned = `<TablixCell><CellContents><ColSpan>2</ColSpan><RowSpan>1</RowSpan>${textbox('Ancha', '=Fields!Qty.Value')}</CellContents></TablixCell>`;
     const xml = totalsXml(
       [[spanned, '<TablixCell />', cell('=Fields!Name.Value')]],
@@ -335,7 +306,6 @@ describe('F2.c · addTotalRow: qué agrega cada columna', () => {
 });
 
 describe('F2.c · addTotalRow con rejillas o textos incompletos', () => {
-  /** Inserta el total sin exigir XSD (la entrada ya viene dañada) y comprueba el undo. */
   function damagedTotals(xml: string, where: 'above' | 'below' = 'below'): string[][] {
     const doc = adapter.parse(xml);
     const ctx = { root: doc.root, index: DocumentIndex.build(doc.root) };
@@ -385,11 +355,6 @@ describe('F2.c · addTotalRow con rejillas o textos incompletos', () => {
     ]);
   });
 
-  /*
-   * Regresión: con más hojas que filas, `below` pedía insertar más allá del final
-   * del body y se lanzaba un `TypeError` en vez de devolver un `Either`. Pasaba
-   * también por `addRowOutsideGroup`.
-   */
   it.each(['addTotalRow', 'addRowOutsideGroup'] as const)(
     '%s debajo de un grupo con más hojas que filas no lanza una excepción',
     (cmd) => {
@@ -402,7 +367,6 @@ describe('F2.c · addTotalRow con rejillas o textos incompletos', () => {
   it('el relleno de un ColSpan no presta campo aunque declare su propio ColSpan', () => {
     const wide = (name: string, value: string): string =>
       `<TablixCell><CellContents>${textbox(name, value)}<ColSpan>2</ColSpan></CellContents></TablixCell>`;
-    // Columnas 0-1 bajo `Ancla`; su relleno (columna 1) dice cubrir también la 2.
     const xml = totalsXml(
       [
         [

@@ -7,25 +7,14 @@ import { CanvasPreview } from '@/components/canvas/CanvasPreview';
 
 const MEASURE_MS = 3000;
 const ZOOM = 0.45;
-/** Amplitud del vaivén vertical del item arrastrado (px de papel). */
 const DRAG_AMPLITUDE_PX = 20;
 
-/**
- * Página de benchmark (dev/QA, `?bench=972`).
- *
- * Mide el **camino real de arrastre**: se mueve el nodo Konva del primer item
- * (`node.y()` + `batchDraw()`, como `ItemView.onDragMove`) sin re-renderizar
- * React. El montaje también se mide. Criterio de aceptación de F1/T3: 60 fps
- * p50 en el escenario de 972 textboxes.
- */
 export function BenchPage({ count }: { count: number }): ReactNode {
   const t = useT();
   const base = useMemo(() => makeProjection(count), [count]);
   const stageRef = useRef<Konva.Stage | null>(null);
   const [phase, setPhase] = useState<'montando' | 'midiendo' | 'hecho'>('montando');
   const [result, setResult] = useState<BenchResult | null>(null);
-  // Momento de montaje: se toma en un efecto (no en render) para no escribir
-  // refs durante el render; el efecto que mide corre después.
   const mountAt = useRef<number>(0);
   const firstPaintAt = useRef<number>(0);
 
@@ -58,7 +47,6 @@ export function BenchPage({ count }: { count: number }): ReactNode {
 
     const loop = (now: number): void => {
       if (!started) {
-        // El stage puede tardar un frame en montar: se espera sin medir.
         node = stageRef.current?.findOne(`#${movedId}`) ?? null;
         if (node === null) {
           raf = requestAnimationFrame(loop);
@@ -88,7 +76,6 @@ export function BenchPage({ count }: { count: number }): ReactNode {
       (window as Window & { __benchResult?: BenchResult }).__benchResult = summary;
       console.log('[bench]', JSON.stringify(summary));
 
-      // Diagnóstico T3: coste de un draw completo y nodos visibles/ocultos.
       const layer = node?.getLayer() ?? null;
       const drawStart = performance.now();
       layer?.draw();
@@ -124,7 +111,6 @@ export function BenchPage({ count }: { count: number }): ReactNode {
     );
   };
 
-  // QA: el runner repite el benchmark varias veces para promediar.
   useEffect(() => {
     const holder = window as Window & { __benchRestart?: () => void };
     holder.__benchRestart = restart;

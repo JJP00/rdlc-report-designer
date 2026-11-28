@@ -3,13 +3,6 @@ import { useEffect, useState, type RefObject } from 'react';
 import { TEST_HOOKS_ENABLED } from '@/lib/testHooks';
 import type { SelectedCell } from '@/lib/tablix';
 
-/**
- * Marco de selección medido del **nodo Konva real** (funciona con items
- * anidados y celdas) + publicación de los ganchos de QA. En un Tablix manda su
- * **borde** (la rejilla): medir el grupo incluiría el contenido que sobresale
- * de las celdas e inflaría el marco y los tiradores.
- */
-
 export interface RectPx {
   x: number;
   y: number;
@@ -21,7 +14,6 @@ export interface UseSelectionMeasureOptions {
   stageRef: RefObject<Konva.Stage | null>;
   selectedId?: string | null;
   selectedCell?: SelectedCell | null;
-  /** Cambia con la proyección: fuerza una remedición cuando algo se mueve. */
   projection: unknown;
   zoom: number;
 }
@@ -35,7 +27,6 @@ export function useSelectionMeasure({
 }: UseSelectionMeasureOptions): RectPx | null {
   const [selectionRect, setSelectionRect] = useState<RectPx | null>(null);
 
-  // QA: celda seleccionada (el marco de item no existe para celdas).
   useEffect(() => {
     if (!TEST_HOOKS_ENABLED) return;
     (window as Window & { __rdlcCell?: SelectedCell | null }).__rdlcCell = selectedCell ?? null;
@@ -50,8 +41,6 @@ export function useSelectionMeasure({
     // Konva podía encadenar renders («Maximum update depth exceeded», BUG-47).
     setSelectionRect((previous) => (sameRect(previous, rect) ? previous : rect));
 
-    // QA/diagnóstico: los guiones (Playwright) leen id + rect del elemento
-    // seleccionado. Las cabeceras del Tablix las publica `SelectionFrame`.
     if (TEST_HOOKS_ENABLED && measuredId) {
       (
         window as Window & {
@@ -64,19 +53,12 @@ export function useSelectionMeasure({
   return selectionRect;
 }
 
-/** Comparación por valor: medidas repetidas no deben re-renderizar. */
 function sameRect(a: RectPx | null, b: RectPx | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
-/**
- * Marcos de la **multiselección** (U3): el rect medido de cada miembro y su
- * caja envolvente, para que los tiradores del bloque redimensionen todos a la
- * vez. Si un miembro no se puede medir (nodo sin montar) no hay bloque fiable:
- * se devuelve `null` y manda el marco normal del item primario.
- */
 export interface GroupMeasure {
   rect: RectPx;
   members: { id: string; rect: RectPx }[];
@@ -84,9 +66,7 @@ export interface GroupMeasure {
 
 export function useGroupSelectionMeasure(options: {
   stageRef: RefObject<Konva.Stage | null>;
-  /** Ids separados por `|` (una sola prop estable, como en los marcos extra). */
   idsKey: string;
-  /** Cambia con la proyección: fuerza una remedición cuando algo se mueve. */
   projection: unknown;
   zoom: number;
 }): GroupMeasure | null {
@@ -125,7 +105,6 @@ export function useGroupSelectionMeasure(options: {
   return measure;
 }
 
-/** Igualdad por valor de todo el bloque (rect + cada miembro). */
 function sameMeasure(a: GroupMeasure | null, b: GroupMeasure): boolean {
   if (!a || !sameRect(a.rect, b.rect)) return false;
   if (a.members.length !== b.members.length) return false;
@@ -135,25 +114,13 @@ function sameMeasure(a: GroupMeasure | null, b: GroupMeasure): boolean {
   );
 }
 
-/** Mide el nodo seleccionado; en un Tablix, su borde (la rejilla). */
 export function measureSelection(stage: Konva.Stage, measuredId: string): RectPx | null {
   const node = stage.findOne((candidate: Konva.Node) => candidate.id() === measuredId);
   if (!node) return null;
-  // Se mide la **caja** del item (`item-box`) o el borde de la rejilla del
-  // Tablix, no el grupo: `getClientRect` incluiría descendientes que sobresalen
-  // (texto sin `width`, adornos) e inflaría el marco y los tiradores.
   const measured = findOwnAdornment(node, ['tablix-border', 'item-box']) ?? node;
   return measured.getClientRect({ relativeTo: stage });
 }
 
-/**
- * Busca un adorno **del propio item** (`tablix-border`/`item-box`), no el de un
- * item anidado: `find()` recorre en profundidad y devolvería el borde del
- * primer Tablix interno (el borde propio se dibuja al final, tras las celdas),
- * así que al seleccionar `Tablix2` el marco salía sobre `LinesTable2`.
- * Se recorre por **niveles**: el adorno propio siempre está más cerca de la
- * raíz que el de los items anidados.
- */
 function findOwnAdornment(root: Konva.Node, names: string[]): Konva.Node | undefined {
   const wanted = new Set(names);
   let level: Konva.Node[] = (root as Konva.Container).getChildren?.() ?? [];

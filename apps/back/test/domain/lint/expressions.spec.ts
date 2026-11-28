@@ -6,12 +6,6 @@ import {
 } from '../../../src/domain/lint/expressions.js';
 import { bodySection, rawReport, textbox } from './support.js';
 
-/**
- * Utilidades compartidas por las reglas del lint: qué es una expresión, a qué
- * item se le atribuye y qué referencias `Fields!` / `ReportItems!` contiene.
- */
-
-/** `[kind, name]` de cada referencia de la expresión. */
 const refsOf = (source: string): [string, string][] =>
   expressionRefs(source).map((ref) => [ref.kind, ref.name]);
 
@@ -63,10 +57,6 @@ describe('expressionRefs', () => {
   });
 });
 
-/*
- * Regresión: el tokenizador cortaba los nombres en la primera letra no ASCII y
- * el lint informaba de un campo inexistente que el informe nunca referencia.
- */
 describe('expressionRefs · nombres con letras no ASCII', () => {
   it.each([
     ['=Fields!Año.Value', [['field', 'Año']]],

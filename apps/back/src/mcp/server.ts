@@ -3,13 +3,8 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { createMcpServer } from './createServer.js';
 import { createHeadlessContext } from './headlessContext.js';
 
-/** Versión del paquete npm, inyectada por esbuild (`define`); ausente al correr desde el repo. */
 declare const __RDLC_MCP_VERSION__: string | undefined;
 
-/**
- * Punto de entrada stdio: `node out/mcp/server.mjs`. En stdio **stdout es el
- * canal del protocolo**: todo diagnóstico va a stderr.
- */
 async function main(): Promise<void> {
   const ctx = createHeadlessContext();
   const server = createMcpServer(
@@ -21,8 +16,6 @@ async function main(): Promise<void> {
   const shutdown = async (): Promise<void> => {
     if (closing) return;
     closing = true;
-    // Cerrar las sesiones suelta los watchers (si no, el proceso no termina).
-    // Las ediciones sin guardar se pierden: el agente debe llamar a rdlc_save.
     for (const session of ctx.sessions.listSessions()) {
       await ctx.sessions.close(session.sessionId, { force: true });
     }

@@ -7,15 +7,12 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { undoAll } from './command-test-utils.js';
 import { makeService, cleanupTempDirs, writeFixture } from '../application/test-utils.js';
 
-/** U3 · comando `batch`: varios comandos en un solo paso de undo. */
-
 afterEach(cleanupTempDirs);
 
 async function openFixture(): Promise<{
   commands: CommandService;
   service: Awaited<ReturnType<typeof makeService>>['service'];
   sessionId: string;
-  /** XML del documento **en memoria**: sin guardar, el fichero no cambia nunca. */
   xml: () => string;
   original: string;
 }> {
@@ -56,7 +53,6 @@ describe('U3 · batch (edición en lote)', () => {
 
     expect(xml()).not.toBe(original);
 
-    // Deshacer una sola vez devuelve el documento a sus bytes originales.
     expect(commands.undo(sessionId).isRight()).toBe(true);
     expect(xml()).toBe(original);
   });
@@ -70,7 +66,6 @@ describe('U3 · batch (edición en lote)', () => {
     });
     expect(applied.isLeft()).toBe(true);
 
-    // El primero se revirtió: bytes idénticos.
     expect(xml()).toBe(original);
   });
 
@@ -97,7 +92,6 @@ describe('U3 · batch (edición en lote)', () => {
   });
 });
 
-/** Informe de laboratorio con los items indicados en el cuerpo. */
 function openLab(items: string) {
   const source = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
@@ -164,7 +158,6 @@ describe('U3 · batch en el dominio', () => {
   it('un fallo revierte en orden inverso lo ya aplicado y devuelve su motivo', () => {
     const { source, doc, ctx } = openLab(ITEMS);
 
-    // Dos renombrados encadenados: revertirlos en orden de aplicación dejaría 'U'.
     const applied = applyCommand(ctx, {
       cmd: 'batch',
       commands: [

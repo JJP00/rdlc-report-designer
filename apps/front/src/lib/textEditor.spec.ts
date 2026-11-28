@@ -62,14 +62,12 @@ describe('textEditor · runs', () => {
     const duplicated = duplicateRun(BASE, 0, 1);
     expect(duplicated[0]!.runs).toHaveLength(3);
     expect(duplicated[0]!.runs[2]!.value).toBe('=Fields!X.Value');
-    // El estilo se clona (no se comparte la referencia).
     expect(duplicated[0]!.runs[2]!.style).not.toBe(BASE[0]!.runs[1]!.style);
 
     expect(moveRun(BASE, 0, 1, -1)[0]!.runs[0]!.value).toBe('=Fields!X.Value');
     expect(moveRun(BASE, 0, 0, -1)).toBe(BASE);
 
     expect(removeRun(BASE, 0, 0)[0]!.runs).toHaveLength(1);
-    // No se puede dejar un párrafo sin runs (el XSD lo exige).
     expect(removeRun([{ runs: [{ value: 'solo' }] }], 0, 0)[0]!.runs).toHaveLength(1);
   });
 
@@ -83,17 +81,14 @@ describe('textEditor · runs', () => {
   it('actualiza valor, etiqueta y estilo del run', () => {
     const updated = updateRun(BASE, 0, 0, { value: 'Total: ' });
     expect(updated[0]!.runs[0]!.value).toBe('Total: ');
-    // La etiqueta (`<Label>` de BC) también se edita; vacío la quita.
     expect(updateRun(BASE, 0, 1, { label: 'Nuevo' })[0]!.runs[1]!.label).toBe('Nuevo');
     expect(updateRun(BASE, 0, 1, { label: undefined })[0]!.runs[1]!.label).toBeUndefined();
     const styled = setRunStyle(BASE, 0, 0, { fontStyle: 'Italic' });
     expect(styled[0]!.runs[0]!.style).toEqual({ fontStyle: 'Italic' });
-    // El estilo existente se fusiona.
     expect(setRunStyle(BASE, 0, 1, { color: '#00FF00' })[0]!.runs[1]!.style).toEqual({
       fontWeight: 'Bold',
       color: '#00FF00',
     });
-    // Un valor vacío quita la propiedad (heredar del nivel superior).
     expect(setRunStyle(BASE, 0, 1, { fontWeight: '' } as never)[0]!.runs[1]!.style).toEqual({
       color: '#FF0000',
     });
@@ -103,7 +98,6 @@ describe('textEditor · runs', () => {
 describe('textEditor · documento ↔ texto', () => {
   it('la expresión con etiqueta se muestra en el textarea por su etiqueta', () => {
     expect(paragraphsToText(BASE)).toBe('IVA: ⟨X⟩');
-    // Sin etiqueta se muestra la expresión.
     expect(paragraphsToText([{ runs: [{ value: '=Fields!Y.Value' }] }])).toBe('⟨=Fields!Y.Value⟩');
   });
 
@@ -144,7 +138,6 @@ describe('textEditor · documento ↔ texto', () => {
         runs: [{ value: 'IVA: ' }, { value: '=Fields!X.Value', style: { fontWeight: 'Bold' } }],
       },
     ];
-    // El usuario escribe " total" al final de la línea con la expresión.
     const parsed = textToParagraphs('IVA: ⟨=Fields!X.Value⟩ total', previous);
     expect(parsed[0]!.runs).toHaveLength(3);
     expect(parsed[0]!.runs[2]!.value).toBe(' total');
@@ -176,7 +169,6 @@ describe('textEditor · párrafos', () => {
     expect(moved).toHaveLength(2);
     expect(moveParagraph(BASE, 0, -1)).toBe(BASE);
 
-    // Nunca se queda sin párrafos.
     expect(removeParagraph(BASE, 0)).toBe(BASE);
   });
 });
@@ -200,7 +192,6 @@ describe('textEditor · resaltado de marcadores', () => {
   });
 
   it('marca lo mismo que textToParagraphs convierte en run', () => {
-    // Sin cerrar: texto. Vacío: no es run. Un `⟨` dentro: llega hasta el primer `⟩`.
     expect(splitMarkers('⟨=Fields!X.Value')).toEqual([{ text: '⟨=Fields!X.Value', marker: false }]);
     expect(splitMarkers('a⟨ ⟩b').map((part) => part.marker)).toEqual([false, false, false]);
     expect(splitMarkers('⟨a⟨b⟩c')).toEqual([
@@ -215,10 +206,10 @@ describe('textEditor · insertar un marcador', () => {
   it('no parte un marcador: dentro de ⟨…⟩ inserta detrás de su cierre', () => {
     const text = 'IVA ⟨X⟩\n⟨Fecha⟩ hoy';
     expect(insertionPointAt(text, 0)).toBe(0);
-    expect(insertionPointAt(text, 4)).toBe(4); // justo antes de ⟨X⟩
-    expect(insertionPointAt(text, 5)).toBe(7); // entre ⟨ y X
-    expect(insertionPointAt(text, 7)).toBe(7); // justo detrás de ⟩
-    expect(insertionPointAt(text, 11)).toBe(15); // dentro de ⟨Fecha⟩, línea 2
+    expect(insertionPointAt(text, 4)).toBe(4);
+    expect(insertionPointAt(text, 5)).toBe(7);
+    expect(insertionPointAt(text, 7)).toBe(7);
+    expect(insertionPointAt(text, 11)).toBe(15);
     expect(insertionPointAt(text, text.length)).toBe(text.length);
   });
 
@@ -228,7 +219,6 @@ describe('textEditor · insertar un marcador', () => {
 });
 
 describe('textEditor · expresiones atómicas', () => {
-  // `IVA: ⟨X⟩` + `⟨=Fields!Y.Value⟩ fin`: el marcador X ocupa [5, 8).
   const text = 'IVA: ⟨X⟩\n⟨=Fields!Y.Value⟩ fin';
   const paragraphs = textToParagraphs(text, BASE);
 
@@ -236,7 +226,7 @@ describe('textEditor · expresiones atómicas', () => {
     expect(markerSpanAt(text, 5)).toBeNull();
     expect(markerSpanAt(text, 6)).toEqual({ start: 5, end: 8 });
     expect(markerSpanAt(text, 8)).toBeNull();
-    expect(markerSpanAt('a⟨ ⟩b', 2)).toBeNull(); // vacío: no es run
+    expect(markerSpanAt('a⟨ ⟩b', 2)).toBeNull();
   });
 
   it('localiza el run de la expresión clicada', () => {
@@ -258,15 +248,12 @@ describe('textEditor · expresiones atómicas', () => {
   });
 
   it('borrar un trozo de un marcador lo quita entero', () => {
-    // Retroceso justo detrás de `⟩`.
     expect(protectMarkers('IVA: ⟨X⟩ fin', 'IVA: ⟨X fin', 7)).toEqual({
       text: 'IVA:  fin',
       caret: 5,
       changed: true,
     });
-    // Supr justo delante de `⟨`.
     expect(protectMarkers('IVA: ⟨X⟩', 'IVA: X⟩', 5).text).toBe('IVA: ');
-    // Una selección que pisa medio marcador, reemplazada por «Z».
     expect(protectMarkers('ab⟨XY⟩c', 'aZY⟩c', 2).text).toBe('aZc');
   });
 
@@ -285,9 +272,7 @@ describe('textEditor · expresiones atómicas', () => {
       changed: false,
     });
     expect(protectMarkers('a⟨X⟩b', 'z⟨X⟩b', 1).changed).toBe(false);
-    // Borrar un marcador entero (selección exacta) ya es válido.
     expect(protectMarkers('a⟨X⟩b', 'ab', 1).changed).toBe(false);
-    // Escribir el cierre de un marcador nuevo.
     expect(protectMarkers('⟨=Fields!T.Value', '⟨=Fields!T.Value⟩', 17).changed).toBe(false);
   });
 });

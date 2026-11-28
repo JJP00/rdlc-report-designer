@@ -7,25 +7,11 @@ import type { RdlcNode } from '../tree/RdlcNode.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
 import { positionedCells, tablixColumns, tablixHierarchy, tablixRows } from './tablixParts.js';
 
-/**
- * Geometría del Tablix: la rejilla (columnas y filas del `TablixBody`) es la que
- * manda — los ficheros de BC ni siquiera declaran `Width/Height` en el Tablix.
- *
- * - `resizeColumn` / `resizeRow`: primitivas (una columna/fila exacta); son las
- *   que usarán los separadores de la rejilla.
- * - `resizeTable`: redimensionar la tabla entera con los tiradores → reparte el
- *   cambio **proporcionalmente** entre sus columnas/filas y mueve el Tablix
- *   (`Top`/`Left`), todo en un comando (un paso de undo).
- */
-
 export type ResizeColumnCommand = Extract<RdlcCommand, { cmd: 'resizeColumn' }>;
 export type ResizeRowCommand = Extract<RdlcCommand, { cmd: 'resizeRow' }>;
 export type ResizeTableCommand = Extract<RdlcCommand, { cmd: 'resizeTable' }>;
 
-/** Tamaño mínimo de una columna/fila (cm). */
 const MIN_CM = 0.05;
-
-/* --------------------- primitivas: columna y fila ------------------------ */
 
 export function applyResizeColumn(
   ctx: CommandContext,
@@ -43,8 +29,6 @@ export function applyResizeColumn(
 
   writeLength(column, 'Width', clampWidth(command.width));
 
-  // El contenido declarado de las celdas cubiertas pasa al nuevo ancho (un
-  // textbox mide lo mismo que su celda); el resto hereda la celda como pueda.
   const columns = tablixColumns(tablix);
   syncColumnContents(tablix, command.column, columns);
   syncHeaderContents(tablix, 'column', columns, 'Width');
@@ -79,8 +63,6 @@ export function applyResizeRow(
   });
 }
 
-/* ------------------ tabla completa (tiradores de la selección) ----------- */
-
 export function applyResizeTable(
   ctx: CommandContext,
   command: ResizeTableCommand,
@@ -94,9 +76,6 @@ export function applyResizeTable(
     return left(CommandRejectedError.of('notATablix', { id: command.id }));
   }
 
-  // 1) Posición: `Top`/`Left` solo se tocan si **cambian** (BC omite `Left`
-  // cuando es 0; redimensionar por la esquina inferior derecha no debe crear
-  // etiquetas nuevas).
   const applyPosition = (tag: 'Top' | 'Left', next: Length): void => {
     const current = tablix.child(tag);
     if (!needsWrite(current ? readLength(tablix, tag) : undefined, next)) return;
@@ -105,7 +84,6 @@ export function applyResizeTable(
   applyPosition('Top', command.top);
   applyPosition('Left', command.left);
 
-  // 2) Reparto proporcional de columnas y filas (la rejilla manda).
   const previousColumns = columns.map((column) => readLength(column, 'Width') ?? ZERO);
   const previousRows = rows.map((row) => readLength(row, 'Height') ?? ZERO);
   const nextColumns = scaleToSum(previousColumns, command.width);
@@ -114,32 +92,23 @@ export function applyResizeTable(
   columns.forEach((column, index) => writeLength(column, 'Width', nextColumns[index]!));
   rows.forEach((row, index) => writeLength(row, 'Height', nextRows[index]!));
 
-  // 3) Si el Tablix declara caja propia, se mantiene en sync (nunca se crea).
   const declaredWidth = tablix.child('Width');
   const declaredHeight = tablix.child('Height');
   if (declaredWidth) declaredWidth.setText(formatLength(sum(nextColumns)));
   if (declaredHeight) declaredHeight.setText(formatLength(sum(nextRows)));
 
-  // 4) El contenido declarado de las celdas sigue a su celda (ancho y alto).
   syncAllCellContents(tablix, columns, rows);
   syncHeaderContents(tablix, 'column', columns, 'Width');
   syncHeaderContents(tablix, 'row', rows, 'Height');
 
   return right({
     applied: [{ id: command.id, values: {} }],
-    // La rejilla no viaja en `applied`: el front refresca con la proyección.
     snapshotOut: true,
   });
 }
 
-/* ------------------------------- helpers -------------------------------- */
-
 const ZERO: Length = { value: 0, unit: 'cm' };
 
-/**
- * Primer hijo de `CellContents` que no es span ni `Height`: el report item de
- * la celda (mismo criterio que la proyección).
- */
 function contentOf(holder: RdlcNode | undefined): RdlcNode | undefined {
   return holder
     ?.child('CellContents')
@@ -147,11 +116,6 @@ function contentOf(holder: RdlcNode | undefined): RdlcNode | undefined {
     .find((child) => !['ColSpan', 'RowSpan', 'Height'].includes(child.tagName));
 }
 
-/**
- * Ajusta el ancho/alto **declarado** del contenido de una celda al de la celda
- * nueva. Los contenidos **sin** longitud declarada la heredan solos (forma
- * canónica de BC): no se inventan etiquetas.
- */
 function syncContentLength(
   holder: RdlcNode | undefined,
   tag: 'Width' | 'Height',
@@ -163,7 +127,6 @@ function syncContentLength(
   tagNode.setText(nextText);
 }
 
-/** Suma de las longitudes de un tramo de columnas/filas (ya escritas). */
 function spanSum(nodes: RdlcNode[], start: number, span: number, tag: 'Width' | 'Height'): Length {
   let total = 0;
   for (let index = start; index < Math.min(start + span, nodes.length); index += 1) {
@@ -172,7 +135,6 @@ function spanSum(nodes: RdlcNode[], start: number, span: number, tag: 'Width' | 
   return fromCm(total);
 }
 
-/** Contenido declarado de las celdas que cubren la columna: al nuevo ancho. */
 function syncColumnContents(tablix: RdlcNode, column: number, columns: RdlcNode[]): void {
   for (const row of tablixRows(tablix)) {
     for (const { cell, col, colSpan, placeholder } of positionedCells(row, columns.length)) {
@@ -182,7 +144,6 @@ function syncColumnContents(tablix: RdlcNode, column: number, columns: RdlcNode[
   }
 }
 
-/** Contenido declarado de las celdas que cubren la fila: al nuevo alto. */
 function syncRowContents(tablix: RdlcNode, row: number, rows: RdlcNode[]): void {
   tablixRows(tablix).forEach((rowNode, rowIndex) => {
     for (const { cell, rowSpan } of positionedCells(rowNode)) {
@@ -192,7 +153,6 @@ function syncRowContents(tablix: RdlcNode, row: number, rows: RdlcNode[]): void 
   });
 }
 
-/** Todas las celdas del body, ancho y alto (redimensionado de la tabla entera). */
 function syncAllCellContents(tablix: RdlcNode, columns: RdlcNode[], rows: RdlcNode[]): void {
   tablixRows(tablix).forEach((rowNode, rowIndex) => {
     for (const { cell, col, colSpan, rowSpan, placeholder } of positionedCells(
@@ -206,12 +166,6 @@ function syncAllCellContents(tablix: RdlcNode, columns: RdlcNode[], rows: RdlcNo
   });
 }
 
-/**
- * Cabeceras del Tablix: el ancho (jerarquía de columnas) o alto (jerarquía de
- * filas) **declarado** de su contenido es el tramo de rejilla que cubre el
- * miembro; el otro eje lo manda el `Size` de la banda y no cambia al
- * redimensionar la rejilla del body.
- */
 function syncHeaderContents(
   tablix: RdlcNode,
   axis: 'row' | 'column',
@@ -237,18 +191,12 @@ function syncHeaderContents(
   walk(root);
 }
 
-/** true si hay que escribir el tag (cambia el valor, o no existe y no es 0). */
 function needsWrite(current: Length | undefined, next: Length): boolean {
   const nextCm = toCm(next);
   if (!current) return Math.abs(nextCm) > 1e-9;
   return Math.abs(toCm(current) - nextCm) > 1e-9;
 }
 
-/**
- * Reparte `target` entre las longitudes actuales en proporción a su tamaño (si
- * todas son 0, a partes iguales). La última absorbe el redondeo para que la suma
- * sea exactamente `target`.
- */
 export function scaleToSum(lengths: Length[], target: Length): Length[] {
   if (lengths.length === 0) return [];
 
@@ -257,7 +205,7 @@ export function scaleToSum(lengths: Length[], target: Length): Length[] {
   const total = currentCm.reduce((acc, value) => acc + value, 0);
 
   const scaled = lengths.map((_, index) => {
-    if (index === lengths.length - 1) return fromCm(0); // se ajusta abajo
+    if (index === lengths.length - 1) return fromCm(0);
     const share = total > 0 ? (currentCm[index]! / total) * targetCm : targetCm / lengths.length;
     return fromCm(Math.max(share, MIN_CM));
   });

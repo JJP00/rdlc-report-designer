@@ -128,7 +128,6 @@ describe('TabStrip', () => {
 
   describe('arrastre', () => {
     const transfer = () => ({ setData: vi.fn(), effectAllowed: '', dropEffect: '' });
-    /** Cada caja mide 100 px: la mitad está en 50. */
     const stubRects = () => {
       for (const index of [0, 1, 2]) {
         boxOf(index).getBoundingClientRect = () => ({ left: 0, width: 100 }) as DOMRect;
@@ -202,7 +201,6 @@ describe('TabStrip', () => {
     const open = (index: number) => fireEvent.contextMenu(tabAt(index));
     const item = (name: string) =>
       screen.getByRole('menuitem', {
-        // «Cerrar» lleva su atajo pegado al nombre accesible.
         name: (accessible) => accessible.replace('Ctrl+W', '').trim() === name,
       });
     const disabled = (name: string) => item(name).getAttribute('aria-disabled') === 'true';

@@ -135,7 +135,6 @@ describe('teclado del árbol: casos límite', () => {
     kind: 'region',
     children,
   });
-  // a (expandido: b) · c
   const nodes = [node('a', node('b')), node('c')];
   const rows: FlatNode[] = flattenVisible(nodes, new Set());
 
@@ -199,7 +198,6 @@ describe('rejilla con celdas fusionadas', () => {
     segments.map((segment) => [segment.fixed, segment.from, segment.to]);
 
   it('una fusión en medio parte la línea en dos tramos', () => {
-    // 3×3 con la fila central fusionada en sus dos primeras columnas.
     const grid = tablixGrid(
       table('t', [
         { height: cm(1), cells: [empty, empty, empty] },

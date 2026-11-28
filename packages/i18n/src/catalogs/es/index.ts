@@ -1,8 +1,3 @@
-/**
- * Catálogo ES. La compilación garantiza (vía `satisfies`) que tiene **todas**
- * las claves del catálogo fuente; `parity.spec.ts` añade las comprobaciones de
- * claves sobrantes, valores vacíos e interpolación real.
- */
 import type { CatalogShape } from '../../catalog.js';
 import type { EnCatalog } from '../en/index.js';
 import { app } from './app.js';

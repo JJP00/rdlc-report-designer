@@ -5,11 +5,6 @@ import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js'
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * `setText`: edita el `<Value>` de un TextRun. El camino feliz sobre el corpus
- * está en `commands.spec.ts`; aquí, los rechazos y los valores vacíos.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 function open(inner: string) {
@@ -57,14 +52,6 @@ describe('setText · valores vacíos', () => {
   });
 });
 
-/*
- * Regresión (PÉRDIDA DE DATOS), antes del arreglo: `TrueFormatNode.setText`
- * (src/infrastructure/rdlc/trueformat/TrueFormatDocument.ts) añade el texto a
- * un elemento autocerrado sin quitarle `selfClosing`. El comando responde con
- * éxito, `text()` devuelve el valor nuevo y el documento queda dirty, pero al
- * serializar sigue saliendo `<Value />`: lo editado no se guarda. BC escribe
- * `<Value />` en los textbox vacíos (hay muchos en el corpus).
- */
 describe('regresión: escribir texto en un elemento autocerrado se pierde al serializar', () => {
   it.each<[string, string, RdlcCommand, string]>([
     [
@@ -89,8 +76,6 @@ describe('regresión: escribir texto en un elemento autocerrado se pierde al ser
 });
 
 describe('setText · lectura de entidades y CDATA', () => {
-  // El undo byte-exacto no basta para comprobar esto: restaura los bytes aunque
-  // el valor se lea mal.
   it.each([
     ['con nombre', '&quot;a&quot; &amp; &lt;b&gt; &apos;', '"a" & <b> \''],
     ['numérica decimal', 'Caf&#233;', 'Café'],
@@ -130,10 +115,6 @@ describe('setText · lectura de entidades y CDATA', () => {
   });
 });
 
-/*
- * Regresión: el inverso guardaba el texto interpretado y lo volvía a escapar
- * (`&quot;` volvía como `"`; `&#233;`, sin decodificar, como `&amp;#233;`).
- */
 describe('regresión: el undo restaura textos con entidades XML', () => {
   it.each([
     ['&quot;', '=&quot;Total&quot;'],

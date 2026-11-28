@@ -19,23 +19,11 @@ import { TextDocumentField } from './TextDocumentField';
 import { useTextDraft } from './useTextDraft';
 
 export interface TextEditorDialogProps {
-  /** Textbox a editar; `undefined` = diálogo cerrado. */
   item: TextboxDto | undefined;
   onOpenChange: (open: boolean) => void;
-  /** Aplica los párrafos en un solo comando (`setParagraphs`). */
   onApply: (id: string, paragraphs: ParagraphDto[]) => void;
 }
 
-/**
- * Editor de texto del Textbox: un **textarea** con el documento (un párrafo por
- * línea y las expresiones entre marcadores `⟨=…⟩`, resaltados) y, debajo, el
- * bloque del párrafo en el que está el cursor: su alineación, sus acciones y
- * sus runs con su formato. El borrador se monta **al abrir** y se aplica de una
- * vez (`setParagraphs`, un solo undo).
- *
- * El marco es el estándar redimensionable (BUG-63): `ResizableDialogContent` +
- * `DialogBody`, con la cabecera y el pie fijos y el scroll en el cuerpo.
- */
 export function TextEditorDialog({
   item,
   onOpenChange,
@@ -45,8 +33,6 @@ export function TextEditorDialog({
     <Dialog open={item !== undefined} onOpenChange={onOpenChange}>
       <ResizableDialogContent
         className="max-h-[90vh] w-full max-w-4xl gap-0 p-0 sm:max-w-4xl"
-        // El foco entra en el texto (no en el primer botón): es lo que se viene
-        // a editar. El caret queda al inicio, en el párrafo 1 (el activo).
         onOpenAutoFocus={(event) => {
           const root = event.currentTarget instanceof HTMLElement ? event.currentTarget : document;
           const area = root.querySelector<HTMLTextAreaElement>('textarea[data-rdlc-text-document]');
@@ -87,8 +73,6 @@ function TextEditorBody({
   const runCount = paragraphs.reduce((acc, paragraph) => acc + paragraph.runs.length, 0);
 
   return (
-    // `contents`: el contenedor no existe para el layout (cabecera, cuerpo y pie
-    // siguen siendo hijos directos del marco flex); solo recoge las teclas.
     <div className="contents" onKeyDownCapture={onUndoRedoKey}>
       <DialogHeader className="shrink-0 border-b px-4 py-3 pr-12">
         <div className="flex items-center justify-between gap-3">
@@ -109,9 +93,6 @@ function TextEditorBody({
       <DialogBody
         className="flex flex-col gap-3 p-4"
         onKeyDown={(event) => {
-          // Ctrl+Intro = Aplicar, como en el diálogo de expresiones (el textarea
-          // necesita Enter para párrafos). Dentro de un editor Monaco manda su
-          // commit: aplicar aquí usaría un borrador de párrafos aún sin él.
           if (!(event.ctrlKey || event.metaKey) || event.key !== 'Enter') return;
           const target = event.target;
           if (target instanceof Element && target.closest('.monaco-editor')) return;

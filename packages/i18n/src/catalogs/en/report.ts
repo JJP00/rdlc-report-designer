@@ -1,10 +1,3 @@
-/**
- * Propiedades del informe: configuración de página, código VB y variables
- * (barrido i18n: módulo «panels-image-report»).
- *
- * Los presets de papel (`A4`, `Letter`…), las unidades (`cm`) y los atajos no
- * se traducen; `{name}` es el nombre del informe o de la banda (encabezado/pie).
- */
 export const report = {
   properties: {
     title: 'Report properties',

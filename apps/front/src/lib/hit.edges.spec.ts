@@ -41,7 +41,6 @@ describe('bordes de un item', () => {
 });
 
 describe('anillo del borde del Tablix', () => {
-  // En el origen: las coordenadas relativas son las del punto, sin redondeos.
   const table: TablixDto = {
     ...box('t', 0, 0, 5, 2),
     kind: 'tablix',
@@ -115,7 +114,6 @@ describe('anillo del borde del Tablix', () => {
 });
 
 describe('cabeceras y esquina', () => {
-  // Banda de columna (alto 1) y de fila (ancho 2): la rejilla empieza en (2, 1).
   const table: TablixDto = {
     ...box('t', 10, 20, 11, 3),
     kind: 'tablix',

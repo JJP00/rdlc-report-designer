@@ -1,14 +1,3 @@
-/**
- * Utilidades de las capturas y GIF del README (ver `../readme-media.mjs`).
- *
- * - `launch`: la app real (build `--mode e2e`) con **copias** del corpus, a W×H,
- *   con un cursor dibujado (el ratón de Playwright no se ve en las capturas), un
- *   rótulo de teclas y la ruta temporal enmascarada en todo momento.
- * - `record`: graba con el screencast de Chromium (un PNG por cambio, con su
- *   hora), remuestrea a 25 fps como máximo y codifica el GIF con ffmpeg.
- * - Gestos (`moveTo`, `click`, `clickLocator`, `clickItem`, `press`, `type`):
- *   mueven el cursor suavemente para que el GIF se pueda seguir.
- */
 import { _electron as electron } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -24,14 +13,10 @@ export const W = 1440;
 export const H = 900;
 export const INVOICE = 'SalesInvoiceESP.rdlc';
 export const THREE_TABS = [INVOICE, 'SalesShipment.rdlc', 'BTCLoadingOrder.rdlc'];
-/** Ms entre teclas al escribir. */
 export const TYPE_DELAY = 90;
-/** Ms que el GIF se queda en el último fotograma antes de repetir. */
 export const HOLD_MS = 2000;
-/** Intervalo mínimo entre fotogramas del GIF (25 fps). */
 const FRAME_S = 0.04;
 
-/** Lanza la app con copias de `files` (la primera activa) a W×H. */
 export async function launch(files, outDir) {
   const workspace = join(
     tmpdir(),
@@ -71,7 +56,6 @@ export async function launch(files, outDir) {
   return ctx;
 }
 
-/** Abre una ruta en otra pestaña por Fichero → Abrir… (diálogo nativo sustituido). */
 async function openViaToolbar(ctx, path) {
   await ctx.app.evaluate(({ dialog }, p) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
@@ -81,20 +65,11 @@ async function openViaToolbar(ctx, path) {
   await ctx.page.waitForTimeout(1200);
 }
 
-/**
- * Cierra sin preguntar: con cambios sin guardar `app.close()` se queda esperando
- * al diálogo de la app; `app.exit()` de Electron sale sin pasar por él.
- */
 export async function close(ctx) {
   await ctx.app.evaluate(({ app }) => app.exit(0)).catch(() => undefined);
   await ctx.app.close().catch(() => undefined);
 }
 
-/**
- * Sustituye la ruta temporal de los informes por `C:\reports` en textos y
- * `title`, ahora y en cada cambio del DOM (antes de pintar: el observador corre
- * como microtarea). La ruta lleva el usuario de la máquina.
- */
 async function installPathMask(page, prefix) {
   await page.evaluate((reportsDir) => {
     const variants = [reportsDir, reportsDir.replace(/\\/g, '/')];
@@ -132,10 +107,6 @@ async function installPathMask(page, prefix) {
   }, prefix);
 }
 
-/**
- * Capa por encima de todo (fuera de `body`, sin eventos): un cursor que sigue
- * al ratón, una onda en cada clic y el rótulo de teclas (`window.__readmeKeys`).
- */
 async function installOverlay(page) {
   await page.evaluate(() => {
     if (document.getElementById('__readme-overlay')) return;
@@ -179,7 +150,6 @@ async function installOverlay(page) {
             ],
             { duration: 450, easing: 'ease-out' },
           )
-          // También si la animación se cancela.
           .finished.then(
             () => ring.remove(),
             () => ring.remove(),
@@ -220,18 +190,14 @@ async function installOverlay(page) {
   });
 }
 
-// ─── Gestos ──────────────────────────────────────────────────────────────────
-
 export const pause = (ctx, ms) => ctx.page.waitForTimeout(ms);
 
-/** Enseña u oculta el cursor dibujado (aparece al siguiente movimiento). */
 export async function setCursor(ctx, show) {
   await ctx.page.evaluate((value) => window.__readmeCursor(value), show);
 }
 
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-/** Lleva el cursor a (x, y) con una curva suave (`duration` ms). */
 export async function moveTo(ctx, x, y, { duration = 450 } = {}) {
   const from = ctx.cursor;
   const steps = Math.max(6, Math.round(duration / 16));
@@ -243,7 +209,6 @@ export async function moveTo(ctx, x, y, { duration = 450 } = {}) {
   ctx.cursor = { x, y };
 }
 
-/** Mueve el cursor a (x, y) y hace clic (`count: 2` = doble clic). */
 export async function click(ctx, x, y, { duration, count = 1 } = {}) {
   await moveTo(ctx, x, y, { duration });
   await ctx.page.waitForTimeout(140);
@@ -256,7 +221,6 @@ export async function click(ctx, x, y, { duration, count = 1 } = {}) {
   await ctx.page.waitForTimeout(250);
 }
 
-/** Clic (moviendo el cursor) en un punto de un locator de Playwright (`fx`, `fy` ∈ 0..1). */
 export async function clickLocator(ctx, locator, { fx = 0.5, fy = 0.5, ...options } = {}) {
   await locator.scrollIntoViewIfNeeded();
   const box = await locator.boundingBox();
@@ -264,7 +228,6 @@ export async function clickLocator(ctx, locator, { fx = 0.5, fy = 0.5, ...option
   await click(ctx, box.x + box.width * fx, box.y + box.height * fy, options);
 }
 
-/** Rectángulo de pantalla de un nodo Konva por id (`null` si no está). */
 export async function nodeRect(page, id) {
   return page.evaluate((nodeId) => {
     const stage = window.__rdlcStage;
@@ -282,14 +245,12 @@ export async function nodeRect(page, id) {
   }, id);
 }
 
-/** Clic (moviendo el cursor) en un item del lienzo. */
 export async function clickItem(ctx, id, { fx = 0.5, ...options } = {}) {
   const rect = await nodeRect(ctx.page, id);
   if (!rect) throw new Error(`no hay nodo ${id} en el lienzo`);
   await click(ctx, rect.x + rect.width * fx, rect.y + rect.height / 2, options);
 }
 
-/** `Control+k` → `Ctrl + K`. */
 function keyLabel(key) {
   const names = { Control: 'Ctrl', Meta: 'Win', ArrowDown: '↓', ArrowUp: '↑', Enter: 'Enter' };
   return key
@@ -298,10 +259,6 @@ function keyLabel(key) {
     .join(' + ');
 }
 
-/**
- * Pulsa una tecla. Con `show` (por defecto en atajos con modificador) la
- * enseña en el rótulo; `show: 'texto'` enseña ese texto.
- */
 export async function press(ctx, key, { show = /[+]/.test(key), after = 250 } = {}) {
   if (show) {
     await ctx.page.evaluate(
@@ -314,14 +271,10 @@ export async function press(ctx, key, { show = /[+]/.test(key), after = 250 } = 
   await ctx.page.waitForTimeout(after);
 }
 
-/** Escribe como una persona (`TYPE_DELAY` ms por tecla). */
 export async function type(ctx, text, { delay = TYPE_DELAY } = {}) {
   await ctx.page.keyboard.type(text, { delay });
 }
 
-// ─── Capturas ────────────────────────────────────────────────────────────────
-
-/** Recorte que envuelve varias cajas con un margen, sin salirse de la ventana. */
 export function around(boxes, pad) {
   const x0 = Math.max(0, Math.min(...boxes.map((box) => box.x)) - pad);
   const y0 = Math.max(0, Math.min(...boxes.map((box) => box.y)) - pad);
@@ -330,7 +283,6 @@ export function around(boxes, pad) {
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
-/** PNG estático (sin cursor ni rótulo). */
 export async function shot(ctx, name, clip) {
   await ctx.page.evaluate(() => window.__readmeOverlay(false));
   await ctx.page.waitForTimeout(150);
@@ -338,13 +290,6 @@ export async function shot(ctx, name, clip) {
   await ctx.page.evaluate(() => window.__readmeOverlay(true));
 }
 
-/**
- * Graba `fn` y guarda `<name>.gif` recortado a `clip` (px de ventana) y escalado
- * a `width` (por defecto el ancho del recorte, como mucho 960). El rótulo de
- * teclas se coloca abajo en el centro del recorte (o en `keysAt`). El cursor
- * empieza en `cursorAt` (o donde quedó); `cursor: false` lo oculta en escenas
- * solo de teclado (`setCursor(ctx, true)` lo vuelve a enseñar a mitad).
- */
 export async function record(
   ctx,
   name,
@@ -372,7 +317,6 @@ export async function record(
   await cdp.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
   await page.waitForTimeout(lead);
   await fn();
-  // El último fotograma se repite `hold` ms: sin rótulo a medio desvanecer.
   await page.evaluate(() => window.__readmeKeysHide());
   await page.waitForTimeout(500);
   await cdp.send('Page.stopScreencast');
@@ -400,11 +344,6 @@ function normalizeClip(clip) {
   };
 }
 
-/**
- * Remuestrea a una rejilla de 40 ms (en cada hueco, el último fotograma
- * recibido), junta los huecos iguales en un fotograma más largo y pasa la lista
- * a ffmpeg (concat con duraciones → recorte → escala → paleta propia → GIF).
- */
 function encodeGif(frames, out, clip, width, hold) {
   const dir = mkdtempSync(join(tmpdir(), 'rdlc-gif-'));
   try {
@@ -418,7 +357,6 @@ function encodeGif(frames, out, clip, width, hold) {
     }
     slots.at(-1).duration += hold / 1000;
 
-    // Fotogramas en px de dispositivo: el recorte se escala con ellos.
     const first = Buffer.from(frames[0].data, 'base64');
     const scale = first.readUInt32BE(16) / W;
     const lines = [];
@@ -427,7 +365,7 @@ function encodeGif(frames, out, clip, width, hold) {
       writeFileSync(join(dir, file), Buffer.from(frames[slot.index].data, 'base64'));
       lines.push(`file '${file}'`, `duration ${slot.duration.toFixed(3)}`);
     }
-    lines.push(lines.at(-2)); // concat: la última duración solo cuenta si se repite el fichero
+    lines.push(lines.at(-2));
     writeFileSync(join(dir, 'list.txt'), `${lines.join('\n')}\n`);
 
     const crop = [clip.width, clip.height, clip.x, clip.y]

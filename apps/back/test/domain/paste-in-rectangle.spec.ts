@@ -11,12 +11,6 @@ import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { corpusByName } from '../golden/fixtures.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 
-/**
- * Pegar dentro de un rectángulo: los clones conservan el `Top`/`Left` de su
- * origen, así que se desplazan (como grupo) para quedar dentro de él; si no
- * caben, a su esquina. Sin tamaño declarado en el rectángulo no se toca nada.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 const XML = `<?xml version="1.0" encoding="utf-8"?>
@@ -48,7 +42,6 @@ function source(ctx: CommandContext, name: string): RdlcNode {
   return ctx.index.get(name)!.clone();
 }
 
-/** Clones pegados en el rectángulo `container` (el índice no se refresca en el dominio). */
 function pasted(ctx: CommandContext, container: string): RdlcNode[] {
   return ctx.index.get(container)!.child('ReportItems')!.children();
 }
@@ -68,7 +61,6 @@ describe('pegar dentro de un rectángulo', () => {
     });
     expect(result.isRight()).toBe(true);
     const { top, left } = pos(pasted(ctx, 'Box')[0]!);
-    // 0,5 × 0,3 cm en un rectángulo de 4 × 3 cm: pegado a la esquina inferior derecha.
     expect(left).toBeCloseTo(4 - 0.5, 6);
     expect(top).toBeCloseTo(3 - 0.3, 6);
   });
@@ -110,12 +102,10 @@ describe('pegar dentro de un rectángulo', () => {
     const [firstNode, secondNode] = pasted(ctx, 'Box');
     const first = pos(firstNode!);
     const second = pos(secondNode!);
-    // Mismo desfase que en origen (1 cm abajo y a la derecha) y todo dentro de 4 × 3 cm.
     expect(second.top - first.top).toBeCloseTo(1, 6);
     expect(second.left - first.left).toBeCloseTo(1, 6);
     expect(second.left + 0.5).toBeCloseTo(4, 6);
     expect(second.top + 0.3).toBeCloseTo(3, 6);
-    // La geometría que se devuelve al front es la ya ajustada.
     const applied = result.isRight() ? result.value.applied! : [];
     expect(applied.map((entry) => entry.id)).toEqual(ids);
   });
@@ -147,7 +137,6 @@ describe('pegar dentro de un rectángulo', () => {
   });
 });
 
-/** Clon de `Inside` (1 × 1 cm) con la geometría que se indique (y solo esa). */
 function shaped(ctx: CommandContext, geometry: Record<string, string>): RdlcNode {
   const node = source(ctx, 'Inside');
   for (const tag of ['Top', 'Left', 'Height', 'Width']) node.child(tag)?.remove();
@@ -167,7 +156,6 @@ function geometryOf(node: RdlcNode): Record<string, string> {
 }
 
 describe('pegar dentro de un rectángulo · ajuste por eje', () => {
-  // `Box` mide 4 × 3 cm.
   const unit = { Height: '1cm', Width: '1cm' };
 
   function pasteShaped(
@@ -216,7 +204,6 @@ describe('pegar dentro de un rectángulo · ajuste por eje', () => {
   });
 
   it('un clon pegado al borde inferior no se reescribe (conserva sus unidades)', () => {
-    // 29 mm + 1 mm = 3 cm justos, aunque en coma flotante no salga exacto.
     const flush = { Top: '29mm', Left: '0cm', Height: '1mm', Width: '1cm' };
 
     expect(geometryOf(pasteShaped(flush).node)).toEqual(flush);
@@ -252,7 +239,6 @@ describe('pegar dentro de un rectángulo · ajuste por eje', () => {
       { top: 4, left: 5 },
     ]);
     const cm = (value: number): { value: number; unit: 'cm' } => ({ value, unit: 'cm' });
-    // El front recibe la geometría final de cada clon, no la previa al ajuste.
     expect(result.value.applied?.map((entry) => entry.values)).toEqual([
       { top: cm(0), left: cm(0), width: cm(1), height: cm(1) },
       { top: cm(4), left: cm(5), width: cm(1), height: cm(1) },
@@ -261,7 +247,6 @@ describe('pegar dentro de un rectángulo · ajuste por eje', () => {
 });
 
 describe('pegar · contenedor que hay que crear', () => {
-  // `Huge` (9 × 9 cm) no tiene `<ReportItems>`.
   const HUGE = { kind: 'rectangle', id: 'Huge' } as const;
 
   it('el undo de un pegado quita también el <ReportItems> creado', () => {
@@ -295,7 +280,6 @@ describe('pegar · contenedor que hay que crear', () => {
     expect(result.value.applied?.map((entry) => entry.id)).toEqual(result.value.createdIds);
     const container = ctx.index.get('Huge')!.child('ReportItems')!;
     expect(container.children().map((child) => child.tagName)).toEqual(['Rectangle', 'Rectangle']);
-    // Se desplazan juntos lo justo (aquí, solo en horizontal).
     expect(pasted(ctx, 'Huge').map(pos)).toEqual([
       { top: 6.7, left: 7.5 },
       { top: 7.7, left: 8.5 },

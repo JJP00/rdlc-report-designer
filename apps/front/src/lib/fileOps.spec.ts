@@ -43,7 +43,7 @@ describe('createSessionOps (guarda por sesión)', () => {
       return true;
     });
     expect(order).toEqual(['1-start']);
-    first.resolve(false); // aunque la primera falle, la segunda se ejecuta
+    first.resolve(false);
     await expect(p1).resolves.toBe(false);
     await expect(p2).resolves.toBe(true);
     expect(order).toEqual(['1-start', '1-end', '2']);

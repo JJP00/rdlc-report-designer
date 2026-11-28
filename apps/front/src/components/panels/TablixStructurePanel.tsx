@@ -31,16 +31,6 @@ import { cn } from '@/lib/utils';
 import { ExpressionDialog } from './ExpressionDialog';
 import { MemberVisibilityControl } from './MemberVisibilityControl';
 
-/**
- * Panel de estructura del Tablix (F2 parte 3): árbol de filas y columnas
- * (grupos + hojas), selección de celda, añadir/quitar filas/columnas y la
- * gestión de grupos (F2.b): agrupar una fila, editar/ver la expresión del grupo
- * y quitar el grupo sin perder filas.
- *
- * Un **grupo hoja** (sin hijos) es la propia fila que se repite: se pinta con
- * el icono de capas (no `↳`) y su fila se puede seleccionar como cualquier hoja.
- */
-
 export interface TablixStructurePanelProps {
   tablix: TablixDto;
   selectedCell: SelectedCell | null;
@@ -49,29 +39,19 @@ export interface TablixStructurePanelProps {
   onDeleteRow: (row: number) => void;
   onAddColumn: (column: number) => void;
   onDeleteColumn: (column: number) => void;
-  /** Visibilidad de una fila/columna/grupo (`path` de la proyección). */
   onSetMemberVisibility: (
     axis: 'row' | 'column',
     path: number[],
     hidden: boolean | string | null,
   ) => void;
-  /** Abre «Propiedades del grupo» (expresiones, saltos, ordenación, visibilidad). */
   onOpenGroupProperties: (axis: 'row' | 'column', member: TablixMemberDto) => void;
-  /** Añade una fila contigua al grupo (extiende su rango de hojas). */
   onAddRowToGroup: (row: number, groupPath: number[]) => void;
-  /** F3 · Matrix: añade una columna contigua al grupo (espejo de la fila). */
   onAddColumnToGroup: (column: number, groupPath: number[]) => void;
-  /** Envuelve la fila en un grupo nuevo con esa expresión. */
   onAddRowGroup: (row: number, expression: string) => void;
-  /** F3 · Matrix: envuelve la columna en un grupo nuevo con esa expresión. */
   onAddColumnGroup: (column: number, expression: string) => void;
-  /** Quita el grupo: las filas que cuelgan se quedan como filas estáticas. */
   onDeleteGroup: (axis: 'row' | 'column', path: number[]) => void;
-  /** Abre el diálogo de filtros del Tablix (`Filters > Filter`). */
   onOpenFilters: () => void;
-  /** Fija el alto de una fila de la rejilla (el contenido sigue a la celda). */
   onResizeRow: (row: number, height: Length) => void;
-  /** Fija el ancho de una columna de la rejilla (el contenido sigue a la celda). */
   onResizeColumn: (column: number, width: Length) => void;
 }
 
@@ -95,14 +75,12 @@ export function TablixStructurePanel({
   onResizeColumn,
 }: TablixStructurePanelProps): ReactNode {
   const t = useT();
-  // Vista previa de la rejilla al arrastrar el tamaño de una fila/columna.
   const previewTrack = useTablixTrackPreview(tablix.id);
   const rows = tablixRowsTree(tablix);
   const columns = tablixColumnsTree(tablix);
   const selectedRow = selectedCell?.id === tablix.id ? selectedCell.row : null;
   const selectedColumn = selectedCell?.id === tablix.id ? selectedCell.col : null;
 
-  // La columna/fila activa se mantiene al cambiar de eje (con clamp).
   const activeRow = selectedRow ?? 0;
   const activeColumn = selectedColumn ?? 0;
 
@@ -221,10 +199,8 @@ interface StructureSectionProps {
   deleteLabel: (index: number) => string;
   selectLabel: (index: number) => string;
   addAtEndLabel: string;
-  /** Longitud declarada de la hoja (alto de fila / ancho de columna). */
   sizeOf?: (entry: TablixTreeEntry) => Length | undefined;
   onResizeSize: (index: number, next: Length) => void;
-  /** Vista previa del tamaño al arrastrar (`null` = revertir). */
   onPreviewSize: (index: number, next: Length | null) => void;
 }
 
@@ -298,7 +274,6 @@ function StructureSection({
   );
 }
 
-/** Etiqueta del miembro para títulos y `aria-label`: «fila 2», «grupo …». */
 function memberLabel(t: Translator['t'], entry: TablixTreeEntry, axis: 'row' | 'column'): string {
   if (entry.index !== undefined) {
     return axis === 'row'
@@ -316,14 +291,11 @@ interface StructureRowProps {
   axis: 'row' | 'column';
   selected: boolean;
   canDelete: boolean;
-  /** Total de hojas del eje (filas o columnas), para saber los bordes. */
   total: number;
-  /** Longitud declarada de la hoja (alto de fila / ancho de columna). */
   size?: Length;
   onSelect: (index: number) => void;
   onDelete: (index: number) => void;
   onSetHidden: (axis: 'row' | 'column', path: number[], hidden: boolean | string | null) => void;
-  /** Abre «Propiedades del grupo» del miembro indicado. */
   onOpenGroupProperties: (axis: 'row' | 'column', member: TablixMemberDto) => void;
   onAddRowToGroup: (row: number, groupPath: number[]) => void;
   onAddColumnToGroup: (column: number, groupPath: number[]) => void;
@@ -336,7 +308,6 @@ interface StructureRowProps {
   selectLabel: (index: number) => string;
 }
 
-/** Fila del árbol: cabecera de grupo (no es una fila del body) u hoja. */
 function StructureRow(props: StructureRowProps): ReactNode {
   const { entry, axis, onOpenGroupProperties, onAddRowGroup, onAddColumnGroup } = props;
   const t = useT();
@@ -379,7 +350,6 @@ function StructureRow(props: StructureRowProps): ReactNode {
   );
 }
 
-/** Cabecera de grupo con hijos: expresión, total, visibilidad y acciones. */
 function GroupHeaderRow({
   entry,
   axis,
@@ -439,11 +409,6 @@ function GroupHeaderRow({
   );
 }
 
-/**
- * Extiende el grupo con la hoja (fila/columna) contigua por arriba/izquierda o
- * abajo/derecha: la vecina pasa a ser su primera/última hoja, sin cambiar el
- * body (F2.b para filas, F3 para columnas).
- */
 function AddAdjacentLeaves({
   entry,
   axis,
@@ -490,7 +455,6 @@ function AddAdjacentLeaves({
   );
 }
 
-/** Hoja del árbol: fila estática o grupo hoja (la fila que se repite). */
 function LeafRow({
   entry,
   icon,
@@ -546,7 +510,6 @@ function LeafRow({
         {entry.total !== 'none' ? <TotalBadge total={entry.total} /> : null}
       </button>
 
-      {/* Tamaño de la hoja (cm): al aplicarlo el contenido de la celda la sigue. */}
       {size ? (
         <SizeEditor
           value={size}
@@ -596,7 +559,6 @@ function LeafRow({
   );
 }
 
-/** Icono + texto de una hoja (el grupo hoja se pinta con capas, no con `↳`). */
 function LeafIdentity({
   entry,
   index,
@@ -637,7 +599,6 @@ function TotalBadge({ total }: { total: 'before' | 'after' }): ReactNode {
   );
 }
 
-/** Botón de un grupo hoja: abrir sus propiedades o quitar el grupo. */
 function LeafGroupActions({
   entry,
   axis,
@@ -681,7 +642,6 @@ function LeafGroupActions({
   );
 }
 
-/** Botones de una hoja estática: agruparla (solo filas) y eliminarla. */
 function StaticRowActions({
   axis,
   index,
@@ -743,15 +703,6 @@ function AddGroupDialog({
   );
 }
 
-/**
- * Editor del tamaño de una fila/columna (en cm): el `NumberInput` estándar
- * (teclear, flechas ↑/↓ y arrastre con el cursor de redimensionado) aplicado
- * con la misma matemática que el redimensionado en el lienzo (mínimo y unidad
- * declarada). El contenido de la celda acompaña al tamaño.
- *
- * `label` y `title` llegan ya compuestos por el llamante (mensajes del catálogo
- * con el número de fila/columna): aquí no se concatenan frases.
- */
 function SizeEditor({
   value,
   axis,

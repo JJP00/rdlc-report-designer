@@ -6,12 +6,6 @@ import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * `duplicateItem` sobre un informe mínimo: nombres del clon (y de sus hijos),
- * `rd:DefaultName`, referencias internas, posición entre hermanos y rechazos.
- * El corpus real se cubre en `item-commands.spec.ts`.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 const cm = (value: number): { value: number; unit: 'cm' } => ({ value, unit: 'cm' });
@@ -32,7 +26,6 @@ function report(items: string): string {
   );
 }
 
-/** Rectángulo con referencias a sus propios hijos y a un item de fuera. */
 const PANEL =
   '<Rectangle Name="Panel"><ReportItems>' +
   textbox(
@@ -135,9 +128,6 @@ describe('duplicateItem · el clon de un contenedor', () => {
     expect(adapter.serialize(doc)).toBe(XML);
   });
 
-  // Regresión (antes del arreglo): el filtro previo busca `ReportItems!` respetando mayúsculas (la
-  // sustitución no, y VB tampoco distingue): la referencia del clon sigue
-  // apuntando al original.
   it('reescribe también una referencia escrita en minúsculas', () => {
     const { ctx, doc } = open(
       XML.replace(/=ReportItems!Detalle.*?<\/Value>/, '=reportitems!Detalle.value</Value>'),
@@ -239,7 +229,6 @@ describe('clonado · casos límite', () => {
 
     expect(duplicate(ctx, 'A', 'Copia').isRight()).toBe(true);
 
-    // El original y la copia llevan el mismo texto, con sus entidades.
     expect(adapter.serialize(doc).split(`<Value>${value}</Value>`)).toHaveLength(3);
   });
 

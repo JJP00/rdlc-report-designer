@@ -1,11 +1,3 @@
-/**
- * Idioma efectivo del proceso main y traductor vigente.
- *
- * Orden de resolución (`docs/features/0005-i18n.md`): `RDLC_LOCALE` (dev/QA) →
- * preferencia guardada → idioma del SO → inglés. `set()` persiste la
- * preferencia y **cambia en caliente** el traductor de los diálogos nativos;
- * el renderer recibe el aviso por el resultado del canal `setLocale`.
- */
 import type { LocaleResult } from '@rdlc-designer/contracts';
 import {
   createTranslator,
@@ -29,18 +21,15 @@ export class LocaleRuntime {
     this.current = this.create();
   }
 
-  /** Lee la preferencia guardada; llamar antes de crear la ventana. */
   async init(): Promise<void> {
     this.saved = await this.preference.read();
     this.current = this.create();
   }
 
-  /** Traductor vigente (cambia en caliente con `set`). */
   get translator(): Translator {
     return this.current;
   }
 
-  /** Etiqueta del idioma efectivo (`en`, `es` o `qps-ploc` en desarrollo). */
   get locale(): string {
     return this.current.locale;
   }
@@ -55,7 +44,6 @@ export class LocaleRuntime {
     };
   }
 
-  /** Persiste la preferencia y aplica el idioma en caliente. */
   async set(locale: Locale): Promise<LocaleResult> {
     this.saved = locale;
     await this.preference.write(locale);

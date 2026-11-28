@@ -1,13 +1,3 @@
-/**
- * Fuentes disponibles en Business Central: las preinstaladas en el servidor y
- * las únicas que pueden usar los informes (Excel, Word y RDL). No se pueden
- * subir fuentes propias al entorno.
- *
- * Sección «Document fonts» de la documentación oficial:
- * https://learn.microsoft.com/en-us/dynamics365/business-central/ui-fonts
- *
- * Ordenadas alfabéticamente y sin duplicados.
- */
 export const BUSINESS_CENTRAL_FONT_FAMILIES: readonly string[] = [
   'Aharoni',
   'Aldhabi',
@@ -530,5 +520,4 @@ export const BUSINESS_CENTRAL_FONT_FAMILIES: readonly string[] = [
   'Yu Mincho Light',
 ];
 
-/** Fuente por defecto de un informe RDL cuando el estilo no declara ninguna. */
 export const DEFAULT_FONT_FAMILY = 'Arial';

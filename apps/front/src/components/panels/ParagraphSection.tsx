@@ -78,7 +78,6 @@ function AlignButtons({
   ));
 }
 
-/** Bloque del párrafo activo: su alineación, sus acciones y sus runs. */
 export function ParagraphSection({ draft }: { draft: TextDraft }): ReactNode {
   const t = useT();
   const { paragraphs, active, changeParagraphs, runListRef, valueEditorsRef } = draft;
@@ -180,7 +179,6 @@ export function ParagraphSection({ draft }: { draft: TextDraft }): ReactNode {
         ))}
       </div>
 
-      {/* Al final de la lista: el run nuevo aparece justo encima. */}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <Button
           variant="outline"

@@ -20,8 +20,6 @@ const cm = (value: number) => ({ value, unit: 'cm' as const });
 const box = (id: string) => ({ id, top: cm(0), left: cm(0), width: cm(1), height: cm(1) });
 
 describe('tabla de acciones', () => {
-  // Datos puros: la instantánea hace visible en revisión cualquier cambio de
-  // id, nombre, categoría, atajo o contexto.
   it('declara cada acción con su nombre, categoría, atajo y contexto', () => {
     expect(PALETTE_ACTIONS).toMatchSnapshot();
     expect(PALETTE_CATEGORY_KEYS).toMatchSnapshot();
@@ -108,7 +106,6 @@ describe('paletteRunner', () => {
         (...received: unknown[]) =>
           calls.push([name, received]),
     });
-    // El Proxy crea la función al leerla: el mapa del runner las lee todas.
     paletteRunner(handlers)(action);
     expect(calls).toEqual([[handler, args]]);
   });
@@ -222,7 +219,6 @@ describe('paletteElements: texto buscable', () => {
 
 describe('paletteFilter: puntuación', () => {
   it.each<[string, string, string[], number]>([
-    // valor, búsqueda, palabras clave, puntos
     ['guardar', '', [], 1],
     ['guardar', '   ', [], 1],
     ['guardar', 'guar', [], 1],

@@ -1,13 +1,3 @@
-/**
- * Runner del benchmark de lienzo (T3) sobre el **build de producción**.
- *
- *   pnpm --filter @rdlc-designer/back bench          # 972 textboxes ×3 pasadas
- *   node scripts/bench.mjs 5000 5                    # otro tamaño / pasadas
- *
- * Lanza Electron con `RDLC_BENCH` (la app carga `?bench=N` en el renderer),
- * repite la medición N veces (el "Repetir" de la página) y saca la **mediana**
- * de los fps p50, además del diagnóstico de nodos visibles/ocultos.
- */
 import { _electron as electron } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';

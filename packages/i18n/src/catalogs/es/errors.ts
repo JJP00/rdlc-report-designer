@@ -1,8 +1,3 @@
-/**
- * Errores del dominio (ES). Los mensajes son **byte a byte** los que la app
- * componía en el dominio antes del i18n; `xsdValidationFailed` usa ya plural
- * ICU real (`problema(s)` → `1 problema` / `N problemas`, guía de microcopy).
- */
 export const errors = {
   fallback: {
     E_INVALID_COMMAND: 'Comando no válido',
@@ -45,7 +40,6 @@ export const errors = {
     'El portapapeles contiene celdas de tabla: selecciona una celda para pegarlas',
   cellsNothingToCopy: 'Las celdas seleccionadas están vacías: no hay nada que copiar',
   pasteCellsNothingFits: 'Las celdas copiadas no caben en la tabla desde esa celda',
-  /* Comandos de documento: contenedores, nombres y opciones del item */
   scopeContainerMissing: 'No se encontró el contenedor del scope',
   nameTaken: "Ya existe un elemento o grupo con el nombre ''{name}''",
   itemHasNoContainer: "El elemento ''{id}'' no tiene contenedor",
@@ -62,21 +56,17 @@ export const errors = {
   tablixHasNoColumn: "El Tablix ''{id}'' no tiene la columna {column}",
   tablixHasNoRow: "El Tablix ''{id}'' no tiene la fila {row}",
   tablixIncomplete: "El elemento ''{id}'' no es un Tablix completo (rejilla + jerarquías)",
-  /* Texto (Textbox, párrafos y runs) */
   nameEmpty: 'El nombre no puede estar vacío',
   paragraphsMissing: "El Textbox ''{id}'' no tiene <Paragraphs>",
   paragraphsEmpty: 'El Textbox necesita al menos un párrafo',
   paragraphWithoutRuns: 'El párrafo {index} no tiene TextRuns: cada párrafo necesita al menos uno',
   runMissing: "El Textbox ''{id}'' no tiene el run [{p}][{r}]",
   styleUnsupported: 'setStyle no soporta todavía: {properties}',
-  /* Página y secciones */
   reportSectionMissing: 'El documento no tiene ReportSection',
   bodyMissing: 'El documento no tiene Body',
-  /* Visibilidad y filtros */
   visibilityExpressionEmpty: 'La expresión de visibilidad no puede estar vacía',
   filterExpressionEmpty: 'La expresión del filtro no puede estar vacía',
   filterValuesEmpty: 'Cada filtro necesita al menos un valor',
-  /* Grupos del Tablix */
   groupExpressionsMultiple:
     'El grupo tiene varias expresiones: edítalas desde «Propiedades del grupo»',
   groupExpressionEmpty: 'La expresión del grupo no puede estar vacía',
@@ -109,7 +99,6 @@ export const errors = {
   groupHeaderHasContent:
     'El grupo tiene una cabecera fuera de la rejilla con contenido: bórrala antes de quitar el grupo',
   rowNotInAGroup: 'La fila no está dentro de un grupo',
-  /* Estructura del Tablix: rejilla, borrado y fusión */
   rowCoveredByMergedCells:
     'Todas las columnas de esa posición están cubiertas por celdas fusionadas',
   tablixNeedsRow: 'No se puede dejar el Tablix sin filas',

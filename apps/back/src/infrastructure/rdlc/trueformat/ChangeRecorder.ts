@@ -4,11 +4,6 @@ import type {
   DocumentTransaction,
 } from '../../../domain/document/tree/RdlcNode.js';
 
-/**
- * Estado propio de un elemento: lo que una edición puede cambiar en él. Los hijos
- * elemento se guardan por referencia (cada uno registra sus cambios); el texto de
- * los `XmlText` se copia porque la librería los une modificándolos.
- */
 interface ElementState {
   children: XmlElement['children'];
   texts: [XmlText, string][];
@@ -40,17 +35,11 @@ function restore(el: XmlElement, state: ElementState): void {
   el.attrTrailingWs = state.attrTrailingWs;
 }
 
-/**
- * Registro de las ediciones del documento. Antes del primer cambio de cada
- * elemento se guarda cómo estaba: deshacer es devolver esos estados, así que el
- * resultado es byte-exacto sin que cada comando tenga que describir su inverso.
- */
 export class ChangeRecorder {
   private readonly open = new Set<Map<XmlElement, ElementState>>();
 
   constructor(private readonly onRestore: () => void) {}
 
-  /** Los nodos llaman aquí **antes** de modificar `el`. */
   beforeChange(el: XmlElement): void {
     for (const states of this.open) {
       if (!states.has(el)) states.set(el, capture(el));

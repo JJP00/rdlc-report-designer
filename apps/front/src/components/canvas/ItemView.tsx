@@ -22,12 +22,6 @@ import { intersectsBox, itemExtent, type VisibleRect } from './culling';
 import { PX_PER_CM, SNAP_CM, toPx } from './geometry';
 import { useTextEdit } from './textEditContext';
 
-/**
- * Item del lienzo: el nodo Konva de cada elemento (selección y drag) y su
- * contenido según el tipo (textbox, rectángulo, línea, imagen, tablix).
- */
-
-/** A partir de estos segmentos, la rejilla del Tablix se cachea (T3). */
 const GRID_CACHE_MIN_SEGMENTS = 120;
 
 interface MovableNode {
@@ -37,7 +31,6 @@ interface MovableNode {
   y(value: number): void;
 }
 
-/** Lo que reciben los contenidos con items anidados (rectángulo y Tablix). */
 interface NestedContentProps {
   onSelect?: (id: string | null, additive?: boolean) => void;
   onMoveTo?: (id: string, top: Length, left: Length, drop?: DropInfo) => void;
@@ -54,33 +47,23 @@ interface NodeGroupProps {
   itemId: string;
   x: number;
   y: number;
-  /** Culling (T3): false = el nodo no se pinta ni entra en el hit graph. */
   visible?: boolean;
-  /** Opacidad de pintado (los items con `Hidden = true` se atenúan). */
   opacity?: number;
   draggable?: boolean;
   onSelect?: (id: string | null, additive?: boolean) => void;
   onMoveTo?: (id: string, top: Length, left: Length, drop?: DropInfo) => void;
-  /** Límites del contenedor (px) y tamaño del item para no salir de él. */
   bounds?: { width: number; height: number };
   itemSize?: { width: number; height: number };
-  /** Shift+click amplía el rango y Ctrl+click añade celdas (sobre el contenido). */
   shiftCell?: { id: string; row: number; col: number } | null;
   onSelectCell?: (cell: SelectedCell, extend?: boolean, toggle?: boolean) => void;
-  /** Doble clic en un textbox: abre el editor de texto (como F2 o Enter). */
   onEditText?: () => void;
   children: ReactNode;
 }
 
-/**
- * Konva no filtra el botón: un click derecho también emite `click`. La
- * selección del menú contextual la decide el hit del `contextmenu` (DOM).
- */
 function isSecondaryClick(event: Konva.KonvaEventObject<MouseEvent | TouchEvent>): boolean {
   return (event.evt as MouseEvent).button === 2;
 }
 
-/** Grupo posicionado con selección y drag (un comando al soltar, con snap). */
 function NodeGroup({
   itemId,
   x,
@@ -102,18 +85,11 @@ function NodeGroup({
     pointerY: number;
     nodeX: number;
     nodeY: number;
-    /** Distancia del puntero al origen del item al agarrar (cm). */
     grabCmX: number;
     grabCmY: number;
-    /** Resto de la multiselección: se mueve con el nodo arrastrado. */
     followers: { node: Konva.Node; x: number; y: number }[];
   } | null>(null);
 
-  /**
-   * Nunca negativo. El tope máximo solo aplica cuando hay `bounds` (regiones
-   * de primer nivel): los items anidados pueden desbordar su contenedor en
-   * RDL, así que no se les fuerza a 0 cuando no caben.
-   */
   const clampToBounds = (node: MovableNode): void => {
     const x = Math.max(node.x(), 0);
     const y = Math.max(node.y(), 0);
@@ -141,14 +117,12 @@ function NodeGroup({
       onClick={(event) => {
         if (isSecondaryClick(event)) return;
         const evt = event.evt as MouseEvent;
-        // Shift+click amplía el rango; Ctrl/Cmd+click añade celdas (RB).
         if (shiftCell && (evt.shiftKey || evt.ctrlKey || evt.metaKey)) {
           event.cancelBubble = true;
           onSelectCell?.(shiftCell, evt.shiftKey, evt.ctrlKey || evt.metaKey);
           return;
         }
         event.cancelBubble = true;
-        // Ctrl/Shift+click añade el item a la multiselección (U3).
         onSelect?.(itemId, evt.shiftKey || evt.ctrlKey || evt.metaKey);
       }}
       onTap={(event) => {
@@ -156,12 +130,7 @@ function NodeGroup({
         onSelect?.(itemId);
       }}
       onDblClick={(event) => {
-        // Doble clic en un textbox: editar el texto (como F2 o el menú). En
-        // otros tipos no se hace nada: el clic ya seleccionó.
         if (!onEditText) return;
-        // Konva sintetiza `dblclick` también con un clic izquierdo seguido de
-        // uno derecho rápido en el mismo punto (y abriríamos el editor encima
-        // del menú contextual): solo edita el doble clic primario.
         if (event.evt instanceof MouseEvent && event.evt.button !== 0) return;
         event.cancelBubble = true;
         onEditText();
@@ -174,9 +143,6 @@ function NodeGroup({
       onDragStart={(event) => {
         if (event.target !== event.currentTarget) return;
         event.cancelBubble = true;
-        // Arrastrar selecciona: Konva no re-emite `click` tras un drag y el
-        // elemento quedaría sin seleccionar al soltar. Si ya forma parte de una
-        // multiselección se conserva y el resto de sus miembros viaja con él.
         const node = event.target;
         const stage = node.getStage();
         const selection = stage?.getAttr('rdlcSelection') as string[] | undefined;
@@ -193,7 +159,6 @@ function NodeGroup({
             : [];
         const zoom = stage?.scaleX() ?? 1;
         const containerRect = stage?.container().getBoundingClientRect();
-        // Punto del item que agarró el puntero (cm): el reparentado lo conserva.
         const box = stage ? node.getClientRect({ relativeTo: stage }) : { x: 0, y: 0 };
         dragState.current = {
           pointerX: event.evt.clientX,
@@ -210,14 +175,10 @@ function NodeGroup({
         };
       }}
       onDragMove={(event) => {
-        // `dragmove` burbujea: solo atiende el grupo que arrastra de verdad.
         if (event.target !== event.currentTarget) return;
         const state = dragState.current;
         if (!state) return;
 
-        // Posición calculada por nosotros: el delta del puntero (en unidades
-        // del stage) aplicado a la posición inicial del nodo. Es determinista
-        // con anidamiento, a diferencia del `setAbsolutePosition` de Konva.
         const node = event.target;
         const zoom = node.getStage()?.scaleX() ?? 1;
         node.x(state.nodeX + (event.evt.clientX - state.pointerX) / zoom);
@@ -229,8 +190,6 @@ function NodeGroup({
           follower.node.x(Math.max(0, follower.x + dx));
           follower.node.y(Math.max(0, follower.y + dy));
         }
-        // Redibuja escena y grafo de hit: sin esto el `click` posterior usa la
-        // posición antigua y la selección se pierde al soltar.
         node.getLayer()?.batchDraw();
       }}
       onDragEnd={(event) => {
@@ -250,8 +209,6 @@ function NodeGroup({
         });
 
         node.position({ x: left * PX_PER_CM, y: top * PX_PER_CM });
-        // Con la posición final (ya con imán) los acompañantes quedan a la misma
-        // distancia; la proyección optimista los recoloca igual.
         if (state) {
           const dx = node.x() - state.nodeX;
           const dy = node.y() - state.nodeY;
@@ -279,19 +236,14 @@ interface ItemViewProps {
   draggable?: boolean;
   onSelect?: (id: string | null, additive?: boolean) => void;
   onMoveTo?: (id: string, top: Length, left: Length, drop?: DropInfo) => void;
-  /** Redimensionar una columna/fila de la rejilla de un Tablix. */
   onResizeColumn?: (id: string, column: number, width: Length) => void;
   onResizeRow?: (id: string, row: number, height: Length) => void;
-  /** Celda de Tablix seleccionada (F2 parte 3). */
   selectedCell?: SelectedCell | null;
   onSelectCell?: (cell: SelectedCell, extend?: boolean, toggle?: boolean) => void;
-  /** Si el item es el contenido directo de una celda, su celda (Shift+click). */
   cellOwner?: { id: string; row: number; col: number } | null;
   bounds?: { width: number; height: number };
-  /** Origen absoluto del contenedor (px de papel) para el culling (T3). */
   originX?: number;
   originY?: number;
-  /** Ventana visible (px de papel); `null`/ausente = sin culling. */
   cull?: VisibleRect | null;
 }
 
@@ -319,12 +271,8 @@ function ItemViewBase({
   const absoluteY = originY + y;
   const visible = cull ? intersectsBox(itemExtent(item, originX, originY), cull) : true;
 
-  // El estilo efectivo por párrafo/run lo resuelve el layout del textbox
-  // (precedencia RDL: run > párrafo > item).
   const style = item.style;
 
-  // Doble clic sobre un textbox: abrir su editor. El callback llega por
-  // contexto para que los items anidados (rectángulos, celdas) lo hereden.
   const editText = useTextEdit();
   const editTextId = item.kind === 'textbox' ? item.id : null;
   const handleEditText = editText && editTextId ? (): void => editText(editTextId) : undefined;
@@ -335,8 +283,6 @@ function ItemViewBase({
       x={x}
       y={y}
       visible={visible}
-      // `Hidden = true` literal se atenúa (el layout sigue editable); las
-      // expresiones no se evalúan en diseño, como en RB.
       opacity={itemOpacity(item.hidden)}
       draggable={draggable}
       onSelect={onSelect}
@@ -380,13 +326,6 @@ function sameCellOwner(a: ItemViewProps['cellOwner'], b: ItemViewProps['cellOwne
   return a === b || (!!a && !!b && a.id === b.id && a.row === b.row && a.col === b.col);
 }
 
-/**
- * Un item solo se vuelve a pintar si cambia su dato (`patchItem` conserva la
- * identidad de lo que no se toca), su selección o el contexto que lo afecta.
- * `bounds`/`cellOwner` se comparan por valor (se crean nuevos en cada render del
- * padre) y el origen solo importa con culling (T3): es lo único que lo lee.
- * Con ello mover un item con las flechas no re-renderiza el resto del lienzo.
- */
 function sameItemViewProps(prev: ItemViewProps, next: ItemViewProps): boolean {
   return (
     prev.item === next.item &&
@@ -407,7 +346,6 @@ function sameItemViewProps(prev: ItemViewProps, next: ItemViewProps): boolean {
 
 export const ItemView = memo(ItemViewBase, sameItemViewProps);
 
-/** Contenido del item según su tipo (un componente por tipo, sin switch gigante). */
 function renderContent(
   item: ItemDto,
   style: StyleDto | undefined,
@@ -488,18 +426,11 @@ function TextboxContentBase({
   height: number;
 }): ReactNode {
   const padding = style?.padding;
-  // El RDL no define padding implícito: sin declararlo, 0 (no los 2px/1px que
-  // daba el editor, que desplazaban el texto respecto a BC) — BUG-46.
   const padLeft = padding?.left ? toPx(padding.left) : 0;
   const padRight = padding?.right ? toPx(padding.right) : 0;
   const padTop = padding?.top ? toPx(padding.top) : 0;
   const padBottom = padding?.bottom ? toPx(padding.bottom) : 0;
 
-  // Un nodo por run: el estilo (fuente, tamaño, color, negrita…) y la
-  // alineación del párrafo (`TextAlign` del párrafo, como en BC) se resuelven
-  // aquí; el grupo los recorta a la caja del textbox.
-  // `WritingMode` (solo del item, como en RB): el texto se maqueta en
-  // horizontal dentro de un marco que se gira (`Vertical` 90°, `Rotate270` 270°).
   const frame = textFrame(style?.writingMode, {
     left: padLeft,
     top: padTop,
@@ -513,8 +444,6 @@ function TextboxContentBase({
 
   return (
     <>
-      {/* El grupo recorta el contenido; NO puede ser listening=false o el
-          texto/rect no serían clicables (hit-testing de Konva). */}
       <Group clip={{ x: 0, y: 0, width, height }}>
         <Rect
           name="item-box"
@@ -550,10 +479,6 @@ function TextboxContentBase({
   );
 }
 
-/**
- * El maquetado (medir cada run en un canvas) solo depende del texto, el estilo y
- * la caja: mover el item (`top`/`left`) no lo repite.
- */
 const TextboxContent = memo(
   TextboxContentBase,
   (prev, next) =>
@@ -583,7 +508,6 @@ function RectangleContent({
 } & NestedContentProps): ReactNode {
   return (
     <>
-      {/* fill transparente (no undefined): sin fill, el área no es clicable. */}
       <Rect
         name="item-box"
         width={width}
@@ -608,8 +532,6 @@ function RectangleContent({
           originX={originX}
           originY={originY}
           cull={cull}
-          /* Como en las bandas de página: el rectángulo tampoco deja salir a
-             sus hijos (el drag y el redimensionado los claman dentro). */
           bounds={{ width, height }}
         />
       ))}
@@ -641,11 +563,6 @@ function UnknownContent({ width, height }: { width: number; height: number }): R
   );
 }
 
-/**
- * Bordes declarados por lado (la proyección ya resolvió el genérico `Border`
- * con los overrides `TopBorder`…). `Double` se aproxima con dos líneas
- * paralelas; las expresiones de color no se evalúan en diseño.
- */
 function ItemBorder({
   border,
   width,
@@ -665,7 +582,6 @@ function ItemBorder({
     const stroke = paintColor(value.color, '#111827');
     const thickness = value.width ? Math.max(toPx(value.width), 0.75) : 1.4;
     const dash = value.style === 'Dashed' ? [4, 3] : value.style === 'Dotted' ? [1, 2] : undefined;
-    // `Double`: dos líneas con hueco entre ellas.
     const insets = value.style === 'Double' ? [thickness, thickness * 3] : [thickness / 2];
 
     insets.forEach((inset) => {
@@ -705,11 +621,6 @@ function sidePoints(
   }
 }
 
-/**
- * Placeholder de imagen: en tiempo de diseño no hay datos (el `<Value>` es una
- * expresión / URL), así que se dibuja un marco con el icono de imagen y el
- * origen — como hace Report Builder.
- */
 function ImagePlaceholder({
   width,
   height,
@@ -746,7 +657,6 @@ function ImagePlaceholder({
         dash={[4, 3]}
       />
       <ItemBorder border={border} width={width} height={height} />
-      {/* Montañita + sol: pictograma clásico de imagen */}
       <Line
         points={[
           iconX,
@@ -840,8 +750,6 @@ function TablixContent({
         y={cell.y * PX_PER_CM}
         visible={cellVisible}
       >
-        {/* Área de la celda, **debajo** del contenido: un item anidado gana el
-            click (selecciona el item); una celda vacía selecciona la celda. */}
         <Rect
           name="tablix-cell"
           width={cellWidth}
@@ -852,8 +760,6 @@ function TablixContent({
           onTap={selectCell(cell.row, cell.col)}
         />
         {cell.content ? (
-          /* Como en RB: la celda manda. El contenido no se arrastra (está
-             anclado a la celda) y se recorta a su caja. */
           <Group
             name="tablix-cell-clip"
             clip={{ x: 0, y: 0, width: cellWidth, height: cellHeight }}
@@ -878,7 +784,6 @@ function TablixContent({
     );
   });
 
-  // Resaltado del rango: un único rectángulo sobre las filas/columnas elegidas.
   const columnEdges = [layout.offset.x];
   layout.columns.forEach((width) =>
     columnEdges.push((columnEdges[columnEdges.length - 1] ?? 0) + width),
@@ -901,7 +806,6 @@ function TablixContent({
       }
     : null;
 
-  // Ctrl+click: celdas sueltas fuera del rectángulo (cada una con su caja).
   const extraHighlights =
     selectedCell?.id === item.id
       ? (selectedCell.extra ?? [])
@@ -922,13 +826,8 @@ function TablixContent({
           )
       : [];
 
-  // Rejilla segmentada: las fronteras que cruza una celda fusionada no se
-  // dibujan, así una celda con ColSpan/RowSpan se ve como una caja continua
-  // (antes la línea de columna la partía en dos).
   const gridSegments = tablixGrid(item);
   const gridSegmentCount = gridSegments.vertical.length + gridSegments.horizontal.length;
-  // T3: una rejilla grande se cachea como bitmap (deja de redibujar cada
-  // segmento por frame); las rejillas normales siguen vectoriales.
   const gridRef = useRef<Konva.Group | null>(null);
   useEffect(() => {
     const group = gridRef.current;
@@ -979,8 +878,6 @@ function TablixContent({
 
   return (
     <>
-      {/* Cabeceras y esquina (fuera de la rejilla): contenido ya colocado, se
-          pinta como cualquier item (seleccionable; anclado a su celda). */}
       {tablixHeaderItems(item).map((header) => (
         <ItemView
           key={header.id}
@@ -993,10 +890,7 @@ function TablixContent({
         />
       ))}
       {cells}
-      {/* La rejilla va encima de las celdas (los separadores se dibujan en la
-          capa de selección, como los tiradores). */}
       <Group ref={gridRef}>{grid}</Group>
-      {/* Resaltado del rango seleccionado (una sola figura, encima de la rejilla). */}
       {highlight ? (
         <Rect
           name="tablix-cell-highlight"
@@ -1011,7 +905,6 @@ function TablixContent({
           listening={false}
         />
       ) : null}
-      {/* Celdas añadidas con Ctrl+click (fuera del rectángulo). */}
       {extraHighlights.map(({ entry, box }) => (
         <Rect
           key={`extra-${entry.row}-${entry.col}`}
@@ -1027,11 +920,6 @@ function TablixContent({
           listening={false}
         />
       ))}
-      {/* Borde del Tablix: pincharlo selecciona la **tabla** (el interior cae
-          en las celdas, como en RB). El `hitFunc` dibuja **solo un anillo**
-          fino: el área de hit por defecto de un `Rect` en Konva es toda su
-          superficie y la tabla se tragaría los clicks de las celdas. El anillo
-          va por fuera (y 1 px dentro) para no robarle clicks al contenido. */}
       <Rect
         name="tablix-border"
         width={totalWidth}
@@ -1056,11 +944,6 @@ function TablixContent({
   );
 }
 
-/**
- * Área de pinzado del borde de un Tablix: un anillo de `outside` px por fuera
- * del borde más 1 px dentro (para poder pinchar justo en la línea). Deja libre
- * todo el interior, que es de las celdas.
- */
 function tablixBorderHit(context: Konva.Context, shape: Konva.Shape): void {
   const width = shape.width();
   const height = shape.height();

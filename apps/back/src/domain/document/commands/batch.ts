@@ -7,11 +7,6 @@ import type { RdlcCommand } from '@rdlc-designer/contracts';
 
 type BatchCommand = Extract<RdlcCommand, { cmd: 'batch' }>;
 
-/**
- * `batch`: aplica varios comandos como **un solo paso de undo** (edición en
- * lote desde la multiselección). Es atómico: si uno falla, la transacción del
- * lote deshace los ya aplicados.
- */
 export function applyBatch(
   ctx: CommandContext,
   command: BatchCommand,
@@ -19,9 +14,6 @@ export function applyBatch(
   const applied: NonNullable<CommandOutcome['applied']> = [];
   const createdIds: string[] = [];
 
-  // El índice se reconstruye entre comandos: si no, el siguiente comando del
-  // lote no ve lo que el anterior insertó/borró/renombró y, por ejemplo, dos
-  // `duplicateItem` elegirían el mismo `TextboxN`.
   let current = ctx;
 
   for (const [position, inner] of command.commands.entries()) {
@@ -29,15 +21,12 @@ export function applyBatch(
     if (result.isLeft()) return left(result.value);
     if (result.value.applied) applied.push(...result.value.applied);
     if (result.value.createdId) createdIds.push(result.value.createdId);
-    // Tras el último no hace falta: el llamador ya reconstruye por ser `batch`.
     if (position < command.commands.length - 1) current = rebuild(current);
   }
 
   return right({
     ...(applied.length > 0 ? { applied } : {}),
     ...(createdIds.length > 0 ? { createdIds } : {}),
-    // El lote puede tocar partes que `applied` no expresa (varios items): el
-    // front refresca con la proyección completa.
     snapshotOut: true,
   });
 }

@@ -9,12 +9,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * `setRunLabel` (etiqueta de diseñador `<Label>` de un TextRun): es lo que
- * BC/RB muestra en lugar de la expresión. Va **antes** del `<Value>` (orden del
- * XSD) y el undo es byte-exacto también al crear y al quitar el nodo.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -23,7 +17,6 @@ const validator = new LibXml2SchemaValidatorAdapter(
   ),
 );
 
-/** Textbox con dos runs: el [0] lleva etiqueta y el [1] no. */
 const SOURCE = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
   <ReportSections>
@@ -64,7 +57,6 @@ function runAt(index: DocumentIndex, id: string, p: number, r: number): RdlcNode
   return paragraph?.child('TextRuns')?.children('TextRun')[r];
 }
 
-/** Primer run del corpus sin etiqueta (para probar la creación sobre BC real). */
 function firstRunWithoutLabel(index: DocumentIndex): { id: string; run: RdlcNode } {
   for (const name of index.names()) {
     const node = index.get(name);
@@ -86,7 +78,6 @@ describe('setRunLabel · etiqueta de diseñador del run', () => {
     if (!applied.isRight()) return;
 
     const run = runAt(index, 'T', 0, 1)!;
-    // Orden del XSD: `Label` antes de `Value`.
     expect(run.children().map((child) => child.tagName)).toEqual(['Label', 'Value']);
     expect(run.child('Label')?.text()).toBe('B');
 

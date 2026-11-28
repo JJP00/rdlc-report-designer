@@ -6,20 +6,15 @@ import { cn } from '@/lib/utils';
 
 export interface StatusBarProps {
   status: string;
-  /** Ruta del fichero abierto (null si no hay documento). */
   path: string | null;
   dirty: boolean;
-  /** Ej. «10 elementos · 1 tablix, 6 textbox». */
   stats: string | null;
   reloads: number;
-  /** Conteo de hallazgos del lint (null si no se han pedido). */
   problems?: LintCounts | null;
   problemsOpen?: boolean;
-  /** Abre o cierra el panel «Problemas» (el indicador del pie es el botón). */
   onToggleProblems?: () => void;
 }
 
-/** Pie: mensaje de estado + info del documento (ruta, dirty, recargas, conteo). */
 export function StatusBar({
   status,
   path,
@@ -58,7 +53,6 @@ export function StatusBar({
   );
 }
 
-/** Indicador de «Problemas» del pie: el conteo es el botón del panel. */
 function ProblemsToggle({
   problems,
   open,
@@ -88,7 +82,6 @@ function ProblemsToggle({
   );
 }
 
-/** Un contador por severidad presente; sin hallazgos, «sin problemas». */
 function SeverityCounts({ problems }: { problems: LintCounts }): ReactNode {
   const t = useT();
   if (problems.error + problems.warning + problems.hint === 0) {

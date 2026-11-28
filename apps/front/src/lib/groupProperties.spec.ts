@@ -10,12 +10,6 @@ import {
   type GroupPropertiesDraft,
 } from './groupProperties';
 
-/**
- * F2.b.2 · borradores del diálogo «Propiedades del grupo» y su traducción a
- * comandos (solo las secciones que cambiaron). Los `id` de los borradores son
- * identidad de UI: las comparaciones usan solo el contenido.
- */
-
 const MEMBER: TablixMemberDto = {
   path: [2],
   name: 'LineNo',
@@ -31,7 +25,6 @@ const MEMBER: TablixMemberDto = {
   children: [],
 };
 
-/** Contenido del borrador sin los `id` de UI. */
 function content(draft: GroupPropertiesDraft): unknown {
   return {
     expressions: draft.expressions.map((row) => row.expression),

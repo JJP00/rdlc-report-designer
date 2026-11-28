@@ -4,16 +4,6 @@ import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueF
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * Visibilidad de los items (`<Visibility><Hidden>`): en RDL el `Hidden` cuelga
- * de `Visibility`, **no** es hijo directo del item. Buscarlo como hijo directo
- * dejaba `hidden` siempre indefinido y el lienzo no podía atenuar los items
- * ocultos (bug real: `BTC_PickUpGroupKeyCtx` de `BTCLoadingOrder`).
- *
- * Los valores con expresión (`=IIF(...)`) se proyectan tal cual: en diseño no se
- * evalúan (RB tampoco), así que el lienzo los pinta normales.
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 

@@ -10,12 +10,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * `setMemberVisibility`: visibilidad (`<Visibility><Hidden>`) de filas,
- * columnas y grupos de un Tablix sobre `TablixMember`, con la **misma** ruta
- * que la proyección (`path`). Undo byte-exacto y XSD válido.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -91,7 +85,6 @@ describe('F2 · setMemberVisibility', () => {
     );
     expectValid(doc);
 
-    // Deshacer en orden inverso al de aplicación.
     const undoColumn = undoAll({ root: doc.root, index }, column.value);
     expect(undoColumn.isRight()).toBe(true);
     const undoRow = undoAll({ root: doc.root, index }, row.value);
@@ -102,7 +95,6 @@ describe('F2 · setMemberVisibility', () => {
   it('llega a un grupo y a sus hojas anidadas', () => {
     const { xml, doc, index } = open('SalesCreditMemoESP.rdlc');
     const root = memberRoot(index.get('LinesTable'), 'row');
-    // La jerarquía de LinesTable tiene un grupo en la posición 2 con dos hojas.
     expect(root?.children('TablixMember')[2]?.child('TablixMembers')).toBeDefined();
 
     const group = applyCommand(
@@ -126,7 +118,6 @@ describe('F2 · setMemberVisibility', () => {
     expect(leaf.isRight()).toBe(true);
     if (!leaf.isRight()) return;
     expect(hiddenOf(memberAt(root, [2, 1]))).toBe('=Fields!X.Value');
-    // El grupo no se toca al ocultar su hoja.
     expect(hiddenOf(memberAt(root, [2]))).toBe('true');
     expectValid(doc);
 
@@ -195,7 +186,6 @@ describe('F2 · setMemberVisibility', () => {
 });
 
 describe('setMemberToggleItem · forma del XML, no-ops y rechazos', () => {
-  /** Tablix mínimo: un solo miembro de fila con el contenido dado. */
   function openMember(inner: string) {
     const doc = adapter.parse(`<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
@@ -214,7 +204,6 @@ describe('setMemberToggleItem · forma del XML, no-ops y rechazos', () => {
     item,
   });
 
-  /** Hijos del miembro en orden; de `Visibility`, sus hijos como `tag=texto`. */
   const shape = (member: RdlcNode): (string | string[])[] =>
     member
       .children()

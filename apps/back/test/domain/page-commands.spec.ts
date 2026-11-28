@@ -6,8 +6,6 @@ import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueF
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/** F1 — comandos de página y de informe (Configurar página / Código VB). */
-
 const adapter = new TrueFormatXmlAdapter();
 
 function open(name: string): {
@@ -71,7 +69,6 @@ describe('F1 · setPageSize', () => {
   });
 
   it('la inversa recupera el tamaño anterior aunque no sea A4', () => {
-    // Se parte de una página distinta de los 21 × 29.7 cm por defecto.
     const landscape = corpusByName('SalesInvoiceESP.rdlc')
       .xml.replace(/<PageWidth>[^<]*<\/PageWidth>/, '<PageWidth>35cm</PageWidth>')
       .replace(/<PageHeight>[^<]*<\/PageHeight>/, '<PageHeight>14cm</PageHeight>');
@@ -91,8 +88,6 @@ describe('F1 · setPageSize', () => {
     expect(adapter.serialize(doc)).toBe(landscape);
   });
 
-  // Regresión (antes del arreglo): si la página no declaraba tamaño, la inversa no quita las etiquetas
-  // creadas: escribe 21 × 29.7 cm (sin ellas, el RDL asume 8.5 × 11 in).
   it('el undo no deja un tamaño que el informe no declaraba', () => {
     const { xml, doc, index } = open('PalletOutput.rdlc');
     const applied = applyCommand(
@@ -134,8 +129,6 @@ describe('F1 · setPageMargins', () => {
     expect(adapter.serialize(doc)).toBe(xml);
   });
 
-  // Regresión (antes del arreglo): la inversa escribe 2.5 / 1.9 cm, pero un margen ausente en RDL vale 0:
-  // deshacer cambia el diseño del informe.
   it('el undo no deja márgenes que el informe no declaraba', () => {
     const xml =
       '<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">' +
@@ -207,7 +200,6 @@ describe('F1 · setReportCode', () => {
   });
 
   it('en un informe sin <Code>, vaciar no crea un bloque vacío', () => {
-    // Informe mínimo sin bloque de código (los del corpus lo traen todos).
     const minimal =
       '<Report xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">' +
       '<ReportSections><ReportSection><Body><ReportItems /></Body></ReportSection></ReportSections>' +
@@ -222,7 +214,6 @@ describe('F1 · setReportCode', () => {
   });
 
   it('crear el bloque desde cero: el undo no deja un <Code> vacío', () => {
-    // Informe mínimo sin bloque de código.
     const minimal =
       '<Report xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">' +
       '<ReportSections><ReportSection><Body><ReportItems /></Body></ReportSection></ReportSections>' +

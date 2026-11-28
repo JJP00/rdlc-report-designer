@@ -20,13 +20,9 @@ export interface TabEntryProps {
   index: number;
   tabCount: number;
   active: boolean;
-  /** Esta pestaña es la que está en vuelo (arrastre). */
   dragging: boolean;
-  /** Indicador de la ranura de destino: línea en el borde izquierdo o derecho. */
   dropMark: 'before' | 'after' | undefined;
-  /** Hay alguna pestaña sin cambios (habilita «Cerrar las guardadas»). */
   hasSaved: boolean;
-  /** Registra/borra el elemento para el roving tabindex, el foco y el scroll. */
   registerElement: (sessionId: string, element: HTMLDivElement | null) => void;
   onActivate: (sessionId: string) => void;
   onClose: (sessionId: string) => void;
@@ -38,11 +34,6 @@ export interface TabEntryProps {
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>, index: number) => void;
 }
 
-/**
- * Una pestaña de la tira con su menú contextual de cierre. El estado compartido
- * (arrastre, foco, anuncios) vive en `TabStrip`; aquí solo se pinta y se
- * delegan los eventos.
- */
 export function TabEntry({
   tab,
   index,
@@ -64,9 +55,6 @@ export function TabEntry({
   const t = useT();
   const name = fileBasename(tab.path);
 
-  // La caja (aspecto, arrastre y menú) envuelve a la pestaña y a su botón de
-  // cerrar como hermanos: un control dentro de `role="tab"` pierde su semántica
-  // para los lectores de pantalla.
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -112,12 +100,6 @@ export function TabEntry({
                 <AlertTriangle className="size-3 text-amber-700 dark:text-amber-400" aria-hidden />
               </span>
             ) : null}
-            {/*
-             * Nombre truncado por la izquierda (`direction: rtl`): si no cabe,
-             * se recorta el principio y se conservan la extensión y el `*`
-             * (hallazgo 24). El texto interior va en LTR para que la puntuación
-             * del nombre no se reordene.
-             */}
             <span className="min-w-0 truncate text-left [direction:rtl]">
               <span dir="ltr">
                 {name}

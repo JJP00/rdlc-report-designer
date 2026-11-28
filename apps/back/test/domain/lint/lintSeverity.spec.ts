@@ -3,12 +3,6 @@ import type { LintFinding, LintSeverity } from '../../../src/domain/lint/types.j
 import { lintDocument } from '../../../src/domain/lint/lintDocument.js';
 import { reportRoot, textbox } from './support.js';
 
-/**
- * Orden por gravedad de `lintDocument`. Las reglas actuales solo emiten `error`,
- * así que aquí se sustituyen por dobles que devuelven hallazgos de las tres
- * gravedades.
- */
-
 const found = vi.hoisted(() => {
   const finding = (severity: string, itemId: string) => ({
     rule: 'unknownField',

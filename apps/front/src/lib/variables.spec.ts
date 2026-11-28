@@ -2,8 +2,6 @@ import type { ReportMetaDto } from '@rdlc-designer/contracts';
 import { describe, expect, it } from 'vitest';
 import { variableEntries, VARIABLE_GROUPS } from './variables';
 
-/** Entradas de variables que comparten el panel y la paleta (Ctrl+K). */
-
 const meta: ReportMetaDto = {
   code: {
     text: 'Function BlankZero(v)\nEnd Function',

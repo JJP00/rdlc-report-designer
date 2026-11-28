@@ -8,11 +8,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * `deleteItem` sobre un informe mínimo: rechazos, posición al deshacer y qué
- * queda en el contenedor que se vacía (el corpus, en `item-commands.spec.ts`).
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -88,8 +83,6 @@ describe('deleteItem', () => {
     expect(applied.isLeft() && applied.value.params).toEqual({ id: 'A' });
   });
 
-  // Regresión (antes del arreglo): al vaciar un contenedor queda `<ReportItems>` sin hijos, que el XSD no
-  // admite; como el guardado valida contra el XSD, el informe no se puede guardar.
   it('borrar el único item de un rectángulo deja un informe válido', () => {
     const { ctx, doc } = open();
     expect(validator.validate(XML).problems).toEqual([]);
@@ -99,7 +92,6 @@ describe('deleteItem', () => {
     expect(validator.validate(adapter.serialize(doc)).problems).toEqual([]);
   });
 
-  // Regresión (antes del arreglo): mismo `<ReportItems>` vacío al **mover** fuera el último item.
   it('mover fuera el único item de un rectángulo deja un informe válido', () => {
     const { ctx, doc } = open();
 

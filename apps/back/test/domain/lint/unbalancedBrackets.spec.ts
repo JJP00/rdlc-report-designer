@@ -7,12 +7,6 @@ import {
 } from '../../../src/domain/lint/rules/unbalancedBrackets.js';
 import { bodySection, rawReport, reportRoot, textbox } from './support.js';
 
-/**
- * Regla `unbalancedBracket`: paréntesis, corchetes y llaves desemparejados
- * en expresiones VB y en el `<Code>` del informe. Las cadenas `"…"` (con
- * `""` escapada) y los comentarios `'` no cuentan.
- */
-
 describe('findUnbalancedBrackets', () => {
   it('no encuentra nada en una expresión equilibrada', () => {
     expect(findUnbalancedBrackets('=Format((Fields!Amount.Value * 2), "N2")')).toEqual([]);
@@ -37,8 +31,6 @@ describe('findUnbalancedBrackets', () => {
   });
 
   it('detecta el orden incorrecto de cierre', () => {
-    // `)` no cierra el `[` más reciente: es inesperado, y `(` queda abierto.
-    // Los hallazgos salen ordenados por índice.
     expect(findUnbalancedBrackets('=([)]')).toEqual([
       { kind: 'unclosed', char: '(', index: 1 },
       { kind: 'unexpected', char: ')', index: 3 },
@@ -46,9 +38,7 @@ describe('findUnbalancedBrackets', () => {
   });
 
   it('trata "" dentro de una cadena como comilla escapada', () => {
-    // La cadena es `di "hola" (` y se cierra con la última comilla.
     expect(findUnbalancedBrackets('="di ""hola"" (" & x')).toEqual([]);
-    // La cadena es `a"(b`; el `(x)` posterior está equilibrado.
     expect(findUnbalancedBrackets('="a""(b" & (x)')).toEqual([]);
   });
 

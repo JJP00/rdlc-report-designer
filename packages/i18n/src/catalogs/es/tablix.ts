@@ -1,11 +1,3 @@
-/**
- * Tablix: estructura, grupos, filtros y jerarquía (ES).
- *
- * Valores **byte a byte** los que había hardcodeados, salvo los recortes del
- * barrido de microcopy (nota del nombre del grupo: Trim). Lo que no se traduce
- * (`Group on`/`And on`, `Total (before|after)`, `Filters > Filter`…) conserva el
- * texto original; por eso vive en el catálogo y no en el código.
- */
 export const tablix = {
   apply: 'Aplicar',
   applyHint: 'Aplicar (Ctrl+Intro)',
@@ -14,7 +6,6 @@ export const tablix = {
   structure: {
     aria: 'Estructura del Tablix',
     title: 'Estructura',
-    /** Pluralea «1 fila × 1 columna» (antes: «1 filas × 1 columnas»). */
     summary:
       '{rows, plural, one {# fila} other {# filas}} × {columns, plural, one {# columna} other {# columnas}}',
     filtersHint: 'Filtros del Tablix (Filters > Filter)',
@@ -91,7 +82,6 @@ export const tablix = {
     tabSorting: 'Ordenación',
     tabVisibility: 'Visibilidad',
     name: 'Nombre',
-    /** Trim del barrido: fuera «existentes», «: revísalas si las usas», el ejemplo y las negritas. */
     nameNote: 'Único en el informe. Renombrar el grupo no reescribe las expresiones de ámbito.',
     expressions: 'Expresiones de grupo',
     expressionsNote: 'La primera es «Group on»; las siguientes acotan más el grupo («And on»).',

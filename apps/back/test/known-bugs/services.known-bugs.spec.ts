@@ -32,16 +32,6 @@ import {
   writeFixture,
 } from '../application/test-utils.js';
 
-/**
- * Bugs conocidos de la capa de servicios / infraestructura.
- *
- * Cada `describe('BUG-NN …')` reproduce un bug con `it.fails`: las aserciones
- * describen el comportamiento **correcto**. Al arreglar el bug se quita el
- * `.fails` y el test debe pasar.
- */
-
-// `IpcController` importa `electron`: se mockea (como en test/bootstrap) y se
-// capturan los handlers registrados en `ipcMain.handle`.
 const ipcHandlers = new Map<string, (...args: unknown[]) => unknown>();
 vi.mock('electron', () => ({
   ipcMain: {
@@ -71,7 +61,6 @@ afterEach(async () => {
   await Promise.all(ownTempDirs.splice(0).map((d) => rm(d, { recursive: true, force: true })));
 });
 
-/** Número de sesiones vivas (el mapa es privado: no hay API pública que lo liste). */
 function sessionCount(service: SessionService): number {
   return (service as unknown as { sessions: Map<string, unknown> }).sessions.size;
 }
@@ -119,16 +108,6 @@ const RDL_2010 = `<?xml version="1.0" encoding="utf-8"?>
 </Report>
 `;
 
-/* ========================================================================== */
-
-// BUG-20 — SessionService.save no comprueba si el fichero cambió en disco desde
-// `lastWriteMs`: solo el watcher detecta conflictos. Si el watcher aún no ha
-// disparado (debounce, red, evento perdido), Guardar pisa en silencio la
-// edición externa.
-// Fuente: apps/back/src/application/services/SessionService.ts:139-154
-// Comportamiento esperado (elección de diseño): save compara mtime/size de disco
-// con la referencia y devuelve Left (conflicto) sin escribir.
-// Remove `.fails` when fixing; the test must then pass.
 describe('BUG-20 save sobrescribe un cambio externo no detectado por el watcher', () => {
   it('save devuelve conflicto y no pisa el fichero si cambió en disco', async () => {
     const { service, tmp } = await makeService();
@@ -136,7 +115,6 @@ describe('BUG-20 save sobrescribe un cambio externo no detectado por el watcher'
     const opened = await service.open(path);
     if (!opened.isRight()) throw new Error('no abrió');
 
-    // Edición externa (otra herramienta) con mtime posterior; el watcher NO dispara.
     const external = (await readFile(path, 'utf8')).replace(
       '<Value>(</Value>',
       '<Value>[EXTERNO]</Value>',
@@ -151,12 +129,6 @@ describe('BUG-20 save sobrescribe un cambio externo no detectado por el watcher'
   });
 });
 
-// BUG-21 — onExternalChange descarta cambios con `stat.mtimeMs <= lastWriteMs`:
-// un reemplazo con mtime ANTERIOR (copia desde el Explorador, `git restore`,
-// descomprimir) se ignora y la sesión sigue mostrando el contenido viejo.
-// Fuente: apps/back/src/application/services/SessionService.ts:326
-// Esperado: se recarga (documentChanged 'external') o se avisa (conflictDetected).
-// Remove `.fails` when fixing; the test must then pass.
 describe('BUG-21 cambio externo con mtime más antiguo se ignora', () => {
   it('un fichero reemplazado con mtime anterior provoca recarga o conflicto', async () => {
     const { service, watcher, events, tmp } = await makeService();
@@ -186,22 +158,11 @@ describe('BUG-21 cambio externo con mtime más antiguo se ignora', () => {
   });
 });
 
-// BUG-22 — NodeFileSystemAdapter.writeFile usa un temporal `${path}.tmp-${pid}`
-// fijo por proceso: dos escrituras concurrentes al mismo path comparten el
-// temporal y la segunda `rename` falla (ENOENT/EPERM). Además, si `rename` falla
-// el temporal se queda en disco.
-// Fuente: apps/back/src/infrastructure/fs/NodeFileSystemAdapter.ts:13-18
-// Esperado: ambas escrituras resuelven y el fichero final es una de las dos; un
-// fallo de rename no deja `*.tmp-*` huérfanos.
-// Remove `.fails` when fixing; the test must then pass.
 describe('BUG-22 NodeFileSystemAdapter.writeFile: temporal compartido y huérfano', () => {
   it('varios writeFile concurrentes al mismo path resuelven todos', async () => {
     const dir = await ownTempDir();
     const fs = new NodeFileSystemAdapter();
     const path = join(dir, 'Concurrente.rdlc');
-    // Varios escritores en paralelo y varias rondas: basta UNA colisión en el
-    // temporal compartido para el rechazo; así la reproducción no depende del
-    // planificador (con 2 escritores y pocas rondas a veces no se solapaban).
     const contents = Array.from({ length: 8 }, (_, i) => Buffer.alloc(512 * 1024, 65 + i));
 
     for (let round = 0; round < 10; round += 1) {
@@ -216,7 +177,6 @@ describe('BUG-22 NodeFileSystemAdapter.writeFile: temporal compartido y huérfan
   it('si rename falla no deja el temporal en disco', async () => {
     const dir = await ownTempDir();
     const fs = new NodeFileSystemAdapter();
-    // El destino es un directorio: `rename(fichero, directorio)` falla.
     const target = join(dir, 'Destino.rdlc');
     await mkdir(target);
 
@@ -227,18 +187,6 @@ describe('BUG-22 NodeFileSystemAdapter.writeFile: temporal compartido y huérfan
   });
 });
 
-// BUG-23 — SessionService.open registra la sesión y arranca el watcher ANTES de
-// `schema.validate`; si la validación lanza (LibXml2SchemaValidatorAdapter.validate
-// llama a `XmlDocument.fromString` fuera del try, y libxml2 es más estricto que
-// xml-trueformat: entidades no definidas, atributos duplicados…), `open` rechaza
-// pero la sesión y el watcher quedan colgados. En el guardado,
-// `serializeValidated` propaga la excepción en vez de devolver ValidationFailedError.
-// Fuentes: apps/back/src/application/services/SessionService.ts:110-118 y :377-387;
-// apps/back/src/infrastructure/validation/LibXml2SchemaValidatorAdapter.ts:25
-// Esperado: open no deja sesiones ni watchers tras fallar; con el adaptador real,
-// un XML que libxml2 no parsea abre con avisos (la validación al importar avisa,
-// no bloquea) o devuelve Left, pero nunca rechaza; save devuelve Left E_VALIDATION.
-// Remove `.fails` when fixing; the test must then pass.
 describe('BUG-23 validación que lanza: sesión/watcher filtrados y error genérico', () => {
   class ThrowingSchema implements XmlSchemaValidatorPort {
     validate(): SchemaValidationResult {
@@ -262,7 +210,6 @@ describe('BUG-23 validación que lanza: sesión/watcher filtrados y error genér
   it('open con libxml2 real y XML que trueformat acepta pero libxml2 no: no rechaza ni filtra', async () => {
     const tmp = await ownTempDir();
     const path = join(tmp, 'Entidad.rdl');
-    // `&foo;` no está definida: xml-trueformat lo tolera, libxml2 lanza XmlParseError.
     await writeFile(
       path,
       BLANK_REPORT_XML.replace('<AutoRefresh>0</AutoRefresh>', '<AutoRefresh>&foo;</AutoRefresh>'),
@@ -287,7 +234,6 @@ describe('BUG-23 validación que lanza: sesión/watcher filtrados y error genér
   });
 
   it('save con XML que libxml2 no parsea devuelve Left E_VALIDATION (no lanza)', async () => {
-    /** Valida OK al abrir; después delega en el adaptador libxml2 real. */
     class SwitchableSchema implements XmlSchemaValidatorPort {
       delegate: XmlSchemaValidatorPort | null = null;
       validate(xml: string): SchemaValidationResult {
@@ -322,11 +268,6 @@ describe('BUG-23 validación que lanza: sesión/watcher filtrados y error genér
   });
 });
 
-// BUG-24 — Si `fileWatcher.watch` rechaza durante open (permisos, límite de
-// watchers, ruta de red), la sesión ya está en el mapa y se queda filtrada.
-// Fuente: apps/back/src/application/services/SessionService.ts:110-114
-// Esperado: open falla (Left o rechazo) sin dejar sesiones vivas.
-// Remove `.fails` when fixing; the test must then pass.
 describe('BUG-24 watcher que rechaza en open deja la sesión filtrada', () => {
   it('si watch rechaza no queda ninguna sesión', async () => {
     class RejectingWatcher implements FileWatcherPort {
@@ -344,7 +285,6 @@ describe('BUG-24 watcher que rechaza en open deja la sesión filtrada', () => {
   });
 });
 
-/** Validador trivial (siempre válido) para tests que no prueban validación. */
 class LibXml2Stub implements XmlSchemaValidatorPort {
   validate(): SchemaValidationResult {
     return { valid: true, problems: [] };
@@ -352,13 +292,6 @@ class LibXml2Stub implements XmlSchemaValidatorPort {
   warmUp(): void {}
 }
 
-// BUG-25 — TrueFormatProjectionAdapter lee `rd:TypeName` como ATRIBUTO del
-// <Field>; en los .rdl de SSRS es un elemento hijo
-// `<rd:TypeName>System.String</rd:TypeName>`, así que el tipo se pierde.
-// Fuente: apps/back/src/infrastructure/rdlc/TrueFormatProjectionAdapter.ts:596
-// Esperado: `meta.fields[].dataType === 'System.String'` (contrato:
-// packages/contracts/src/projection.ts, `fields[].dataType`).
-// Remove `.fails` when fixing; the test must then pass.
 describe('BUG-25 rd:TypeName como elemento hijo de <Field> no se proyecta', () => {
   it('proyecta dataType desde <rd:TypeName> hijo', () => {
     const xml = BLANK_REPORT_XML.replace(
@@ -383,14 +316,6 @@ describe('BUG-25 rd:TypeName como elemento hijo de <Field> no se proyecta', () =
   });
 });
 
-// BUG-26 — LENGTH_RE (`/^(-?\d+(?:\.\d+)?)(cm|mm|in|pt)?$/`) no acepta números
-// sin cero inicial (`.5in`) ni la unidad `pc` (pica = 12pt), ambos válidos en
-// RDL: el item cae al fallback (0) y se dibuja colapsado.
-// Fuente: apps/back/src/infrastructure/rdlc/TrueFormatProjectionAdapter.ts:47
-// Esperado: `.5in` ≡ 1.27cm y `1pc` ≡ 12pt ≡ 0.4233cm en la proyección (se
-// compara en cm: el contrato solo tiene cm|mm|in|pt, así que `pc` debe
-// convertirse a una de ellas).
-// Remove `.fails` when fixing; the test must then pass.
 describe('BUG-26 longitudes `.5in` y `pc` colapsan a 0', () => {
   const textboxXml = (top: string, width: string): string =>
     BLANK_REPORT_XML.replace(
@@ -423,16 +348,6 @@ describe('BUG-26 longitudes `.5in` y `pc` colapsan a 0', () => {
   });
 });
 
-// BUG-27 — reload y onExternalChange no pasan por `checkSupportedSchema` (ni
-// por la validación de raíz) que sí hace open: un cambio externo a un RDL de
-// otra versión (2010) o a un XML cuya raíz no es <Report> se carga en silencio
-// y el siguiente guardado lo reescribiría en orden 2016.
-// Fuentes: apps/back/src/application/services/SessionService.ts:180-216 (reload)
-// y :319-360 (onExternalChange)
-// Esperado: reload devuelve Left con el mismo código que open
-// (E_UNSUPPORTED_SCHEMA / E_INVALID_XML); el cambio externo no recarga y avisa.
-// En una sesión **limpia** el aviso es `externalReloadFailed` (aviso suave,
-// BUG-53); `conflictDetected` queda para sesiones con cambios sin guardar.
 describe('BUG-27 reload / cambio externo aceptan esquemas no soportados', () => {
   it('reload a un RDL 2010 devuelve E_UNSUPPORTED_SCHEMA', async () => {
     const { service, tmp } = await makeService();
@@ -481,23 +396,10 @@ describe('BUG-27 reload / cambio externo aceptan esquemas no soportados', () => 
       },
       { timeout: 1000 },
     );
-    // Sin ediciones locales no hay conflicto que resolver.
     expect(events.sent.some((e) => e.channel === IPC_EVENTS.conflictDetected)).toBe(false);
   });
 });
 
-// BUG-28 — CommandService.undo no es atómico: aplica los inversos uno a uno y,
-// si el k-ésimo falla, los k-1 anteriores ya están aplicados (documento medio
-// revertido) aunque el paso se devuelva al undoStack. Reproducible sin fault
-// injection: en un `batch` [setLocation X, setName X→Y] el undo aplica primero
-// el inverso de setName (setAttribute, por nodo: el item vuelve a llamarse X) y
-// después el `setLocation id: X` del inverso, que busca X en un índice que no
-// se reconstruye entre inversos (solo conoce Y) y falla.
-// Fuente: apps/back/src/application/services/CommandService.ts:151-176
-// Esperado (elección de diseño): undo es todo-o-nada. Si devuelve Left el
-// documento queda exactamente como antes del undo; si devuelve Right queda
-// totalmente revertido. Lo ideal es que este undo concreto funcione.
-// Remove `.fails` when fixing; the test must then pass.
 describe('BUG-28 undo de un batch deja el documento medio revertido', () => {
   it('undo de [setLocation, setName] es todo-o-nada', async () => {
     const { service, tmp } = await makeService();
@@ -537,7 +439,6 @@ describe('BUG-28 undo de un batch deja el documento medio revertido', () => {
     });
     expect(batched.isRight()).toBe(true);
 
-    // Referencia al nodo vivo (la identidad se conserva al renombrar).
     const target = service.getEditTarget(sessionId);
     if (!target.isRight()) throw new Error('sin sesión');
     const node = target.value.index.get('TbBug28Renamed');
@@ -554,7 +455,6 @@ describe('BUG-28 undo de un batch deja el documento medio revertido', () => {
     const after = snapshot();
 
     if (undone.isLeft()) {
-      // Fallo: el documento debe quedar intacto.
       expect(after).toEqual(before);
     } else {
       expect(after.name).toBe('TbBug28');
@@ -563,12 +463,6 @@ describe('BUG-28 undo de un batch deja el documento medio revertido', () => {
   });
 });
 
-// BUG-29 — IpcController.pendingOpen nunca se limpia tras consumirse: cada
-// llamada a `rdlc:pendingOpen` (p. ej. recarga del renderer, HMR) devuelve otra
-// vez el fichero de arranque y el front lo reabre.
-// Fuente: apps/back/src/presentation/ipc/IpcController.ts:86-89
-// Esperado: el primer get devuelve la ruta; los siguientes devuelven null.
-// Remove `.fails` when fixing; the test must then pass.
 describe('BUG-29 pendingOpen se devuelve más de una vez', () => {
   it('el segundo getPendingOpen devuelve null', async () => {
     ipcHandlers.clear();

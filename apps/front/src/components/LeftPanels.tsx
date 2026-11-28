@@ -18,15 +18,9 @@ export interface LeftPanelsProps {
   onSelectItem: (id: string) => void;
   onSelectCell: (cell: SelectedCell) => void;
   onPickExpression: (expression: string, name: string) => void;
-  /** Ancho de cada panel (lo comparte la app). */
   panels: PanelLayoutApi;
 }
 
-/**
- * Asides de la izquierda (Jerarquía y Variables), visibles por toggle y con el
- * ancho ajustable desde su borde derecho. Si la ventana estrecha, ceden hasta
- * su mínimo antes que el lienzo (`shrink` + `min-width`).
- */
 export function LeftPanels({
   projection,
   showHierarchy,

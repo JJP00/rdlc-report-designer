@@ -238,7 +238,6 @@ describe('geometría con cabeceras', () => {
 });
 
 describe('celdas fusionadas', () => {
-  // Fila 0: [A (2 columnas)][B]; filas 1–2: [C (2 filas)][D][E] / [·][F][G].
   const merged = table('t', [
     { height: cm(1), cells: [{ content: text('A'), colSpan: 2 }, { content: text('B') }] },
     {
@@ -377,7 +376,6 @@ describe('jerarquía de filas y columnas', () => {
     extra: Partial<TablixMemberDto> = {},
   ): TablixMemberDto => ({ path, children, total: 'none', ...extra });
 
-  // 0: estática · 1: grupo «g» [1.0: grupo hoja «h» · 1.1: grupo «i» [hoja]] · 2: estática
   const hierarchy = [
     node([0]),
     node(

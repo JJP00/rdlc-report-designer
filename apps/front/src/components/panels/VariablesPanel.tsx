@@ -9,19 +9,9 @@ import { VARIABLE_GROUPS, variableEntries, type VariableEntry } from '@/lib/vari
 
 interface VariablesPanelProps {
   meta: ReportMetaDto;
-  /**
-   * Elige una variable: con un editor de expresiones enfocado se inserta en el
-   * cursor; si no, el contenedor (App) cae al portapapeles.
-   */
   onPick?: (expression: string, name: string) => void;
 }
 
-/**
- * Lista de variables del informe con buscador y **grupos colapsables**:
- * campos del dataset, parámetros, funciones del bloque `<Code>`, Globals! y
- * User!. Al pinchar se copia la expresión (el autocompletado/inserción en
- * Monaco llega con el dominio `expression`).
- */
 export function VariablesPanel({ meta, onPick }: VariablesPanelProps): ReactNode {
   const t = useT();
   const [query, setQuery] = useState('');
@@ -104,11 +94,9 @@ export function VariablesPanel({ meta, onPick }: VariablesPanelProps): ReactNode
         />
       </div>
 
-      {/* Scroll nativo con el estilo global de barras. */}
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex flex-col gap-0.5 p-1">
           {groups.map(([group, list]) => {
-            // Al buscar, los grupos con resultados se muestran siempre abiertos.
             const isOpen = searching || !collapsed[group];
             const label = list[0]?.groupLabel ?? group;
             return (

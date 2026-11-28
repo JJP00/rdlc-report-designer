@@ -12,11 +12,6 @@ import {
 import { edgeReadingId, nextReadingId, selectionAnnouncement } from '@/hooks/canvasA11y';
 import { flattenItems } from '@/lib/projection';
 
-/**
- * Accesibilidad del lienzo: orden de lectura, anuncios de la selección en la
- * región viva y teclado (Tab/Home/End recorren los elementos, Enter edita el
- * texto).
- */
 export function useCanvasA11y({
   projection,
   selectedId,
@@ -46,8 +41,6 @@ export function useCanvasA11y({
       if (items.length === 0) setLiveMessage(t('canvas.a11y.emptyPage'));
       return;
     }
-    // Selección nueva: se anuncia al instante; mover con flechas, con retardo
-    // para no encadenar mensajes.
     if (announcedSelectionRef.current !== selectedItem.id) {
       announcedSelectionRef.current = selectedItem.id;
       setLiveMessage(selectionAnnouncement(selectedItem, t));
@@ -66,7 +59,6 @@ export function useCanvasA11y({
       const next = onSelect
         ? nextReadingId(itemIds, selectedId ?? null, event.shiftKey ? -1 : 1)
         : null;
-      // Sin siguiente (fuera del rango) el Tab sigue su curso y sale del lienzo.
       if (!next) return;
       event.preventDefault();
       onSelect?.(next);
@@ -102,7 +94,6 @@ export function useCanvasA11y({
   };
 
   const handleFocus = (event: ReactFocusEvent<HTMLDivElement>): void => {
-    // Solo al llegar con teclado (no con clic): selecciona el primero.
     if (event.target !== event.currentTarget) return;
     if (!event.currentTarget.matches(':focus-visible')) return;
     if (itemIds.length === 0) {

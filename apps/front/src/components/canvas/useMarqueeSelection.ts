@@ -3,13 +3,6 @@ import { useRef, type RefObject } from 'react';
 import type { ProjectionDto } from '@rdlc-designer/contracts';
 import { flattenItems } from '@/lib/projection';
 
-/**
- * Marco de selección (U3): arrastrar sobre el fondo del lienzo y adoptar como
- * multiselección los items que intersecta. Vive en un hook para no engordar
- * `CanvasPreview` y para poder razonarlo aparte; la capa pinta el rect con el
- * `marqueeRef` que devuelve.
- */
-
 export interface MarqueeHandlers {
   onMouseDown: (event: Konva.KonvaEventObject<MouseEvent>) => void;
   onMouseMove: () => void;
@@ -17,10 +10,8 @@ export interface MarqueeHandlers {
 }
 
 export interface MarqueeSelection {
-  /** Rect del marco (se pinta en una capa propia, invisible hasta el drag). */
   marqueeRef: RefObject<Konva.Rect | null>;
   handlers: MarqueeHandlers;
-  /** Tras un marco, el `click` sintético del stage no debe limpiar la selección. */
   suppressClickRef: RefObject<boolean>;
 }
 
@@ -37,10 +28,7 @@ export function useMarqueeSelection(options: {
 
   const onMouseDown = (event: Konva.KonvaEventObject<MouseEvent>): void => {
     if (!onSelectMany || event.evt.button !== 0) return;
-    // Solo desde el fondo del lienzo (los items cortan la propagación).
     if (event.target !== event.target.getStage()) return;
-    // Coordenadas del **papel** (aplica la inversa del zoom del stage), las
-    // mismas que `getClientRect({ relativeTo: stage })`.
     const pointer = stageRef.current?.getRelativePointerPosition();
     if (!pointer) return;
     startRef.current = pointer;
@@ -56,7 +44,6 @@ export function useMarqueeSelection(options: {
     if (!pointer) return;
     const dx = pointer.x - start.x;
     const dy = pointer.y - start.y;
-    // Umbral: por debajo es un click normal (que ya limpia la selección).
     if (!movedRef.current && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
     movedRef.current = true;
     rect.setAttrs({

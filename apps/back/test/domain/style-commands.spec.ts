@@ -8,8 +8,6 @@ import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validati
 import { corpusByName } from '../golden/fixtures.js';
 import { appliedOf, undoAll } from './command-test-utils.js';
 
-/** F1 — estilo del item (`setStyle`): fuente, colores, alineación, viñetas. */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -28,7 +26,6 @@ function open(name: string): {
   return { xml, doc, index: DocumentIndex.build(doc.root) };
 }
 
-/** XML del item `name` (del `Name="…"` a su cierre), para asertar solo lo suyo. */
 function itemSlice(xml: string, name: string): string {
   const at = xml.indexOf(`Name="${name}"`);
   if (at === -1) throw new Error(`No está '${name}' en el XML`);
@@ -61,7 +58,6 @@ describe('F1 · setStyle', () => {
     expect(output).toContain('<FontSize>12pt</FontSize>');
     expect(output).toContain('<FontWeight>Bold</FontWeight>');
 
-    // Orden canónico dentro de <Style>: FontFamily < FontSize < FontWeight.
     const styleStart = output.indexOf('<FontFamily>Arial</FontFamily>');
     expect(styleStart).toBeGreaterThan(0);
     expect(output.indexOf('<FontSize>12pt</FontSize>')).toBeGreaterThan(styleStart);
@@ -69,7 +65,6 @@ describe('F1 · setStyle', () => {
       output.indexOf('<FontSize>12pt</FontSize>'),
     );
 
-    // `applied` lleva el estilo completo para reconciliar el front.
     expect(appliedOf(applied.value, 'Textbox25')).toMatchObject({
       style: { fontFamily: 'Arial', fontWeight: 'Bold' },
     });
@@ -126,7 +121,6 @@ describe('F1 · setStyle', () => {
   it('respeta el estilo existente del item (no lo pisa)', () => {
     const { doc, index } = open('SalesInvoiceESP.rdlc');
 
-    // Textbox23 ya tiene VerticalAlign=Bottom y padding.
     const applied = applyCommand(
       { root: doc.root, index },
       { cmd: 'setStyle', id: 'Textbox23', style: { fontStyle: 'Italic' } },
@@ -143,9 +137,6 @@ describe('F1 · setStyle', () => {
   it('no escribe en un campo de DataSet con el mismo nombre (colisión)', () => {
     const { xml, doc, index } = open('SalesInvoiceESP.rdlc');
 
-    // `Description_Line` es a la vez un Textbox (con padding 5pt) y un campo del
-    // DataSet, que va al final del documento. El índice no debe dejar que el
-    // campo pise al item: el parche de estilo tiene que ir al Textbox.
     expect(index.get('Description_Line')?.tagName).toBe('Textbox');
 
     const applied = applyCommand(
@@ -162,14 +153,11 @@ describe('F1 · setStyle', () => {
     const output = adapter.serialize(doc);
     const textbox = itemSlice(output, 'Description_Line');
     expect(textbox).toContain('<Color>#123456</Color>');
-    // El padding del textbox no se toca…
     expect(textbox).toContain('<PaddingLeft>5pt</PaddingLeft>');
     expect(textbox).toContain('<PaddingRight>5pt</PaddingRight>');
-    // …y el campo homónimo del DataSet se queda sin `<Style>`.
     const field = output.slice(output.indexOf('<Field Name="Description_Line">'));
     expect(field.slice(0, field.indexOf('</Field>'))).not.toContain('<Style>');
 
-    // `applied` lleva el estilo real del item (con el padding) para el front.
     expect(appliedOf(applied.value, 'Description_Line')).toMatchObject({
       style: {
         padding: { left: { value: 5, unit: 'pt' }, right: { value: 5, unit: 'pt' } },
@@ -215,11 +203,9 @@ describe('F1 · setStyle', () => {
     expect(second.isRight()).toBe(true);
     if (!second.isRight()) return;
 
-    // Deshacer el segundo comando devuelve '#FF0000'.
     undoAll({ root: doc.root, index }, second.value);
     expect(adapter.serialize(doc)).toContain('<Color>#FF0000</Color>');
 
-    // Y deshacer el primero quita el nodo (inverso sin valor previo = comando con {}).
     undoAll({ root: doc.root, index }, first.value);
     expect(adapter.serialize(doc)).not.toContain('#FF0000');
   });
@@ -227,7 +213,6 @@ describe('F1 · setStyle', () => {
   it('aplica padding anidado (contrato) y el undo restaura bytes', () => {
     const { xml, doc, index } = open('SalesInvoiceESP.rdlc');
 
-    // Textbox23 ya tiene padding por lados: se toca solo `left`.
     const applied = applyCommand(
       { root: doc.root, index },
       { cmd: 'setStyle', id: 'Textbox23', style: { padding: { left: { value: 7, unit: 'pt' } } } },
@@ -237,7 +222,6 @@ describe('F1 · setStyle', () => {
 
     const output = adapter.serialize(doc);
     expect(output).toContain('<PaddingLeft>7pt</PaddingLeft>');
-    // El resto del padding no se pierde en la ida (ni en `applied`).
     expect(appliedOf(applied.value, 'Textbox23')).toMatchObject({
       style: { padding: { left: { value: 7, unit: 'pt' } } },
     });
@@ -250,7 +234,6 @@ describe('F1 · setStyle', () => {
   it('crea el <Style> y todos los lados del padding si no existen (imagen nueva)', () => {
     const { doc, index } = open('PalletOutput.rdlc');
 
-    // Imagen recién insertada: nace sin <Style>, así que el padding lo crea.
     const inserted = applyCommand(
       { root: doc.root, index },
       {
@@ -294,7 +277,6 @@ describe('F1 · setStyle', () => {
     expect(output).toContain('<PaddingBottom>3pt</PaddingBottom>');
     expect(output).toContain('<PaddingRight>4pt</PaddingRight>');
 
-    // El undo devuelve el XML al estado justo después de insertar.
     const undone = undoAll({ root: doc.root, index: DocumentIndex.build(doc.root) }, applied.value);
     expect(undone.isRight()).toBe(true);
     expect(adapter.serialize(doc)).toBe(afterInsert);
@@ -329,9 +311,7 @@ describe('F1 · setStyle', () => {
     const output = adapter.serialize(doc);
     const textbox = itemSlice(output, 'Textbox25');
     expect(textbox).toContain('<ListStyle>Bulleted</ListStyle>');
-    // Nunca dentro de un `<Style>`: el XSD no lo admite y el guardado se bloquea.
     expect(textbox).not.toMatch(/<Style>\s*<ListStyle>/);
-    // El front necesita la proyección nueva (los párrafos no viajan en `applied`).
     expect(applied.value.snapshotOut).toBe(true);
 
     const problems = validator.validate(output).problems;
@@ -374,8 +354,6 @@ describe('F1 · setStyle', () => {
     if (!applied.isRight()) return;
 
     const output = adapter.serialize(doc);
-    // Item + run: BC escribe la fuente en el run; solo con la del item, RB
-    // muestra el Arial 10 por defecto.
     expect(output.match(/<FontSize>7pt<\/FontSize>/g)).toHaveLength(2);
     expect(output.match(/<FontWeight>Bold<\/FontWeight>/g)).toHaveLength(2);
     const problems = validator.validate(output).problems;
@@ -426,16 +404,9 @@ describe('F1 · setStyle', () => {
     expect(undone.isRight()).toBe(true);
     expect(adapter.serialize(doc)).toBe(source);
   });
-
-  // Los bordes por lado (G2) viven en `border-commands.spec.ts`.
 });
 
 describe('F1 · setStyle · precedencia run > párrafo > item', () => {
-  /**
-   * `Textbox28` de PalletOutput: el tamaño vive en el *run*
-   * (`<FontSize>12pt</FontSize>`), no en el item. Escribir en el item no basta:
-   * hay que sincronizar el run o BC seguiría renderizando lo de antes.
-   */
   it('sincroniza el override del run con el valor del item', () => {
     const { xml, doc, index } = open('PalletOutput.rdlc');
 
@@ -449,10 +420,8 @@ describe('F1 · setStyle · precedencia run > párrafo > item', () => {
     const textbox = itemSlice(adapter.serialize(doc), 'Textbox28');
     expect(textbox).not.toContain('<FontSize>12pt</FontSize>');
     expect(textbox).toContain('<FontSize>14pt</FontSize>');
-    // 3 runs + el estilo del item (el valor del item manda en los cuatro).
     expect(textbox.match(/<FontSize>14pt<\/FontSize>/g)).toHaveLength(4);
 
-    // El front necesita proyección nueva: hay overrides que `applied` no expresa.
     expect(applied.value.snapshotOut).toBe(true);
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
@@ -463,7 +432,6 @@ describe('F1 · setStyle · precedencia run > párrafo > item', () => {
   it('escribe TextAlign en el párrafo (BC solo lo lee ahí) y no lo añade al item', () => {
     const { xml, doc, index } = open('PalletOutput.rdlc');
 
-    // Textbox25 tiene <TextAlign>Center</TextAlign> en el párrafo (y nada en el item).
     const applied = applyCommand(
       { root: doc.root, index },
       { cmd: 'setStyle', id: 'Textbox25', style: { textAlign: 'Right' } },
@@ -491,9 +459,7 @@ describe('F1 · setStyle · precedencia run > párrafo > item', () => {
     if (!applied.isRight()) return;
 
     const textbox = itemSlice(adapter.serialize(doc), 'Textbox28');
-    // El tamaño de los runs no se toca…
     expect(textbox.match(/<FontSize>12pt<\/FontSize>/g)).toHaveLength(3);
-    // …pero el color sí se replica en los runs (RB lo resuelve ahí) → snapshot.
     expect(textbox.match(/<Color>#FF0000<\/Color>/g)).toHaveLength(4);
     expect(applied.value.snapshotOut).toBe(true);
   });

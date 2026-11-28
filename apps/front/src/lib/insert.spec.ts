@@ -3,8 +3,6 @@ import type { ProjectionDto, TablixDto } from '@rdlc-designer/contracts';
 import type { CanvasHit } from './hit';
 import { insertSpecAt } from './insert';
 
-/** El item insertado en una celda de Tablix ocupa la celda (como RB). */
-
 function textbox(id: string) {
   return {
     kind: 'textbox' as const,
@@ -71,7 +69,6 @@ function hit(scope: CanvasHit['scope'], point: { x: number; y: number }): Canvas
 
 describe('insertSpecAt', () => {
   it('dentro de una celda: nace con el tamaño de la celda y en su origen', () => {
-    // Celda (0,1): 3 cm de ancho × 1,2 cm de alto.
     const spec = insertSpecAt(
       'textbox',
       hit({ kind: 'tablixCell', id: 'T', row: 0, col: 1 }, { x: 1.7, y: 0.4 }),

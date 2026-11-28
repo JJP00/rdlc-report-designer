@@ -35,7 +35,6 @@ describe('intersectsBox', () => {
 
 describe('itemExtent', () => {
   it('usa la caja del item en px de papel', () => {
-    // 37.795 px/cm
     const box = itemExtent(textbox('t', 1, 2, 3, 4), 0, 0);
     expect(box.x).toBeCloseTo(75.59, 1);
     expect(box.y).toBeCloseTo(37.8, 1);
@@ -131,7 +130,6 @@ describe('countProjectionItems', () => {
       },
     } as ProjectionDto;
 
-    // 1 (encabezado) + 1 (rectángulo) + 2 (hijos) = 4
     expect(countProjectionItems(projection)).toBe(4);
     expect(CULL_MIN_ITEMS).toBeGreaterThan(4);
   });

@@ -6,13 +6,6 @@ import type { CommandContext, CommandOutcome } from './CommandContext.js';
 
 export type SetReportCodeCommand = Extract<RdlcCommand, { cmd: 'setReportCode' }>;
 
-/**
- * Bloque `<Code>` VB custom (atómico). Si no existe se crea en su posición
- * canónica dentro de `<Report>` (tras `ReportSections`).
- *
- * Con código vacío el bloque **no se crea** y, si existía, se quita: así un
- * fichero sin código no gana un `<Code></Code>` al vaciarlo y guardar.
- */
 export function applySetReportCode(
   ctx: CommandContext,
   command: SetReportCodeCommand,

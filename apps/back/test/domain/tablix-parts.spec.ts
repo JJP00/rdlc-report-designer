@@ -19,16 +19,9 @@ import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js'
 import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 
-/**
- * Piezas del Tablix compartidas por geometría, estructura, grupos y pegado: la
- * rejilla (en qué columna cae cada `TablixCell` según la convención de la fila)
- * y la navegación por las jerarquías (cada hoja es una fila/columna del body).
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const parse = (xml: string): RdlcNode => adapter.parse(xml).root;
 
-/** `_` es una `TablixCell` vacía; `c2`/`r3` declaran `ColSpan`/`RowSpan`; `x` nada. */
 function rowOf(...specs: string[]): RdlcNode {
   const cells = specs.map((spec) => {
     if (spec === '_') return '<TablixCell />';
@@ -80,7 +73,6 @@ describe('tablixParts · lectura de la rejilla', () => {
     expect(usesSlotCells(rowOf(...cells), columns, covered)).toBe(expected);
   });
 
-  /** `columna` por celda; `*` marca las de relleno. */
   const layout = (cells: string[], columnCount?: number): string =>
     positionedCells(rowOf(...cells), columnCount)
       .map((entry) => `${entry.col}${entry.placeholder ? '*' : ''}`)
@@ -113,7 +105,6 @@ describe('tablixParts · lectura de la rejilla', () => {
 
 describe('tablixParts · rejillas dañadas que el XSD admite', () => {
   it('un RowSpan en una celda de relleno no tapa filas: el relleno no cuenta', () => {
-    // La celda 1 está bajo el ColSpan de la 0 y aun así declara un RowSpan.
     const rows = [rowOf('c2', 'r2', 'x'), rowOf('x', 'x', 'x')];
     expect(rowSpanCoverage(rows, 1, 3)).toEqual([false, false, false]);
   });
@@ -129,14 +120,12 @@ describe('tablixParts · navegación por la jerarquía', () => {
       children.length ? `<TablixMembers>${children.join('')}</TablixMembers>` : ''
     }</TablixMember>`;
 
-  /** Hojas: h(0) · a(1) · b(2) · c(3) · f(4), con `G[a S[b c]]`. */
   const hierarchy = parse(
     `<TablixRowHierarchy><TablixMembers>${member('h')}${member('G', member('a'), member('S', member('b'), member('c')))}${member('f')}</TablixMembers></TablixRowHierarchy>`,
   );
   const members = hierarchy.child('TablixMembers')!;
   const label = (node: RdlcNode | null | undefined): string | undefined =>
     node?.child('DataElementName')?.text();
-  /** Etiqueta del miembro dueño de un `TablixMembers` (`raíz` si no lo hay). */
   const owner = (container: RdlcNode): string => label(container.parent) ?? 'raíz';
   const at = (ref: { container: RdlcNode; index: number }): string =>
     `${owner(ref.container)}[${ref.index}]`;
@@ -197,7 +186,6 @@ describe('tablixParts · navegación por la jerarquía', () => {
     [1, 'G[0]'],
     [2, 'S[0]'],
     [3, 'S[1]'],
-    // Justo detrás del grupo ya no se está dentro de él.
     [4, 'raíz[2]'],
     [5, 'raíz[3]'],
   ])('leafInsertionPoint(%i) es %s', (leaf, expected) => {
@@ -209,8 +197,6 @@ describe('tablixParts · navegación por la jerarquía', () => {
   });
 });
 
-/* Una ruta que "atraviesa" una hoja no puede resolver a una hermana: los
- * comandos con `path` editarían otro miembro en vez de rechazarla. */
 describe('regresión · una ruta de miembro no continúa bajo una hoja', () => {
   it('setMemberVisibility la rechaza con rowPathMissing y no toca el documento', () => {
     const doc = adapter.parse(

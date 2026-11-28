@@ -24,13 +24,6 @@ function regionFor(tagName: string): RegionName | undefined {
   return undefined;
 }
 
-/**
- * Items de informe (el `choice` de `ReportItems` del XSD). Solo estos nodos
- * entran en el índice: el RDL reutiliza `Name` en campos de DataSet, parámetros
- * y orígenes de datos, y los `DataSets` van **después** de `ReportSections`, así
- * que un campo llamado como un textbox pisaría su entrada y los comandos
- * (estilo, bordes, color…) escribirían en el nodo equivocado.
- */
 const REPORT_ITEM_TAGS = new Set([
   'Line',
   'Rectangle',
@@ -44,18 +37,10 @@ const REPORT_ITEM_TAGS = new Set([
   'CustomReportItem',
 ]);
 
-/**
- * Índice `Name → nodo` del documento. Es la clave de los comandos: resolver un
- * `id` es O(1) y las operaciones del backend no recorren el árbol.
- * Además sabe en qué región vive cada elemento y los límites de cada región
- * (invariante: un item no puede salir de su región).
- */
 export class DocumentIndex {
   private readonly byName = new Map<string, RdlcNode>();
-  /** Nombres en minúsculas: la unicidad de RB/VB ignora mayúsculas. */
   private readonly lowerNames = new Set<string>();
   private readonly regionByName = new Map<string, RegionName>();
-  /** Items que viven dentro de otro item (ReportItems o celda de Tablix). */
   private readonly nestedNames = new Set<string>();
   private readonly boundsValue: DocumentBounds;
 
@@ -84,12 +69,6 @@ export class DocumentIndex {
     return this.byName.get(name);
   }
 
-  /**
-   * `true` si algún item de informe usa ese nombre **sin distinguir
-   * mayúsculas**: Report Builder resuelve los nombres con el motor VB
-   * (`Textbox3` y `textbox3` chocan aunque el XML valide). `get` sigue siendo
-   * exacto: los ids de la proyección conservan su caja.
-   */
   has(name: string): boolean {
     return this.lowerNames.has(name.toLowerCase());
   }
@@ -102,12 +81,10 @@ export class DocumentIndex {
     return this.byName.size;
   }
 
-  /** Región en la que vive el elemento indexado. */
   regionOf(name: string): RegionName | undefined {
     return this.regionByName.get(name);
   }
 
-  /** true si el item está dentro de otro item (posición relativa al contenedor). */
   isNested(name: string): boolean {
     return this.nestedNames.has(name);
   }
@@ -116,12 +93,6 @@ export class DocumentIndex {
     return this.boundsValue;
   }
 
-  /**
-   * Límites aplicables al item:
-   * - top-level → el de su región;
-   * - anidado → `undefined` (sus coordenadas son relativas al contenedor, que
-   *   puede no declarar tamaño en el XML; el clamp máximo lo hace el lienzo).
-   */
   boundsOf(name: string): RegionBounds | undefined {
     if (this.isNested(name)) return undefined;
     const region = this.regionOf(name) ?? 'body';

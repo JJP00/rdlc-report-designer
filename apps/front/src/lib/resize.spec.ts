@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeResize, MIN_SIZE_CM, resizeBoundary, resizeBoundaryTo, type BoxCm } from './resize';
 
-/** Redimensionado con tiradores: tamaño mínimo, imán y límites. */
-
 const box: BoxCm = { top: 2, left: 3, width: 5, height: 1 };
 const noSnap = { snap: false, snapCm: 0.1 };
 
@@ -29,7 +27,6 @@ describe('computeResize', () => {
     const result = computeResize({ handle: 'nw', start: box, dxCm: 50, dyCm: 50, ...noSnap });
     expect(result.width).toBe(MIN_SIZE_CM);
     expect(result.height).toBe(MIN_SIZE_CM);
-    // La esquina sureste se queda donde estaba.
     expect(result.left).toBeCloseTo(8 - MIN_SIZE_CM, 4);
     expect(result.top).toBeCloseTo(3 - MIN_SIZE_CM, 4);
   });
@@ -55,7 +52,6 @@ describe('computeResize', () => {
     });
     expect(west.left).toBe(1.8);
     expect(west.width).toBe(6.2);
-    // El borde este (que no se arrastra) se queda donde estaba.
     expect(west.left + west.width).toBeCloseTo(box.left + box.width, 4);
   });
 
@@ -98,7 +94,6 @@ describe('resizeBoundary', () => {
   it('aplica el desplazamiento de la frontera y lo imanta a 0,1 cm', () => {
     expect(resizeBoundary({ value: 3, unit: 'cm' }, 1.5)).toEqual({ value: 4.5, unit: 'cm' });
     expect(resizeBoundary({ value: 3, unit: 'cm' }, -1)).toEqual({ value: 2, unit: 'cm' });
-    // 3 + 0.34 → 3.34 → imán → 3.3
     expect(resizeBoundary({ value: 3, unit: 'cm' }, 0.34)).toEqual({ value: 3.3, unit: 'cm' });
   });
 
@@ -114,7 +109,6 @@ describe('resizeBoundary', () => {
   });
 
   it('respeta la unidad del fichero (mm) sin mezclarla', () => {
-    // 10mm (1cm) + 0.37cm = 1.37cm → imán 1.4cm → 14mm
     expect(resizeBoundary({ value: 10, unit: 'mm' }, 0.37)).toEqual({ value: 14, unit: 'mm' });
     expect(resizeBoundary({ value: 20, unit: 'mm' }, 0.1, null)).toEqual({ value: 21, unit: 'mm' });
   });
@@ -132,7 +126,6 @@ describe('resizeBoundaryTo', () => {
 
   it('no baja del tamaño mínimo', () => {
     expect(resizeBoundaryTo({ value: 2, unit: 'cm' }, 0.01).value).toBe(MIN_SIZE_CM);
-    // 0.05cm en mm → 0.5mm
     expect(resizeBoundaryTo({ value: 0.4, unit: 'mm' }, -10).value).toBe(0.5);
   });
 

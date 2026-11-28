@@ -50,35 +50,24 @@ const INSERT_KINDS = ['textbox', 'rectangle', 'line', 'image', 'tablix'] as cons
 
 export interface CanvasAreaProps {
   projection: ProjectionDto | null;
-  /** Estado vacío: abrir un informe y recientes. */
   onOpenReport: () => void;
   recents: string[];
   onOpenRecent: (path: string) => void;
   zoom: number;
   selectedId: string | null;
-  /** Items adicionales de la multiselección (U3). */
   extraSelectedIds: string[];
-  /** Celda de Tablix seleccionada (F2 parte 3). */
   selectedCell: SelectedCell | null;
-  /** Último hit del click derecho (destino de Insertar/Pegar). */
   menuHit: CanvasHit | null;
   hasClipboard: boolean;
   reveal: { id: string; nonce: number } | null;
   onSelect: (id: string | null, additive?: boolean) => void;
-  /** Marco de selección: ids que intersectan la caja. */
   onSelectMany: (ids: string[]) => void;
   onSelectCell: (cell: SelectedCell, extend?: boolean, toggle?: boolean) => void;
-  /**
-   * Click derecho: hit bajo el cursor o `null` si cae fuera del papel (el menú
-   * queda con las acciones de la selección, sin Insertar/Pegar).
-   */
   onContextMenuHit: (hit: CanvasHit | null) => void;
   onZoomChange: (zoom: number) => void;
-  /** Publica el zoom de «ajustar al ancho» medido del hueco del lienzo. */
   onFitZoomChange: (zoom: number) => void;
   onMoveTo: (id: string, top: Length, left: Length) => void;
   onMoveMany: (moves: { id: string; top: Length; left: Length }[]) => void;
-  /** El drag soltó sobre otro contenedor: reparentar (`moveItem`). */
   onMoveItemToScope: (
     id: string,
     scope: ScopeRef,
@@ -86,34 +75,22 @@ export interface CanvasAreaProps {
     top: Length,
     left: Length,
   ) => void;
-  /** Tiradores de la selección: mover + redimensionar en un comando. */
   onResizeItem: (
     id: string,
     box: { top: Length; left: Length; width: Length; height: Length },
   ) => void;
-  /** Multiselección: escalar el bloque entero (un `batch`, un solo undo). */
   onResizeMany: (commands: BatchableCommand[]) => void;
-  /** Separadores de la rejilla: redimensionar una columna/fila del Tablix. */
   onResizeColumn: (id: string, column: number, width: Length) => void;
   onResizeRow: (id: string, row: number, height: Length) => void;
-  /** U10: alto de banda/cuerpo al arrastrar los bordes de la página (cm). */
   onResizeRegion: (region: 'pageHeader' | 'pageFooter' | 'body', cm: number) => void;
-  /** U10: ancho de la sección al arrastrar el borde derecho del informe (cm). */
   onResizeSectionWidth: (cm: number) => void;
-  /** U10: márgenes al arrastrar los marcadores de la regla. */
   onSetPageMargins: (margins: PageMarginsDto) => void;
   onInsertAt: (kind: NewItemSpec['kind'], hit: CanvasHit) => void;
-  /** Estructura del Tablix desde el menú contextual de una celda. */
   onAddRow: (id: string, row: number, where?: 'above' | 'below') => void;
-  /** Fila de relleno fuera del grupo que contiene la fila (`above`/`below`). */
   onAddRowOutside: (id: string, row: number, where: 'above' | 'below') => void;
-  /** Fila de relleno dentro del grupo, pegada a la fila (`above`/`below`). */
   onAddRowInside: (id: string, row: number, where: 'above' | 'below') => void;
-  /** F2.c: fila de totales pegada al grupo, con los agregados por columna. */
   onAddTotal: (id: string, row: number, where: 'above' | 'below') => void;
-  /** Abre «Propiedades del grupo» del grupo que posee la fila. */
   onOpenGroupProperties: (id: string, axis: 'row' | 'column', member: TablixMemberDto) => void;
-  /** Envuelve una fila estática en un grupo nuevo (menú contextual). */
   onAddRowGroup: (id: string, row: number, expression: string) => void;
   onDeleteRow: (id: string, row: number) => void;
   onAddColumn: (id: string, column: number, where?: 'left' | 'right') => void;
@@ -127,16 +104,12 @@ export interface CanvasAreaProps {
   onCut: () => void;
   onPasteAt: (scope: ScopeRef, index: number) => void;
   onDelete: () => void;
-  /** Abre el editor de texto del textbox (párrafos → runs). */
   onEditText: (id: string) => void;
-  /** Esc / menú: sube al contenedor del item seleccionado. */
   onSelectParent: () => void;
-  /** Orden de apilado entre los hermanos del contenedor. */
   onBringToFront: () => void;
   onSendToBack: () => void;
 }
 
-/** Lienzo + menú contextual (estructura del Tablix, acciones del item e insertar). */
 export function CanvasArea(props: CanvasAreaProps): ReactNode {
   const {
     projection,
@@ -192,21 +165,13 @@ export function CanvasArea(props: CanvasAreaProps): ReactNode {
   } = props;
   const t = useT();
 
-  /** Fila a agrupar desde el menú contextual (abre el diálogo de expresión). */
   const [groupRow, setGroupRow] = useState<{ id: string; row: number } | null>(null);
 
   const cellScope = cellScopeForMenu(menuHit, selectedCell);
-  // El item del menú: lo que hay bajo el cursor o, si el click cayó en vacío,
-  // lo que está **seleccionado** (así «Eliminar» funciona con un Tablix
-  // seleccionado por su borde aunque el click derecho caiga dentro de una celda).
   const menuItem =
     menuHit?.item ?? (selectedId && projection ? findItem(projection, selectedId) : undefined);
-  // El orden de apilado solo existe entre hermanos del mismo contenedor.
   const canReorder =
     projection && menuItem ? (findSiblings(projection, menuItem.id)?.length ?? 0) > 1 : false;
-  // Una cabecera/esquina ocupada no admite más items (como en RB): sin insertar.
-  // Ojo: el hit de un hueco vacío puede devolver el rectángulo contenedor como
-  // `item`; lo que manda es el **contenido del hueco** en la proyección.
   const headerOccupied = isHeaderSlotOccupied(projection, menuHit);
   const selection =
     cellScope && selectedCell && selectedCell.id === cellScope.id ? selectedCell : null;
@@ -286,7 +251,6 @@ export function CanvasArea(props: CanvasAreaProps): ReactNode {
         />
       </ContextMenu>
 
-      {/* «Agrupar la fila…»: el mismo diálogo de expresión que el árbol de Estructura. */}
       {groupRow ? (
         <ExpressionDialog
           title={t('toolbar.canvas.groupRowTitle', { row: groupRow.row + 1 })}
@@ -340,7 +304,6 @@ type CanvasMenuProps = Pick<
   onGroupRow: (id: string, row: number) => void;
 };
 
-/** Contenido del menú contextual del lienzo (extraído para legibilidad). */
 function CanvasMenuContent({
   menuHit,
   menuItem,
@@ -460,12 +423,6 @@ function menuLabel(
   return t('toolbar.canvas.label');
 }
 
-/**
- * Celda del menú contextual: si el click derecho atraviesa una celda que forma
- * parte de la selección (aunque el elemento más interno sea de un tablix
- * anidado), manda esa; si no, la celda del scope del hit.
- */
-/** Submenú «Insertar fila o columna» (con dentro/fuera del grupo si aplica). */
 function InsertRowColumnMenu({
   cellScope,
   inGroup,
@@ -526,7 +483,6 @@ function InsertRowColumnMenu({
   );
 }
 
-/** true si el hit cae en una celda de cabecera/esquina **con contenido**. */
 function isHeaderSlotOccupied(projection: ProjectionDto | null, hit: CanvasHit | null): boolean {
   if (!projection || !hit) return false;
   const { scope } = hit;
@@ -559,7 +515,6 @@ function cellScopeForMenu(
   return null;
 }
 
-/** Último tramo de una ruta (Windows o POSIX). */
 function fileName(path: string): string {
   return path.split('/').pop() || path;
 }
@@ -605,7 +560,6 @@ function EmptyCanvas({
   );
 }
 
-/** Acciones de estructura del Tablix: insertar, borrar (rango) y fusionar. */
 function TablixMenuItems({
   cellScope,
   selection,
@@ -630,10 +584,8 @@ function TablixMenuItems({
   onAddRow: (id: string, row: number, where?: 'above' | 'below') => void;
   onAddRowOutside: (id: string, row: number, where: 'above' | 'below') => void;
   onAddRowInside: (id: string, row: number, where: 'above' | 'below') => void;
-  /** F2.c: fila de totales pegada al grupo, con los agregados por columna. */
   onAddTotal: (id: string, row: number, where: 'above' | 'below') => void;
   onOpenGroupProperties: (id: string, axis: 'row' | 'column', member: TablixMemberDto) => void;
-  /** Fila estática: abrir «Agrupar la fila…» (grupo nuevo). */
   onGroupRow: (id: string, row: number) => void;
   onDeleteRow: (id: string, row: number) => void;
   onAddColumn: (id: string, column: number, where?: 'left' | 'right') => void;
@@ -648,22 +600,16 @@ function TablixMenuItems({
   const selectedRefs = selection ? selectionCells(selection) : [];
   const rowsTouched = selection ? selectionRows(selection) : [];
   const colsTouched = selection ? selectionCols(selection) : [];
-  // Tramo a fusionar (una fila, celdas contiguas), contando las sueltas de Ctrl.
   const mergeRange =
     selection && canMergeSelection(selection) ? selectionBounds(selection) : undefined;
-  // Grupo que posee la fila (incluye grupos hoja) para «dentro/fuera del
-  // grupo» y «Propiedades del grupo».
   const group = tablix ? memberForLeafGroup(tablix, 'row', cellScope.row) : undefined;
 
-  /** Celda ancla de una fusión (`ColSpan`/`RowSpan` > 1) en el layout. */
   const mergedCellAt = (ref: { row: number; col: number }) =>
     layout?.cells.find(
       (cell) =>
         cell.row === ref.row && cell.col === ref.col && (cell.colSpan > 1 || cell.rowSpan > 1),
     );
 
-  // "Separar celdas" también con el click derecho directo sobre la celda
-  // combinada (aunque no haya selección de celdas): manda la celda del hit.
   const mergedAnchor =
     (cellScope ? mergedCellAt(cellScope) : undefined) ??
     selectedRefs.map(mergedCellAt).find((cell) => cell !== undefined);
@@ -703,7 +649,6 @@ function TablixMenuItems({
         </ContextMenuItem>
       )}
 
-      {/* Borrado: con varias celdas se borran sus filas/columnas en lote. */}
       <DeleteRowsColumnsMenu
         cellScope={cellScope}
         rowsTouched={rowsTouched}
@@ -727,7 +672,6 @@ function TablixMenuItems({
   );
 }
 
-/** Borrado de la fila/columna de la celda, o en lote de las celdas elegidas. */
 function DeleteRowsColumnsMenu({
   cellScope,
   rowsTouched,
@@ -787,7 +731,6 @@ function DeleteRowsColumnsMenu({
   );
 }
 
-/** Fusión: combinar un tramo contiguo de una fila o separar la celda del hit. */
 function MergeCellsMenu({
   cellScope,
   mergeRange,
@@ -827,7 +770,6 @@ function MergeCellsMenu({
   );
 }
 
-/** Acciones del item bajo el cursor (portapapeles, duplicar, eliminar…). */
 function ItemActionsMenu({
   item,
   hasClipboard,

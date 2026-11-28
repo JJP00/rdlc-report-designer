@@ -276,7 +276,6 @@ describe('errores de la API: detalles', () => {
 
 describe('texto de diseño y formatos', () => {
   it.each([
-    // Con espacios delante es expresión, pero ya no se resume al nombre.
     ['  =Fields!A.Value', '[exp]'],
     ['a =  ', 'a =  '],
     ['x=Fields!A.Value', 'x=Fields!A.Value'],

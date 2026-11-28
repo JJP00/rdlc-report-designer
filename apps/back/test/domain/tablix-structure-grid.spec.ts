@@ -13,14 +13,6 @@ import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 
-/**
- * Estructura del Tablix sobre rejillas mínimas: cada caso comprueba la rejilla
- * **exacta** (qué celda queda dónde, con qué `ColSpan`/`RowSpan`) y las
- * jerarquías, además del XSD y del undo byte-exacto. Cubre las dos
- * convenciones de fusión (SSRS/BC, una celda por columna, y la del editor, solo
- * anclas) y los rechazos con su motivo y parámetros.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -29,13 +21,6 @@ const validator = new LibXml2SchemaValidatorAdapter(
   ),
 );
 
-/* ------------------------------- fixtures ------------------------------- */
-
-/**
- * Celda en notación corta: `_` es una `TablixCell` vacía; `A c2 r3` es una
- * celda con el textbox `A`, `ColSpan` 2 y `RowSpan` 3. Lo que empieza por `<`
- * es XML ya escrito.
- */
 function cellXml(spec: string): string {
   if (spec.startsWith('<')) return spec;
   const [name, ...spans] = spec.split(' ');
@@ -51,25 +36,20 @@ function cellXml(spec: string): string {
 
 const membersXml = (members: string[]): string =>
   `<TablixMembers>${members.join('')}</TablixMembers>`;
-/** Hoja estática; la etiqueta la distingue de las que crean los comandos. */
 const leaf = (label: string): string =>
   `<TablixMember><DataElementName>${label}</DataElementName></TablixMember>`;
-/** Grupo (hoja si no se le dan hijos). */
 const group = (name: string, ...children: string[]): string =>
   `<TablixMember><Group Name="${name}" />${children.length ? membersXml(children) : ''}</TablixMember>`;
-/** Contenedor estático. */
 const box = (...children: string[]): string =>
   `<TablixMember>${membersXml(children)}</TablixMember>`;
 
 interface GridSpec {
   rows: string[][];
-  /** Nº de columnas; por defecto, el de celdas de la primera fila. */
   columns?: number;
   rowMembers?: string[];
   columnMembers?: string[];
 }
 
-/** La fila i mide `i+1` cm de alto y la columna j `j+1` cm de ancho. */
 function reportXml(spec: GridSpec): string {
   const columnCount = spec.columns ?? spec.rows[0]!.length;
   const columns = Array.from(
@@ -125,8 +105,6 @@ function openXml(xml: string, mutate?: (tablix: RdlcNode) => void): Fixture {
 
 const openGrid = (spec: GridSpec): Fixture => openXml(reportXml(spec));
 
-/* ------------------------------- lectura -------------------------------- */
-
 function tablixOf(fixture: Fixture): RdlcNode {
   return fixture.ctx.index.get('T')!;
 }
@@ -135,7 +113,6 @@ function bodyList(tablix: RdlcNode, container: string, tag: string): RdlcNode[] 
   return tablix.child('TablixBody')?.child(container)?.children(tag) ?? [];
 }
 
-/** Celda en la misma notación de la entrada; `+` es un textbox recién creado. */
 function cellShape(cell: RdlcNode): string {
   const contents = cell.child('CellContents');
   if (!contents) return '_';
@@ -152,7 +129,6 @@ function cellShape(cell: RdlcNode): string {
   ].join(' ');
 }
 
-/** `Grupo[hijo hijo]`; las hojas que crean los comandos salen como `.`. */
 function memberShape(member: RdlcNode): string {
   const name = member.child('Group')?.attribute('Name');
   const nested = member.child('TablixMembers');
@@ -191,18 +167,12 @@ function textboxNames(node: RdlcNode): string[] {
   return [...own, ...node.children().flatMap(textboxNames)];
 }
 
-/* ------------------------------ aplicación ------------------------------ */
-
 function mustApply(fixture: Fixture, command: DomainCommand): AppliedCommand {
   const result = applyCommand(fixture.ctx, command);
   if (result.isLeft()) throw new Error(`Rechazado: ${result.value.reason}`);
   return result.value;
 }
 
-/**
- * Aplica el comando, comprueba XSD y nombres únicos, captura la forma y
- * verifica que el undo devuelve el XML byte a byte.
- */
 function roundTrip(fixture: Fixture, command: DomainCommand): ReturnType<typeof snapshot> {
   const before = fixture.serialize();
   const outcome = mustApply(fixture, command);
@@ -229,7 +199,6 @@ function rejectionOf(
   return { code, reason, ...(params ? { params } : {}) };
 }
 
-/** El rechazo lleva código, motivo y parámetros, y no toca el documento. */
 function expectRejected(
   fixture: Fixture,
   command: DomainCommand,
@@ -245,9 +214,6 @@ function expectRejected(
   expect(fixture.serialize()).toBe(before);
 }
 
-/* ------------------------------- rechazos ------------------------------- */
-
-/** Un comando de cada tipo, válido sobre `PLAIN` (2×2 con la fila 1 en grupo). */
 const EVERY_COMMAND: DomainCommand[] = [
   { cmd: 'addRow', id: 'T', row: 1 },
   { cmd: 'addRowOutsideGroup', id: 'T', row: 1, where: 'above' },
@@ -393,7 +359,6 @@ describe('F2 · estructura del Tablix: rechazos', () => {
       ],
       rowMembers: [group('G'), leaf('b')],
     });
-    // El estado del documento tras este rechazo tiene su propio bug (más abajo).
     expect(rejectionOf(fixture, command)).toEqual({
       code: 'E_COMMAND_REJECTED',
       reason: 'rowCoveredByMergedCells',
@@ -493,8 +458,6 @@ describe('F2 · estructura del Tablix: contrato del resultado', () => {
     expect(mustApply(fixture, command).snapshotOut).toBe(true);
   });
 });
-
-/* ------------------------------- columnas ------------------------------- */
 
 describe('F2 · addColumn: rejilla exacta con celdas combinadas', () => {
   const SSRS: GridSpec = {
@@ -611,8 +574,6 @@ describe('F2 · deleteColumn: rejilla exacta con celdas combinadas', () => {
   });
 });
 
-/* -------------------------------- filas --------------------------------- */
-
 describe('F2 · addRow / deleteRow con RowSpan', () => {
   const BLOCK: GridSpec = {
     rows: [
@@ -697,7 +658,6 @@ describe('F2 · borrado en lote: índices en cualquier orden y atomicidad', () =
     expect(shape.columnMembers).toBe('c1 c3');
   });
 
-  // Quedan líneas detrás de las borradas: restaurar en otro orden las descoloca.
   it('si falla el último borrado, deleteRows restaura los anteriores en su sitio', () => {
     const fixture = openGrid({
       rows: [
@@ -727,10 +687,7 @@ describe('F2 · borrado en lote: índices en cualquier orden y atomicidad', () =
   });
 });
 
-/* -------------------------------- grupos -------------------------------- */
-
 describe('F2 · fila fuera/dentro con grupos anidados', () => {
-  /** Filas: H · S (de `Outer`) · D1, D2 (de `Inner`) · F. */
   const NESTED: GridSpec = {
     rows: [['H'], ['S'], ['D1'], ['D2'], ['F']],
     rowMembers: [
@@ -752,7 +709,6 @@ describe('F2 · fila fuera/dentro con grupos anidados', () => {
         const shape = roundTrip(openGrid(NESTED), { cmd, id: 'T', row, where });
         expect(shape.rowMembers).toBe(members);
         expect(shape.grid.indexOf('+')).toBe(at);
-        // El alto viene de la fila del borde del grupo junto a la que nace.
         expect(shape.heights.split(' ')[at]).toBe(height);
       },
     );
@@ -856,8 +812,6 @@ describe('F2 · fila fuera/dentro con grupos anidados', () => {
   );
 });
 
-/* ------------------------------ combinación ----------------------------- */
-
 describe('F2 · mergeCells: resultado exacto', () => {
   it.each<[string, GridSpec, number, number, string]>([
     ['no toca las celdas anteriores', { rows: [['A', 'B', 'C', 'D']] }, 1, 2, 'A | B c2 | _ | D'],
@@ -954,8 +908,6 @@ describe('F2 · unmergeCells: resultado exacto', () => {
   });
 });
 
-/* -------------------------------- formato ------------------------------- */
-
 describe('F2 · formato de la celda de referencia', () => {
   const styled = (name: string, color: string, span = ''): string =>
     `<TablixCell><CellContents><Textbox Name="${name}"><Style><BackgroundColor>${color}</BackgroundColor></Style></Textbox>${span}</CellContents></TablixCell>`;
@@ -972,7 +924,6 @@ describe('F2 · formato de la celda de referencia', () => {
   }
 
   it('una celda vacía no toma prestado el formato de otra columna ni de un span que no llega', () => {
-    // Fila 1: la columna 0 está vacía de verdad; la 1 la tapa el RowSpan de `Q`.
     const fixture = openGrid({
       rows: [
         [styled('P', 'Red'), styled('Q', 'Blue', '<RowSpan>2</RowSpan>')],
@@ -994,10 +945,6 @@ describe('F2 · formato de la celda de referencia', () => {
   });
 });
 
-/* ---------------------------- bugs conocidos ---------------------------- */
-
-/* Un rechazo no pasa por el journal: si el comando mutara el árbol antes de
- * devolver el error, el cambio se quedaría en el documento sin poder deshacerse. */
 describe('regresión · un rechazo de estructura no modifica el documento', () => {
   it('deleteColumn: el RowSpan está en una fila posterior a la primera', () => {
     const fixture = openGrid({
@@ -1036,8 +983,6 @@ describe('regresión · un rechazo de estructura no modifica el documento', () =
   });
 });
 
-/* La cobertura por `RowSpan` se decide sobre la rejilla intacta: releer filas ya
- * mutadas desplazaba el bloque cuando antes de él había otro `ColSpan`. */
 describe('regresión · addColumn dentro de un bloque precedido por otro ColSpan', () => {
   it('la fila tapada por el bloque gana un relleno, no un textbox', () => {
     const fixture = openGrid({
@@ -1051,16 +996,6 @@ describe('regresión · addColumn dentro de un bloque precedido por otro ColSpan
   });
 });
 
-/* ---------------------------- rejillas dañadas -------------------------- */
-
-/*
- * Ficheros editados a mano o por otras herramientas pueden traer cosas que el
- * editor no genera: spans en celdas de relleno, spans que se salen de la tabla,
- * filas incompletas o jerarquías que no cuadran con el body. El comando no debe
- * lanzar excepciones ni agravar el daño, y el undo sigue siendo byte-exacto.
- */
-
-/** Aplica sin exigir XSD (la entrada puede no cumplirlo) y comprueba el undo. */
 function applyDamaged(fixture: Fixture, command: DomainCommand, check: () => void): void {
   const before = fixture.serialize();
   const outcome = mustApply(fixture, command);
@@ -1073,7 +1008,6 @@ const rowNodes = (fixture: Fixture): RdlcNode[] =>
   bodyList(tablixOf(fixture), 'TablixRows', 'TablixRow');
 
 describe('F2 · un relleno que declara spans no cuenta como celda', () => {
-  // La celda `X` está bajo el `ColSpan` de `A` y declara sus propios spans.
   it('addColumn no alarga el ColSpan del relleno', () => {
     const fixture = openGrid({ rows: [['A c2', 'X c3', 'C', 'D']] });
     expect(roundTrip(fixture, { cmd: 'addColumn', id: 'T', column: 3 }).grid).toEqual([
@@ -1160,7 +1094,6 @@ describe('F2 · spans que se salen de la tabla y filas incompletas', () => {
   });
 
   it('unmergeCells no añade un segundo contenido a un hueco que ya tenía uno', () => {
-    // `Z` está bajo el RowSpan de `A` y aun así trae contenido.
     const fixture = openGrid({
       rows: [
         ['A r2', 'B'],
@@ -1174,7 +1107,6 @@ describe('F2 · spans que se salen de la tabla y filas incompletas', () => {
     });
   });
 
-  /** Quita `TablixCells` de la fila 1. */
   const withoutCells = (spec: GridSpec): Fixture =>
     openXml(reportXml(spec), (tablix) => {
       bodyList(tablix, 'TablixRows', 'TablixRow')[1]!.child('TablixCells')!.remove();
@@ -1280,7 +1212,6 @@ describe('F2 · borrado con una jerarquía que no cuadra con el body', () => {
   });
 
   it('un miembro al que le queda otro TablixMembers no se borra con la fila', () => {
-    // El XSD admite repetir `TablixMembers` dentro de un miembro.
     const twice = `<TablixMember>${membersXml([leaf('b')])}${membersXml([leaf('extra')])}</TablixMember>`;
     const fixture = openGrid({ rows: [['A'], ['B']], rowMembers: [leaf('a'), twice] });
     applyDamaged(fixture, { cmd: 'deleteRow', id: 'T', row: 1 }, () => {

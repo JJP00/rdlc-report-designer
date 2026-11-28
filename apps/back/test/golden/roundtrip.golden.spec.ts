@@ -3,14 +3,6 @@ import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js'
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { corpusByName, firstDiff, loadCorpus } from './fixtures.js';
 
-/**
- * Fase 0 — Gate go/no-go.
- *
- * Parsear y serializar cada fichero del corpus debe devolver los bytes
- * originales, exactos: CRLF, BOM, whitespace, comentarios, comillas y orden de
- * atributos, namespaces `rd:`, self-closing, `<Code>` VB incluido.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const corpus = loadCorpus();
 
@@ -39,8 +31,6 @@ describe('F0 · golden round-trip byte a byte', () => {
     expect(twice).toBe(once);
   });
 });
-
-/* ------------------------- parcheo quirúrgico --------------------------- */
 
 describe('F0 · parcheo quirúrgico (solo se toca lo editado)', () => {
   it('cambiar un valor altera exactamente un carácter del XML', () => {

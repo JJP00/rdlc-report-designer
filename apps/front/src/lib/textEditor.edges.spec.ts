@@ -25,7 +25,6 @@ import {
   updateRun,
 } from './textEditor';
 
-/** Dos párrafos de dos runs, todos con estilo: lo que cambie se nota. */
 const document_ = (): ParagraphDto[] => [
   {
     runs: [
@@ -244,7 +243,6 @@ describe('marcadores', () => {
   });
 
   it.each([
-    // texto, caret, punto de inserción
     ['⟨X⟩', 0, 0],
     ['⟨X⟩', 1, 3],
     ['⟨X⟩', 2, 3],
@@ -338,7 +336,6 @@ describe('markerRunAt', () => {
 });
 
 describe('protectMarkers: casos límite', () => {
-  /** `[a|b]`: aplica el cambio y devuelve texto, caret y si se corrigió. */
   const run = (prev: string, next: string, caret: number) => {
     const result = protectMarkers(prev, next, caret);
     return [result.text, result.caret, result.changed];

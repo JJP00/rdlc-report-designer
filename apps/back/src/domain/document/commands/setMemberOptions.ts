@@ -10,12 +10,6 @@ export type SetMemberOptionsCommand = Extract<RdlcCommand, { cmd: 'setMemberOpti
 
 type MemberTag = 'RepeatOnNewPage' | 'KeepWithGroup' | 'KeepTogether';
 
-/**
- * Orden de los hijos de `TablixMember` según `TablixMemberType` del XSD RDL 2016
- * (`ReportDefinition2016.xsd`). Ese tipo es un `choice` sin orden estricto, pero
- * se escribe en este orden para ser canónico; las etiquetas nuevas se insertan
- * tras todas las que las preceden en esta lista.
- */
 const MEMBER_ORDER = [
   'Group',
   'SortExpressions',
@@ -32,15 +26,6 @@ const MEMBER_ORDER = [
   'KeepTogether',
 ];
 
-/**
- * Opciones de fila/columna del Tablix (`RepeatOnNewPage`, `KeepWithGroup`,
- * `KeepTogether`) sobre el `TablixMember` apuntado por `path`. Funciona también
- * con miembros **estáticos** (sin `Group`), igual que `setMemberVisibility`.
- *
- * Como en `setItemOptions`: el valor por defecto (`false` / `None`) **quita** la
- * etiqueta y lo demás la escribe en orden canónico. Un solo comando = un solo
- * paso de undo.
- */
 export function applySetMemberOptions(
   ctx: CommandContext,
   command: SetMemberOptionsCommand,
@@ -74,7 +59,6 @@ export function applySetMemberOptions(
   return right({ snapshotOut: true });
 }
 
-/** Escribe el texto de la etiqueta; `null` la quita (valor por defecto). */
 function writeTag(member: RdlcNode, tag: MemberTag, value: string | null): void {
   const existing = member.child(tag);
 

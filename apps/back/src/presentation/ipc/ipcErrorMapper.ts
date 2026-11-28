@@ -3,12 +3,6 @@ import type { DomainError } from '../../shared/domainError.js';
 import { describeError } from '../../shared/describeError.js';
 import { UnexpectedError } from '../../shared/domainError.js';
 
-/**
- * Mapea errores de dominio al contrato IPC (`ok:false` + código + `reason`).
- * El `message` que viaja es el diagnóstico **en inglés** (logs, MCP); la UI
- * compone el mensaje visible desde `reason`/`params` con sus catálogos.
- * Equivalente al `httpErrorMapper` de 3DChess, pero para el canal IPC.
- */
 export function toIpcError(error: DomainError): IpcErrorDto {
   return {
     ok: false,

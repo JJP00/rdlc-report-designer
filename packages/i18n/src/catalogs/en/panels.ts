@@ -1,7 +1,3 @@
-/**
- * Paneles de propiedades del item: geometría, estilo, bordes, padding,
- * visibilidad y multiselección (barrido i18n: módulo «panels-item»).
- */
 export const panels = {
   item: {
     empty: 'Select an item on the canvas to edit its properties.',

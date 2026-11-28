@@ -15,7 +15,6 @@ const textbox = (paragraphs: TextboxDto['paragraphs']): TextboxDto => ({
   paragraphs,
 });
 
-/** Cada carácter mide 10 px y el tamaño en px es el valor declarado. */
 function context() {
   const measure = vi.fn((text: string, _font: string) => text.length * 10);
   const ctx: TextLayoutContext = { toPx: (length) => length.value, measure };
@@ -107,7 +106,6 @@ describe('medidor del navegador', () => {
     vi.unstubAllGlobals();
   });
 
-  /** El canvas compartido se cachea en el módulo: cada caso lo recarga. */
   const measurer = async () => {
     vi.resetModules();
     return (await import('./textLayout')).browserTextMeasurer();

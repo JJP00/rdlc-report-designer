@@ -3,14 +3,6 @@ import { FastXmlAdapter } from '../../src/infrastructure/rdlc/FastXmlAdapter.js'
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { loadCorpus } from './fixtures.js';
 
-/**
- * F0 — Comparativa empírica de candidatos a parser lossless.
- *
- * Este test no valida el producto: genera la evidencia del ADR
- * `docs/adr/0001-parser-xml-lossless.md`. El criterio de aceptación
- * (10/10 byte-idénticos) se exige al adaptador elegido.
- */
-
 const corpus = loadCorpus();
 
 interface Codec {

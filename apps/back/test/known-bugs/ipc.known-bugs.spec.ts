@@ -8,13 +8,6 @@ import { IpcController } from '../../src/presentation/ipc/IpcController.js';
 import { LocaleRuntime } from '../../src/infrastructure/locale/LocaleRuntime.js';
 import { right } from '../../src/shared/either.js';
 
-/**
- * BUG-50 — El renderer solo puede abrir/crear/guardar como en rutas que el
- * usuario eligió con un diálogo nativo (o el fichero de arranque del CLI). Antes
- * las rutas llegaban crudas del renderer: con el renderer comprometido,
- * `createNew`/`saveAs` podían escribir (y `openFile` leer) cualquier fichero.
- */
-
 const ipcHandlers = new Map<string, (...args: unknown[]) => unknown>();
 vi.mock('electron', () => ({
   ipcMain: {
@@ -26,7 +19,6 @@ vi.mock('electron', () => ({
   app: { getPath: () => tmpdir() },
 }));
 
-/** Registra un `IpcController` con dobles mínimos y deja los handlers en el mapa. */
 function registerController(
   overrides: {
     saveAs?: (sessionId: string, path: string) => Promise<unknown>;
@@ -44,7 +36,6 @@ function registerController(
     list: async () => overrides.recents ?? [],
     add: async (path: string) => [path],
   } as unknown as ConstructorParameters<typeof IpcController>[3];
-  // Idioma fijo (`RDLC_LOCALE`) para que los títulos nativos sean estables.
   const locale = new LocaleRuntime(
     { read: async () => null, write: async () => undefined } as never,
     'en',

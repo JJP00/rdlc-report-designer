@@ -42,17 +42,7 @@ import { optimisticStylePatch } from '@/lib/stylePatch';
 import type { TabUiPatch } from '@/lib/workspace';
 import type { WorkspaceCore } from './useWorkspace';
 
-/**
- * Edición de items: selección, mover/redimensionar/estilar, insertar, duplicar,
- * portapapeles, propiedades de página/código y el *nudge* con flechas.
- *
- * Todo cambio se aplica de forma **optimista** en la proyección y se manda como
- * comando al backend; si el comando devuelve valores normalizados, se reconcilia.
- */
-
-/** Paso de las flechas: 1pt (Shift = 10pt). */
 export const NUDGE_PT_CM = 2.54 / 72;
-/** Racha de flechas: se agrupa en UN comando (un paso de undo). */
 const NUDGE_BURST_MS = 400;
 
 export interface ImageOptionsPatch {
@@ -64,85 +54,50 @@ export interface ImageOptionsPatch {
 
 export interface ItemEditing {
   selectedId: string | null;
-  /** Multiselección de items (el ancla es el último id). */
   selectedIds: string[];
-  /** Items completos de la multiselección (U3). */
   selectedItems: ItemDto[];
-  /** De los seleccionados, los movibles (no contenido de celda). */
   movableIds: string[];
-  /** El item seleccionado es contenido directo de una celda (lo fija la celda). */
   selectedIsCellContent: boolean;
   selectedItem: ItemDto | undefined;
   setSelectedId: (id: string | null) => void;
-  /** Fija la multiselección completa (marco de selección). */
   setSelectedIds: (ids: string[]) => void;
-  /** Ctrl/Shift+click: añade o quita un item de la multiselección. */
   toggleItemSelection: (id: string) => void;
-  /** Celda de Tablix seleccionada (independiente del item seleccionado). */
   selectedCell: SelectedCell | null;
   setSelectedCell: (cell: SelectedCell | null) => void;
-  /** Selecciona una celda; `extend` amplía el rango (Shift) y `toggle` añade/quita (Ctrl). */
   selectCell: (cell: SelectedCell, extend?: boolean, toggle?: boolean) => void;
-  /** Click derecho: conserva el rango si la celda ya estaba dentro. */
   selectCellForContext: (cell: SelectedCell) => void;
-  /** Último hit del click derecho: destino del menú, "Insertar" y "Pegar". */
   menuHit: CanvasHit | null;
-  /**
-   * Click derecho sobre el lienzo: fija el hit y ajusta la selección. `null`
-   * (click fuera del papel o de las bandas) limpia el destino: el menú queda
-   * con las **acciones de la selección** y sin Insertar/Pegar, que necesitan
-   * un hit fresco (antes se colaba el del click derecho anterior).
-   */
   showContextMenu: (hit: CanvasHit | null) => void;
-  /** Selecciona y pide al lienzo que traiga el elemento a la vista. */
   selectAndReveal: (id: string) => void;
-  /** Sube un nivel en la jerarquía (Esc): selecciona el contenedor del item. */
   selectParent: () => void;
   reveal: { id: string; nonce: number } | null;
 
-  /** Vacía la ráfaga de flechas pendiente (antes de borrar/undo, p. ej.). */
   flushNudge: () => void;
   nudge: (dxCm: number, dyCm: number) => void;
   moveTo: (id: string, top: Length, left: Length) => void;
   moveMany: (moves: { id: string; top: Length; left: Length }[]) => void;
-  /** Reparenta/reordena un item (fin de drag) en un solo paso de undo. */
   moveItemToScope: (id: string, scope: ScopeRef, index: number, top: Length, left: Length) => void;
   setItemLocation: (top: Length, left: Length) => void;
   setItemSize: (width: Length, height: Length) => void;
-  /** Mueve y redimensiona a la vez (tiradores): un paso de undo. */
   resizeItem: (
     id: string,
     box: { top: Length; left: Length; width: Length; height: Length },
   ) => void;
-  /** Multiselección: escala el bloque entero en un `batch` (un solo undo). */
   resizeMany: (commands: BatchableCommand[]) => void;
-  /** Separadores de la rejilla del Tablix. */
   resizeColumn: (id: string, column: number, width: Length) => void;
   resizeRow: (id: string, row: number, height: Length) => void;
-  /** Estructura del Tablix (F2 parte 3): filas y columnas. */
   addRow: (id: string, row: number, where?: 'above' | 'below') => void;
   deleteRow: (id: string, row: number) => void;
   addColumn: (id: string, column: number, where?: 'left' | 'right') => void;
   deleteColumn: (id: string, column: number) => void;
-  /** Varias filas/columnas en un solo paso de undo. */
   deleteRows: (id: string, rows: number[]) => void;
   deleteColumns: (id: string, columns: number[]) => void;
-  /** Fusionar el bloque desde (row, col) y separarlo. */
   mergeCells: (id: string, row: number, col: number, rowSpan: number, colSpan: number) => void;
   unmergeCells: (id: string, row: number, col: number) => void;
   setItemStyle: (patch: StylePatch) => void;
-  /**
-   * Vista previa de un campo numérico mientras se arrastra (*scrub*): parche
-   * local sobre la proyección, **sin comando ni undo**. `null` restaura los
-   * valores originales; el commit real (`setItemSize`, `setItemStyle`…) la
-   * sustituye al soltar.
-   */
   previewItems: (build: ItemPreviewBuilder | null) => void;
-  /** Edición en lote (multiselección): varios comandos, un solo paso de undo. */
   batchEdit: (commands: BatchableCommand[]) => void;
-  /** Orden de apilado entre los hermanos del mismo contenedor. */
   zOrder: (direction: 'front' | 'back') => void;
-  /** Opciones del item: `CanGrow` (Textbox), `KeepTogether` (Textbox/Tablix/Rectangle), cabeceras y `NoRowsMessage` (Tablix). Apagarlas quita la etiqueta. */
   setItemOptions: (options: {
     canGrow?: boolean;
     keepTogether?: boolean;
@@ -150,44 +105,28 @@ export interface ItemEditing {
     repeatRowHeaders?: boolean;
     noRowsMessage?: string;
   }) => void;
-  /** Salto de página del item (`None`/`null` quitan el bloque). */
   setItemPageBreak: (breakLocation: 'None' | 'Start' | 'End' | 'Between') => void;
-  /** Renombra el elemento (el nombre debe ser único; lo valida el dominio). */
   setItemName: (name: string) => void;
-  /** Visibilidad del item (`null` = quitarla). */
   setVisibility: (hidden: boolean | string | null) => void;
-  /** Visibilidad de una fila/columna/grupo de un Tablix (`path` de la proyección). */
   setMemberVisibility: (
     tablixId: string,
     axis: 'row' | 'column',
     path: number[],
     hidden: boolean | string | null,
   ) => void;
-  /** Aplica «Propiedades del grupo»: los comandos ya vienen filtrados. */
   applyGroupProperties: (commands: RdlcCommand[]) => void;
-  /** Añade una fila contigua al grupo (extiende su rango de hojas). */
   addRowToGroup: (tablixId: string, row: number, groupPath: number[]) => void;
-  /** F3 · Matrix: añade una columna contigua al grupo (espejo de la fila). */
   addColumnToGroup: (tablixId: string, column: number, groupPath: number[]) => void;
-  /** Inserta una fila de relleno fuera del grupo (`where` = borde). */
   addRowOutsideGroup: (tablixId: string, row: number, where: 'above' | 'below') => void;
-  /** Inserta una fila de relleno dentro del grupo, pegada a la fila indicada. */
   addRowInsideGroup: (tablixId: string, row: number, where: 'above' | 'below') => void;
-  /** F2.c: fila de totales pegada al grupo, con los agregados por columna. */
   addTotalRow: (tablixId: string, row: number, where: 'above' | 'below') => void;
-  /** Envuelve la fila en un grupo nuevo con esa expresión. */
   addRowGroup: (tablixId: string, row: number, expression: string) => void;
-  /** F3 · Matrix: envuelve la columna en un grupo nuevo con esa expresión. */
   addColumnGroup: (tablixId: string, column: number, expression: string) => void;
-  /** Quita el grupo: las filas que cuelgan se quedan como filas estáticas. */
   deleteRowGroup: (tablixId: string, axis: 'row' | 'column', path: number[]) => void;
-  /** Reemplaza los filtros del Tablix (`[]` los quita): un paso de undo. */
   setTablixFilters: (tablixId: string, filters: TablixFilterDto[]) => void;
   setImageOptions: (patch: ImageOptionsPatch) => void;
   setRunText: (p: number, r: number, value: string) => void;
-  /** Etiqueta de diseñador del run (`<Label>`); `null` la quita. */
   setRunLabel: (p: number, r: number, label: string | null) => void;
-  /** Reemplaza los párrafos del Textbox (editor de texto): un paso de undo. */
   setParagraphs: (id: string, paragraphs: ParagraphDto[]) => void;
 
   insertItem: (kind: NewItemSpec['kind']) => void;
@@ -198,22 +137,17 @@ export interface ItemEditing {
   copySelected: () => void;
   cutSelected: () => void;
   pasteAt: (scope: ScopeRef, index: number) => void;
-  /** Ctrl+V con celdas seleccionadas: pega el portapapeles desde su esquina superior izquierda. */
   pasteCells: () => boolean;
   hasClipboard: boolean;
 
   setPageSize: (width: Length, height: Length) => void;
   setPageMargins: (margins: { top: Length; bottom: Length; left: Length; right: Length }) => void;
-  /** Alto de la banda de página o del **cuerpo** (`Height` del contenedor). */
   setRegionHeight: (region: 'pageHeader' | 'pageFooter' | 'body', height: Length) => void;
-  /** Ancho de la sección (`ReportSection > Width`: manda en las tres bandas). */
   setSectionWidth: (width: Length) => void;
-  /** Impresión del encabezado/pie en la primera/última página. */
   setHeaderFooterOptions: (
     region: 'pageHeader' | 'pageFooter',
     options: { printOnFirstPage?: boolean; printOnLastPage?: boolean },
   ) => void;
-  /** Inserta (`true`) o quita (`false`) la banda de página entera. */
   setRegionPresent: (region: 'pageHeader' | 'pageFooter', present: boolean) => void;
   setReportCode: (code: string) => void;
 }
@@ -222,7 +156,6 @@ function round4(value: number): number {
   return Math.round(value * 10000) / 10000;
 }
 
-/** Run con la etiqueta puesta (`null`/'' la quita). */
 function withLabel(run: TextRunDto, label: string | null): TextRunDto {
   const next: TextRunDto = { ...run };
   if (label === null || label === '') delete next.label;
@@ -245,15 +178,8 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     markClipboard,
   } = core;
 
-  /** Sesión de la pestaña activa (las respuestas diferidas escriben en la suya). */
   const sessionId = doc?.sessionId ?? null;
 
-  /**
-   * Comandos y vista previa van al documento **para el que se creó** el
-   * callback, no al activo cuando se ejecuta: un cambio diferido (el color del
-   * selector se entrega al parar o al desmontar) puede llegar con otra pestaña
-   * delante, que puede tener un item con el mismo nombre.
-   */
   const sendCommand = useCallback(
     (command: RdlcCommand, target: string | undefined = sessionId ?? undefined) =>
       sendToSession(command, target),
@@ -266,21 +192,9 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [patchProjection, sessionId],
   );
 
-  /**
-   * Selección de la pestaña activa: vive en su `ui` (bloque D) y sobrevive al
-   * cambio de pestaña. No hay copia local que sincronizar —se lee al renderizar
-   * y se escribe con `writeTabUi` en callbacks—, así que no puede haber bucle
-   * `setState` ↔ store (el riesgo documentado de la fase).
-   */
   const selectedIdsState = tabUi.selectedIds;
   const selectedCellState = tabUi.selectedCell;
 
-  /**
-   * Escribe un parche de UI en la sesión **capturada** al crear el callback, no
-   * en la activa: una respuesta diferida (insertar, pegar, duplicar…) no debe
-   * tocar la pestaña que el usuario tenga delante. El parche que no cambia nada
-   * se descarta en el store y no re-renderiza.
-   */
   const writeTabUi = useCallback(
     (patch: TabUiPatch): void => {
       if (sessionId === null) return;
@@ -295,7 +209,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     sessionId: string;
   } | null>(null);
 
-  /** Item y celda son excluyentes: seleccionar uno limpia el otro. */
   const setSelectedId = useCallback(
     (id: string | null): void => {
       writeTabUi({ selectedId: id, selectedIds: id ? [id] : [], selectedCell: null });
@@ -303,7 +216,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [writeTabUi],
   );
 
-  /** Fija la multiselección completa (marco, «seleccionar todo», etc.). */
   const setSelectedIds = useCallback(
     (ids: string[]): void => {
       writeTabUi({
@@ -315,7 +227,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [writeTabUi],
   );
 
-  /** Ctrl/Shift+click: añade o quita el item de la multiselección. */
   const toggleItemSelection = useCallback(
     (id: string): void => {
       writeTabUi((ui) => {
@@ -339,7 +250,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [writeTabUi],
   );
 
-  /** Shift amplía el rango desde el ancla; Ctrl añade/quita celdas sueltas. */
   const selectCell = useCallback(
     (cell: SelectedCell, extend = false, toggle = false): void => {
       writeTabUi((ui) => {
@@ -402,7 +312,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [writeTabUi],
   );
 
-  /** Click derecho: si la celda ya forma parte de la selección, no la pierde. */
   const selectCellForContext = useCallback(
     (cell: SelectedCell): void => {
       writeTabUi((ui) => {
@@ -418,8 +327,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [writeTabUi],
   );
 
-  // La selección solo vale si los items siguen existiendo (undo/redo, recarga,
-  // borrado): se **deriva** en vez de sincronizarse con un efecto.
   const selectedIds = useMemo(
     () => (doc ? selectedIdsState.filter((id) => findItem(doc.projection, id) !== undefined) : []),
     [doc, selectedIdsState],
@@ -429,13 +336,11 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     () => (doc && selectedId ? findItem(doc.projection, selectedId) : undefined),
     [doc, selectedId],
   );
-  /** El item seleccionado es contenido directo de una celda (lo fija la celda). */
   const selectedIsCellContent = useMemo(
     () => (doc && selectedItem ? isCellContent(doc.projection, selectedItem.id) : false),
     [doc, selectedItem],
   );
 
-  /** Items completos de la multiselección (U3) y cuáles pueden moverse. */
   const selectedItems = useMemo(() => {
     if (!doc) return [];
     return selectedIds.flatMap((id) => {
@@ -448,10 +353,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [doc, selectedIds],
   );
 
-  // La celda seleccionada tampoco sobrevive si su Tablix desaparece o si la
-  // rejilla se encogió por debajo de ella (borrar/deshacer la última
-  // fila/columna): una celda fuera de rango dejaría el resaltado y el siguiente
-  // `insertItem` apuntando a una celda que ya no existe (BUG-40).
   const selectedCell = useMemo(() => {
     if (!doc || !selectedCellState) return null;
     const tablix = findItem(doc.projection, selectedCellState.id);
@@ -469,26 +370,14 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     return selectedCellState;
   }, [doc, selectedCellState]);
 
-  // En el lienzo, pinchar una celda con texto selecciona su Textbox, no la
-  // celda: si lo seleccionado es contenido directo de celdas de un Tablix, esas
-  // celdas son el destino/origen del copiar y pegar de celdas.
   const contentCells = useMemo(
     () => (doc && !selectedCell ? cellSelectionOfContents(doc.projection, selectedIds) : null),
     [doc, selectedCell, selectedIds],
   );
   const cellSelection = selectedCell ?? contentCells;
 
-  /* -------------------------- click derecho ------------------------------- */
-
   const [menuHit, setMenuHit] = useState<CanvasHit | null>(null);
 
-  /**
-   * Click derecho: si cae dentro de una selección de celdas del Tablix (el
-   * rectángulo o las añadidas con Ctrl+click, en el tablix que sea de la cadena
-   * de anidados), el rango manda y no se pierde (fusión / borrado en lote). Si
-   * no, selecciona lo que hay debajo. `null` (fuera del papel) solo limpia el
-   * destino: el menú queda con las acciones de la selección actual.
-   */
   const showContextMenu = useCallback(
     (hit: CanvasHit | null): void => {
       setMenuHit(hit);
@@ -511,34 +400,21 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [selectCellForContext, selectedCell, setSelectedId],
   );
 
-  /* --------------------- mover con flechas (1pt / 10pt) ------------------ */
-
   interface PendingMove {
-    /** Identifica la ráfaga: los ids movidos (una multiselección es una sola ráfaga). */
     key: string;
     members: { id: string; topCm: number; leftCm: number }[];
-    /** Sesión que originó el movimiento: el flush diferido no viaja a otra pestaña. */
     sessionId: string;
     timer: number;
-    /** `requestAnimationFrame` pendiente de reflejar la ráfaga en la proyección (0 = ninguno). */
     frame: number;
   }
 
   const pendingMove = useRef<PendingMove | null>(null);
 
-  /**
-   * Refleja la ráfaga en la proyección. Se hace **una vez por fotograma** (no
-   * por tecla): la repetición del teclado puede ir más deprisa de lo que el
-   * lienzo repinta y, con un render por evento, se acumularía una cola de
-   * renders que sigue moviendo el item cuando ya se soltó la tecla.
-   */
   const commitNudge = useCallback((): void => {
     const pending = pendingMove.current;
     if (!pending || pending.frame === 0) return;
     window.cancelAnimationFrame(pending.frame);
     pending.frame = 0;
-    // Si la pestaña activa ya no es la de la ráfaga, no se parchea la ajena:
-    // el flush reconcilia contra su sesión con los valores del dominio.
     if (!doc || doc.sessionId !== pending.sessionId) return;
     const members = pending.members;
     updateProjection((projection) => {
@@ -550,21 +426,17 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     });
   }, [doc, updateProjection]);
 
-  // El fotograma y el flush usan siempre la última versión (ver `flushRef`).
   const commitRef = useRef(commitNudge);
   useEffect(() => {
     commitRef.current = commitNudge;
   }, [commitNudge]);
 
   const flushNudge = useCallback((): void => {
-    // Lo último de la ráfaga se refleja ya, antes de cerrarla.
     commitRef.current();
     const pending = pendingMove.current;
     if (!pending) return;
     pendingMove.current = null;
     window.clearTimeout(pending.timer);
-    // La reconciliación de los valores normalizados la hace `sendCommand` en
-    // la sesión que originó el movimiento (aunque la activa haya cambiado).
     const commands = pending.members.map((member) => ({
       cmd: 'setLocation' as const,
       id: member.id,
@@ -577,20 +449,16 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     );
   }, [sendCommand]);
 
-  // El flush se invoca desde efectos/limpiezas: usa un ref para no depender
-  // de su identidad (que cambia con cada mutación del documento).
   const flushRef = useRef(flushNudge);
   useEffect(() => {
     flushRef.current = flushNudge;
   }, [flushNudge]);
 
-  // Al cambiar de selección, cierra la ráfaga pendiente.
   useEffect(() => () => flushRef.current(), [selectedId]);
 
   const nudge = useCallback(
     (dxCm: number, dyCm: number): void => {
       if (!doc) return;
-      // Multiselección: se mueven todos los miembros movibles juntos.
       const movable = new Set(movableIds);
       const group =
         selectedIds.length > 1
@@ -600,8 +468,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
             : [];
       if (group.length === 0) return;
 
-      // El contenido directo de una celda está anclado: la celda fija su
-      // posición (Report Builder tampoco deja moverlo).
       if (selectedIds.length <= 1 && isCellContent(doc.projection, group[0]!.id)) {
         setStatus(t('app.status.cellLocked'));
         return;
@@ -610,8 +476,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
       const key = group.map((item) => item.id).join('|');
       const sessionId = doc.sessionId;
       const current = pendingMove.current;
-      // Ráfaga de otra selección u otra sesión: se cierra contra su pestaña
-      // antes de empezar la nueva (el flush fija su `sessionId`).
       if (current && (current.key !== key || current.sessionId !== sessionId)) {
         flushRef.current();
       }
@@ -631,7 +495,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
               frame: 0,
             };
 
-      // Nada que mover (p. ej. ya están en el borde): no se envía nada.
       const nextMembers = pending.members.map((member) => ({
         id: member.id,
         topCm: Math.max(0, member.topCm + dyCm),
@@ -647,10 +510,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
         return;
       }
       pending.members = nextMembers;
-      // El temporizador se reinicia con cada tecla: mantener pulsada = un solo
-      // comando al soltar (el keyup lo cierra antes). Cerrarlo a mitad de la
-      // pulsación haría que la respuesta del backend (posición ya vieja) mueva
-      // el item hacia atrás mientras se siguen recibiendo repeticiones.
       window.clearTimeout(pending.timer);
       pending.timer = window.setTimeout(() => flushRef.current(), NUDGE_BURST_MS);
       pendingMove.current = pending;
@@ -662,23 +521,18 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [doc, movableIds, selectedIds, selectedItem, selectedItems, setStatus, t],
   );
 
-  /* --------------------------- geometría y estilo ------------------------- */
-
   const moveTo = useCallback(
     (id: string, top: Length, left: Length): void => {
-      // Cualquier camino (drag, panel, atajos) respeta el anclaje de la celda.
       if (doc && isCellContent(doc.projection, id)) {
         setStatus(t('app.status.cellLocked'));
         return;
       }
-      // Optimista: el lienzo ya movió el nodo; aquí se refleja en la proyección.
       updateProjection((projection) => patchItem(projection, id, { top, left }));
       void sendCommand({ cmd: 'setLocation', id, top, left });
     },
     [doc, sendCommand, setStatus, t, updateProjection],
   );
 
-  /** Arrastre de una multiselección: todos a la vez, un solo paso de undo. */
   const moveMany = useCallback(
     (moves: { id: string; top: Length; left: Length }[]): void => {
       const movable = doc ? moves.filter((move) => !isCellContent(doc.projection, move.id)) : [];
@@ -703,10 +557,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [doc, sendCommand, updateProjection],
   );
 
-  /**
-   * Reparentado por drag&drop: el comando es estructural (pide snapshot), así
-   * que no hay optimismo: la proyección y el árbol llegan del backend.
-   */
   const moveItemToScope = useCallback(
     (id: string, scope: ScopeRef, index: number, top: Length, left: Length): void => {
       void sendCommand({ cmd: 'moveItem', id, toScope: scope, toIndex: index, top, left });
@@ -732,14 +582,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [selectedItem, sendCommand, updateProjection],
   );
 
-  /**
-   * Mover y redimensionar a la vez (tiradores de la selección): **un solo
-   * comando**, así el undo es un paso aunque cambien posición y tamaño.
-   *
-   * Un Tablix no tiene caja propia útil: su tamaño es la **rejilla** (columnas y
-   * filas), así que se manda `resizeTable` (reparto proporcional) y el front no
-   * hace optimismo: el backend devuelve la proyección con la rejilla nueva.
-   */
   const resizeItem = useCallback(
     (id: string, box: { top: Length; left: Length; width: Length; height: Length }): void => {
       const item = doc ? findItem(doc.projection, id) : undefined;
@@ -754,13 +596,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [doc, sendCommand, updateProjection],
   );
 
-  /**
-   * Redimensionado del bloque (multiselección): los comandos ya vienen
-   * calculados (`lib/groupResize`) y viajan en un `batch` — **un solo paso de
-   * undo**. Los `setBounds` se reflejan ya en la proyección; un Tablix
-   * (`resizeTable`) refresca con el snapshot del backend (su rejilla no viaja
-   * en `applied`).
-   */
   const resizeMany = useCallback(
     (commands: BatchableCommand[]): void => {
       if (commands.length === 0) return;
@@ -782,10 +617,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [sendCommand, updateProjection],
   );
 
-  /**
-   * Edición en lote de la multiselección: los comandos van juntos en `batch` y
-   * el backend los aplica como **un solo paso de undo**.
-   */
   const batchEdit = useCallback(
     (commands: BatchableCommand[]): void => {
       if (commands.length === 0) return;
@@ -796,8 +627,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
 
   const setItemStyle = useCallback(
     (patch: StylePatch): void => {
-      // Multiselección: se aplica a **todos** los seleccionados (igual que el
-      // panel de selección múltiple), no solo al último, en un solo `batch`.
       if (selectedIds.length > 1) {
         updateProjection((projection) => {
           let next = projection;
@@ -815,8 +644,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
       if (!selectedItem) return;
       const id = selectedItem.id;
 
-      // Optimista: aplica el parche (TextAlign va a los párrafos); `null` =
-      // quitar la propiedad.
       updateProjection((projection) =>
         patchItem(projection, id, optimisticStylePatch(selectedItem, patch)),
       );
@@ -825,15 +652,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [batchEdit, selectedIds, selectedItem, sendCommand, updateProjection],
   );
 
-  /**
-   * Vista previa al arrastrar un campo numérico: el parche se aplica en la
-   * proyección (el lienzo lo pinta al instante) y no viaja al backend. Si el
-   * arrastre se cancela (`null`) se restauran los valores originales; si se
-   * confirma, el setter normal sustituye lo previsualizado (y manda el
-   * comando: un solo paso de undo). `setWorkspace` aplica el actualizador una
-   * sola vez sobre el ref, así que el estado de la vista previa puede vivir en
-   * el cierre sin riesgo de dobles ejecuciones.
-   */
   const preview = useMemo(() => createProjectionPreview(), []);
   const previewItems = useCallback(
     (build: ItemPreviewBuilder | null): void => {
@@ -844,12 +662,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [preview, updateProjection],
   );
 
-  /**
-   * «Traer al frente» / «Enviar atrás»: zIndex por delante del máximo (o por
-   * detrás del mínimo) de los **hermanos** del contenedor. Sin hermanos no hay
-   * orden que cambiar. «Enviar atrás» manda `-1` cuando el mínimo es 0: el
-   * dominio corre los hermanos (un solo comando, un paso de undo).
-   */
   const zOrder = useCallback(
     (direction: 'front' | 'back'): void => {
       if (!doc || !selectedItem) return;
@@ -861,8 +673,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
       const min = Math.min(...others.map(effective));
       const max = Math.max(...others.map(effective));
       const zIndex = direction === 'front' ? max + 1 : min > 0 ? min - 1 : -1;
-      // Al frente: el dominio devuelve el `ZIndex` aplicado y se reconcilia.
-      // Atrás (negativo): el dominio corre a los hermanos y pide snapshot.
       void sendCommand({ cmd: 'setZIndex', id: selectedItem.id, zIndex });
     },
     [doc, selectedItem, sendCommand],
@@ -884,8 +694,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
       ) {
         return;
       }
-      // Sin optimismo: el comando pide snapshot (apagar = quitar la etiqueta y
-      // la proyección devuelve el flag como `undefined`).
       void sendCommand({ cmd: 'setItemOptions', id: selectedItem.id, ...options });
     },
     [selectedItem, sendCommand],
@@ -895,7 +703,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     (breakLocation: 'None' | 'Start' | 'End' | 'Between'): void => {
       if (!selectedItem) return;
       const id = selectedItem.id;
-      // Optimista: `None` = sin salto declarado.
       updateProjection((projection) =>
         patchItem(projection, id, {
           pageBreak: breakLocation === 'None' ? undefined : breakLocation,
@@ -911,9 +718,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
       if (!selectedItem) return;
       const id = selectedItem.id;
 
-      // El id del elemento **es** su nombre: si el comando se acepta, la
-      // selección se mueve al nombre nuevo (y la proyección llega por snapshot,
-      // que es estructural).
       void sendCommand({ cmd: 'setName', id, name }).then((result) => {
         if (result?.ok) setSelectedId(name);
       });
@@ -928,18 +732,11 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
       path: number[],
       hidden: boolean | string | null,
     ): void => {
-      // El comando pide snapshot (el miembro no viaja en `applied`): la
-      // proyección y el árbol de estructura se refrescan solos.
       void sendCommand({ cmd: 'setMemberVisibility', id: tablixId, axis, path, hidden });
     },
     [sendCommand],
   );
 
-  /**
-   * Propiedades del grupo (F2.b.2): el diálogo manda solo las secciones
-   * cambiadas, cada una un comando (y un paso de undo). Los tres comandos piden
-   * snapshot, así que la proyección y el árbol se refrescan solos.
-   */
   const applyGroupProperties = useCallback(
     (commands: RdlcCommand[]): void => {
       for (const command of commands) void sendCommand(command);
@@ -991,7 +788,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
 
   const addTotalRow = useCallback(
     (tablixId: string, row: number, where: 'above' | 'below'): void => {
-      // El dominio infiere los agregados (Sum/First) con el ámbito del grupo.
       void sendCommand({ cmd: 'addTotalRow', id: tablixId, row, where });
     },
     [sendCommand],
@@ -1006,7 +802,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
 
   const setTablixFilters = useCallback(
     (tablixId: string, filters: TablixFilterDto[]): void => {
-      // El bloque se reemplaza entero y pide snapshot (no hay item que parchear).
       void sendCommand({ cmd: 'setTablixFilters', id: tablixId, filters });
     },
     [sendCommand],
@@ -1017,7 +812,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
       if (!selectedItem) return;
       const id = selectedItem.id;
 
-      // Optimista: `null` = quitar la visibilidad declarada.
       updateProjection((projection) =>
         patchItem(projection, id, hidden === null ? { hidden: undefined } : { hidden }),
       );
@@ -1065,11 +859,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [selectedItem, sendCommand, updateProjection],
   );
 
-  /**
-   * Etiqueta de diseñador de un run (`<Label>`, lo que BC pinta en lugar de la
-   * expresión). `null` la quita. Se aplica con `setParagraphs` (un paso de undo
-   * y byte-exacto, el mismo camino que el editor de texto).
-   */
   const setRunLabel = useCallback(
     (p: number, r: number, label: string | null): void => {
       if (!selectedItem || selectedItem.kind !== 'textbox') return;
@@ -1091,12 +880,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [selectedItem, sendCommand, updateProjection],
   );
 
-  /* ---------------------- insertar / duplicar / eliminar ------------------ */
-
-  /**
-   * Texto mixto: reemplaza los párrafos del Textbox de una vez (un paso de
-   * undo). La proyección nueva llega con el snapshot del comando.
-   */
   const setParagraphs = useCallback(
     (id: string, paragraphs: ParagraphDto[]): void => {
       void sendCommand({ cmd: 'setParagraphs', id, paragraphs });
@@ -1107,8 +890,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
   const insertAt = useCallback(
     (kind: NewItemSpec['kind'], hit: CanvasHit): void => {
       if (!doc) return;
-      // El nombre lo elige el **backend** (su índice está siempre al día): así
-      // dos inserciones seguidas no pueden chocar de nombre.
       void sendCommand({
         cmd: 'insertItem',
         scope: hit.scope,
@@ -1117,8 +898,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
       }).then((result) => {
         if (!result?.ok || !result.id) return;
         setSelectedId(result.id);
-        // El elemento nace fuera de la vista a veces: se trae a la vista y el
-        // pie dice dónde quedó (hallazgo 7).
         setReveal({ id: result.id, nonce: Date.now(), sessionId: doc.sessionId });
         setStatus(
           t('app.status.inserted', {
@@ -1134,7 +913,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
   const insertItem = useCallback(
     (kind: NewItemSpec['kind']): void => {
       if (!doc) return;
-      // Con una celda seleccionada, el item nace dentro de la celda.
       if (selectedCell) {
         insertAt(kind, {
           scope: {
@@ -1158,8 +936,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
   );
 
   const duplicateSelected = useCallback((): void => {
-    // Con multiselección: todos los duplicados en un solo paso de undo y se
-    // seleccionan los clones (el batch devuelve sus ids).
     if (selectedIds.length > 1) {
       flushNudge();
       void sendCommand({
@@ -1179,10 +955,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
   const deleteSelected = useCallback((): void => {
     if (selectedItems.length === 0) return;
     flushNudge();
-    // Multiselección (y rectángulo + hijos) en un solo `batch`: un solo paso de
-    // undo y borrado atómico. La selección solo se limpia si el borrado fue
-    // bien (BUG-39). Los hijos de un contenedor seleccionado se omiten: viajan
-    // con él (BUG-35).
     const ids = topLevelIds(selectedItems, selectedIds);
     if (ids.length === 0) return;
     if (ids.length === 1) {
@@ -1199,12 +971,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     });
   }, [flushNudge, selectedIds, selectedItems, sendCommand, setSelectedId, setSelectedIds]);
 
-  /* ------------------------------ portapapeles ---------------------------- */
-
-  /**
-   * Copiar con celdas seleccionadas: el contenido de cada celda (rango +
-   * Ctrl+click) con su posición relativa. Cortar celdas no existe: copia.
-   */
   const copyCells = useCallback(
     (cut: boolean, selection: SelectedCell): void => {
       if (!doc) return;
@@ -1225,17 +991,8 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [doc, markClipboard, setError, setStatus, t, translator],
   );
 
-  /**
-   * Celdas que copiar/cortar: las seleccionadas, o —con varios contenidos de
-   * celda seleccionados— sus celdas (un solo item se copia como item, así
-   * también se puede pegar fuera de la tabla).
-   */
   const cellsToCopy = selectedCell ?? (selectedIds.length > 1 ? contentCells : null);
 
-  /**
-   * Pegar sobre celdas: el bloque del portapapeles desde la celda ancla (Excel).
-   * Lo que no cabe en la tabla se descarta y se avisa en la barra de estado.
-   */
   const pasteCellsAt = useCallback(
     (id: string, row: number, col: number): void => {
       if (!doc) return;
@@ -1254,7 +1011,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [doc, setError, setStatus, t, translator],
   );
 
-  /** Pega sobre las celdas seleccionadas (o las de los contenidos seleccionados); `false` si no hay. */
   const pasteCells = useCallback((): boolean => {
     if (!cellSelection) return false;
     const anchor = pasteAnchorCell(cellSelection);
@@ -1333,8 +1089,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
   const pasteAt = useCallback(
     (scope: ScopeRef, index: number): void => {
       if (!doc) return;
-      // Una celda de la tabla lleva un solo item: se pega como celdas (sustituye),
-      // desde la esquina de la selección si la celda pulsada está dentro de ella.
       if (scope.kind === 'tablixCell') {
         const anchor =
           cellSelection?.id === scope.id && isCellSelected(scope, cellSelection)
@@ -1370,8 +1124,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     ],
   );
 
-  /* --------------------------- página y código ---------------------------- */
-
   const setPageSize = useCallback(
     (width: Length, height: Length): void => {
       if (!doc) return;
@@ -1396,8 +1148,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [doc, sendCommand, updateProjection],
   );
 
-  // Bandas de página y cuerpo: la proyección se refresca con el snapshot del
-  // comando (no hay un item que parchear de forma optimista).
   const setRegionHeight = useCallback(
     (region: 'pageHeader' | 'pageFooter' | 'body', height: Length): void => {
       void sendCommand({ cmd: 'setRegionHeight', region, height });
@@ -1422,7 +1172,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [sendCommand],
   );
 
-  /** Inserta o quita la banda de página (el snapshot refresca el lienzo). */
   const setRegionPresent = useCallback(
     (region: 'pageHeader' | 'pageFooter', present: boolean): void => {
       void sendCommand({ cmd: 'setRegionPresent', region, present });
@@ -1442,11 +1191,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [doc, sendCommand, updateProjection],
   );
 
-  /**
-   * Redimensionar una columna/fila de la rejilla (separadores internos del
-   * Tablix). No hay optimismo: el comando devuelve la proyección con la rejilla
-   * nueva (`snapshotOut`).
-   */
   const resizeColumn = useCallback(
     (id: string, column: number, width: Length): void => {
       void sendCommand({ cmd: 'resizeColumn', id, column, width });
@@ -1460,8 +1204,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     },
     [sendCommand],
   );
-
-  /* ------------------------ estructura del Tablix ------------------------- */
 
   const addRow = useCallback(
     (id: string, row: number, where?: 'above' | 'below'): void => {
@@ -1519,8 +1261,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [sendCommand],
   );
 
-  /* -------------------------------- paleta -------------------------------- */
-
   const selectAndReveal = useCallback(
     (id: string): void => {
       setSelectedId(id);
@@ -1529,10 +1269,8 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     [doc, setSelectedId],
   );
 
-  /** Esc: sube al contenedor (rectángulo o tabla) del item seleccionado. */
   const selectParent = useCallback((): void => {
     if (!doc) return;
-    // Con una celda seleccionada, el contenedor es su Tablix.
     if (selectedCell) {
       setSelectedId(selectedCell.id);
       return;
@@ -1561,8 +1299,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     showContextMenu,
     selectAndReveal,
     selectParent,
-    // El pedido de "traer a la vista" no viaja entre pestañas: si es de otra
-    // sesión (aún no consumido), se oculta a la que está delante.
     reveal: revealState && revealState.sessionId === sessionId ? revealState : null,
     flushNudge: () => flushRef.current(),
     nudge,

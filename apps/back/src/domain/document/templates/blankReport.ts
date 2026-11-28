@@ -1,9 +1,3 @@
-/**
- * Plantilla de un informe **nuevo en blanco** (RDL 2016/01, XSD válido):
- * cuerpo vacío de 2 cm con el estilo mínimo y página A4 vertical con márgenes
- * de 2 cm. Es la que escribe `SessionService.createNew` antes de abrir el
- * fichero; a partir de ahí todo son comandos normales (insertar, página…).
- */
 export const BLANK_REPORT_XML = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
   <AutoRefresh>0</AutoRefresh>

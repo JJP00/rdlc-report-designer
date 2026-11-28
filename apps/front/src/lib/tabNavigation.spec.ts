@@ -7,7 +7,6 @@ import {
   tabAriaLabel,
 } from './tabNavigation';
 
-/** Lógica pura de la tira de pestañas (hallazgos 3, 9 y 21). */
 describe('tabAriaLabel', () => {
   it('sin estado es solo el nombre', () => {
     expect(tabAriaLabel('Pedidos.rdlc', false, false)).toBe('Pedidos.rdlc');

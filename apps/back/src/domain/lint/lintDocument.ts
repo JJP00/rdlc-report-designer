@@ -5,10 +5,6 @@ import { lintUnbalancedBrackets } from './rules/unbalancedBrackets.js';
 import { lintUnknownFields } from './rules/unknownField.js';
 import type { LintFinding, LintSeverity } from './types.js';
 
-/**
- * Reglas que componen el lint, en el orden en que se ejecutan. Solo miran las
- * **expresiones** (qué dicen), no cómo está diseñado el informe.
- */
 const RULES: readonly ((root: RdlcNode) => LintFinding[])[] = [
   lintUnbalancedBrackets,
   lintUnknownFields,
@@ -17,13 +13,6 @@ const RULES: readonly ((root: RdlcNode) => LintFinding[])[] = [
 
 const SEVERITY_RANK: Record<LintSeverity, number> = { error: 0, warning: 1, hint: 2 };
 
-/**
- * Lint de BC: reglas de solo lectura sobre las expresiones del documento (nunca lo mutan ni
- * bloquean el guardado). Devuelve los hallazgos ordenados por gravedad
- * (`error` → `warning` → `hint`) y, dentro de cada una, en orden de documento.
- *
- * `root` es la raíz `<Report>`. Aquí se componen las reglas de `rules/`.
- */
 export function lintDocument(root: RdlcNode): LintFinding[] {
   const positions = documentPositions(root);
   const findings = RULES.flatMap((rule) => rule(root));
@@ -35,10 +24,8 @@ export function lintDocument(root: RdlcNode): LintFinding[] {
   );
 }
 
-/** Orden de documento de cada item (por su `Name`) y del bloque `Code`. */
 interface DocumentPositions {
   items: Map<string, number>;
-  // Aparte de los items: uno puede llamarse «Code».
   code: number | undefined;
 }
 
@@ -54,7 +41,6 @@ function documentPositions(root: RdlcNode): DocumentPositions {
   return { items, code };
 }
 
-/** Los hallazgos sin item ni `Code` (raros) van al final. */
 function positionOf(finding: LintFinding, positions: DocumentPositions): number {
   let found: number | undefined;
   if (finding.itemId !== undefined) found = positions.items.get(finding.itemId);

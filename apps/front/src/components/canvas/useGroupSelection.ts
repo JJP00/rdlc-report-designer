@@ -10,18 +10,11 @@ import { round4 } from './canvasHit';
 import { PX_PER_CM } from './geometry';
 import { useGroupSelectionMeasure } from './useSelectionMeasure';
 
-/** Bloque de una multiselección redimensionable: su caja envolvente y sus miembros. */
 export interface SelectionGroup {
   members: GroupResizeMember[];
   box: BoxCm;
 }
 
-/**
- * Multiselección: con ≥2 elementos seleccionados los tiradores envuelven el
- * bloque y escalan todos los miembros a la vez. Los hijos de un contenedor
- * seleccionado viajan con él (`topLevelIds`); el contenido de una celda (lo fija
- * la celda) y los fantasmas no entran. `null` si no hay bloque redimensionable.
- */
 export function useGroupSelection({
   stageRef,
   projection,
@@ -64,7 +57,6 @@ export function useGroupSelection({
     for (const measured of groupMeasure.members) {
       const item = findItem(projection, measured.id);
       if (!item) continue;
-      // Caja medida (cm de papel): en un Tablix incluye las cabeceras de grupo.
       const frame: BoxCm = {
         top: measured.rect.y / PX_PER_CM,
         left: measured.rect.x / PX_PER_CM,

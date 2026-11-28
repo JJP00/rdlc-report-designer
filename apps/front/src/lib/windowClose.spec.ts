@@ -8,7 +8,6 @@ import {
   saveTabsInOrder,
 } from './windowClose';
 
-/** Proyección mínima: el plan de cierre solo mira `dirty` y las rutas. */
 function projection(version = 1): ProjectionDto {
   return { version } as unknown as ProjectionDto;
 }

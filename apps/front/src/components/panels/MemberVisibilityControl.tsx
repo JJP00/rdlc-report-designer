@@ -5,19 +5,11 @@ import { Button } from '@/components/ui/button';
 import { ExpressionDialog } from './ExpressionDialog';
 
 export interface MemberVisibilityControlProps {
-  /** Visibilidad declarada del miembro (`true`/`false`/expresión). */
   hidden?: boolean | string;
-  /** «fila 3», «columna 2» o «grupo …»: para títulos y etiquetas accesibles. */
   label: string;
-  /** `null` = quitar la visibilidad declarada. */
   onChange: (hidden: boolean | string | null) => void;
 }
 
-/**
- * Visibilidad de una fila/columna/grupo del Tablix desde el árbol de
- * estructura: el ojo alterna oculta/visible y `Σ` abre el diálogo de expresión
- * (Monaco con números de línea). El árbol ya pinta el estado (`EyeOff`).
- */
 export function MemberVisibilityControl({
   hidden,
   label,

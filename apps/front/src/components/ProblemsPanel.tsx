@@ -18,14 +18,11 @@ import { findItem } from '@/lib/projection';
 export interface ProblemsPanelProps {
   findings: LintFindingDto[];
   projection: ProjectionDto;
-  /** Selecciona (y revela en la jerarquía) el item de un hallazgo. */
   onSelectItem: (id: string) => void;
   onClose: () => void;
-  /** Alto del panel (lo comparte la app). */
   panels: PanelLayoutApi;
 }
 
-/** Alto mínimo que el panel le deja al lienzo al crecer (px). */
 const CANVAS_MIN_HEIGHT_PX = 200;
 
 const SEVERITY_ICONS: Record<LintSeverity, LucideIcon> = {
@@ -40,11 +37,6 @@ const SEVERITY_CLASSES: Record<LintSeverity, string> = {
   hint: 'text-muted-foreground',
 };
 
-/**
- * Panel «Problemas» (lint de BC) en la franja inferior, sobre el pie. Los
- * hallazgos van ordenados por severidad; los que tienen un item existente
- * llevan a él al pulsarlos.
- */
 export function ProblemsPanel({
   findings,
   projection,
@@ -58,8 +50,6 @@ export function ProblemsPanel({
   const sectionRef = useRef<HTMLElement | null>(null);
 
   return (
-    // Sin tocar el asidero, el alto sigue al contenido (hasta el inicial); al
-    // arrastrarlo, el alto elegido.
     <section
       ref={sectionRef}
       aria-label={t('lint.title')}
@@ -107,8 +97,6 @@ export function ProblemsPanel({
           {t('lint.empty')}
         </p>
       ) : (
-        // `relative`: los `sr-only` de las filas son absolutos; sin contenedor propio
-        // salen del panel y alargan el scroll de toda la página.
         <ul className="relative min-h-0 flex-1 overflow-y-auto">
           {withLintKeys(sorted).map(({ key, finding }) => {
             const Icon = SEVERITY_ICONS[finding.severity];

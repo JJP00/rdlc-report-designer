@@ -3,16 +3,8 @@ import { CommandService } from '../../src/application/services/CommandService.js
 import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { cleanupTempDirs, makeService, writeFixture } from './test-utils.js';
 
-/**
- * F2/F2.c · los comandos que insertan filas/columnas crean **textbox con
- * nombre** dentro de las celdas: además del inverso, obligan a reconstruir el
- * índice de nombres (si no, dos inserciones seguidas reutilizarían el mismo
- * `TextboxN`). Se prueba a nivel de servicio, que es quien reconstruye.
- */
-
 afterEach(cleanupTempDirs);
 
-/** Nombres de todos los `Textbox` bajo el tablix indicado. */
 function textboxNames(root: RdlcNode, tablixName: string): string[] {
   let tablix: RdlcNode | undefined;
   const find = (node: RdlcNode): void => {

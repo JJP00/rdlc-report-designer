@@ -6,17 +6,10 @@ import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js'
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * `setSize` / `setLocation` (y los rechazos comunes con `setBounds`) sobre un
- * informe mínimo: items a los que les falta geometría y crecimiento del
- * rectángulo contenedor.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 const cm = (value: number): { value: number; unit: 'cm' } => ({ value, unit: 'cm' });
 
-/** Cuerpo 15 × 5 cm. `Libre` no declara geometría (el XSD la admite ausente). */
 const XML =
   '<?xml version="1.0" encoding="utf-8"?><Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">' +
   '<ReportSections><ReportSection><Body><ReportItems>' +
@@ -124,9 +117,6 @@ describe('geometría · items a los que les falta posición o tamaño', () => {
     expect(textOf(ctx, 'SinTamano', ['Top', 'Left'])).toEqual(['5cm', '15cm']);
   });
 
-  // Regresión (antes del arreglo): los inversos de `setSize`/`setLocation` reescriben con ceros las
-  // etiquetas que el comando creó en vez de quitarlas (`setSize` deja además el
-  // mínimo de 0.05 cm). `setBounds` sí las quita.
   it.each<RdlcCommand>([
     { cmd: 'setSize', id: 'Libre', width: cm(2), height: cm(1) },
     { cmd: 'setLocation', id: 'Libre', top: cm(2), left: cm(1) },

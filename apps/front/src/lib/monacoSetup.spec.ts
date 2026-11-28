@@ -2,11 +2,6 @@
 import { createTranslator } from '@rdlc-designer/i18n';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * Host de Monaco contra un Monaco falso: qué se registra, cómo se crea cada
- * editor y cómo se sincroniza el valor sin pisar lo que se está escribiendo.
- */
-
 const monaco = vi.hoisted(() => ({
   languages: {
     register: vi.fn(),
@@ -67,7 +62,6 @@ interface Action {
   run: () => void;
 }
 
-/** Editor falso: guarda el valor, el foco, la posición y lo registrado. */
 function fakeEditor(initial: string) {
   const state = { value: initial, focused: false, caret: 0, position: undefined as unknown };
   const actions = new Map<string, Action>();
@@ -115,7 +109,6 @@ function fakeEditor(initial: string) {
     },
     onDidFocusEditorText: (listener: () => void) => listeners.focus.push(listener),
   };
-  /** El usuario teclea. */
   const type = (value: string) => {
     state.value = value;
     emitChange(false);
@@ -129,7 +122,6 @@ let host: Host;
 let editors: ReturnType<typeof fakeEditor>[];
 
 beforeEach(async () => {
-  // El lenguaje se registra una vez por módulo: cada test parte de cero.
   vi.resetModules();
   vi.clearAllMocks();
   document.body.innerHTML = '';
@@ -143,7 +135,6 @@ beforeEach(async () => {
   host = await import('./monacoSetup');
 });
 
-/** Observadores creados en el test: cada recarga del módulo crea el suyo. */
 const observers: MutationObserver[] = [];
 const NativeObserver = MutationObserver;
 
@@ -209,7 +200,6 @@ describe('registro del lenguaje', () => {
       const [, language] = monaco.languages.setMonarchTokensProvider.mock.calls[1]!;
       return (language as { tokenizer: { root: Rule[] } }).tokenizer.root;
     };
-    /** Primera regla que casa al principio del texto, como Monarch. */
     const token = (text: string) => {
       for (const [pattern, name] of rules()) {
         const match = new RegExp(`^(?:${pattern.source})`).exec(text);
@@ -369,7 +359,6 @@ describe('creación del editor', () => {
 
     document.documentElement.classList.remove('dark');
     await vi.waitFor(() => expect(monaco.editor.setTheme).toHaveBeenCalledWith('rdlc-light'));
-    // Un único observador aunque haya varios editores.
     expect(monaco.editor.setTheme).toHaveBeenCalledOnce();
     expect(create().created.theme).toBe('rdlc-light');
   });

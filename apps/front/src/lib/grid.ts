@@ -1,15 +1,7 @@
 import type { TablixDto } from '@rdlc-designer/contracts';
 import { tablixLayout, type TablixCellBox } from './tablix';
 
-/**
- * Rejilla del Tablix en **segmentos** (cm, relativos al Tablix). Las fronteras
- * que una celda fusionada cruza no se dibujan: dentro de una celda con
- * `ColSpan`/`RowSpan` no hay línea, como en Report Builder. Así una celda
- * fusionada se ve como una caja continua y no como varias celdas.
- */
-
 export interface GridSegment {
-  /** Coordenada fija del segmento (x si es vertical, y si es horizontal). */
   fixed: number;
   from: number;
   to: number;
@@ -20,7 +12,6 @@ export function tablixGrid(tablix: TablixDto): {
   horizontal: GridSegment[];
 } {
   const layout = tablixLayout(tablix);
-  // Las fronteras de la rejilla arrancan tras las cabeceras (offset).
   const columnEdges = edges(layout.columns, layout.offset.x);
   const rowEdges = edges(layout.rows, layout.offset.y);
   const { cells } = layout;
@@ -34,8 +25,6 @@ export function tablixGrid(tablix: TablixDto): {
   const crossesRow = (cell: TablixCellBox, boundary: number): boolean =>
     cell.row < boundary && boundary < cell.row + cell.rowSpan;
 
-  // Verticales: para cada frontera de columna, un segmento por tramo de filas
-  // sin ninguna celda que la cruce.
   const vertical: GridSegment[] = [];
   for (let boundary = 1; boundary < columnEdges.length; boundary += 1) {
     pushVertical(vertical, columnEdges[boundary]!, rowEdges, (row) =>
@@ -43,7 +32,6 @@ export function tablixGrid(tablix: TablixDto): {
     );
   }
 
-  // Horizontales: para cada frontera de fila, un segmento por tramo de columnas.
   const horizontal: GridSegment[] = [];
   for (let boundary = 1; boundary < rowEdges.length; boundary += 1) {
     pushHorizontal(horizontal, rowEdges[boundary]!, columnEdges, (col) =>
@@ -54,7 +42,6 @@ export function tablixGrid(tablix: TablixDto): {
   return { vertical, horizontal };
 }
 
-/** [start, acumulados…]: borde inicial de cada columna/fila (start = cabeceras). */
 function edges(values: number[], start: number): number[] {
   const result = [round4(start)];
   let total = start;

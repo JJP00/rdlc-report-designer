@@ -26,7 +26,6 @@ const suggestion = (label: string) =>
   completionSuggestions(meta, en).find((entry) => entry.label === label);
 
 describe('catálogo del lenguaje', () => {
-  // Listas de datos: la instantánea hace visible en revisión qué se ofrece.
   it('funciones RDL y palabras clave de VB', () => {
     expect(RDL_BUILTINS).toMatchSnapshot();
     expect(VB_KEYWORDS).toMatchSnapshot();

@@ -69,7 +69,6 @@ describe('VisibilityField', () => {
   it('Expresión abre el diálogo y aplica lo escrito', () => {
     const { onChange } = setup();
     choose('expression');
-    // El diálogo es modal: lo de detrás sale del árbol accesible.
     expect(
       screen.getByRole<HTMLSelectElement>('combobox', {
         name: t('panels.visibility.aria'),

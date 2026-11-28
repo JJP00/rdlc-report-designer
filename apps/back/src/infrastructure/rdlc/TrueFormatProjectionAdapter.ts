@@ -25,30 +25,13 @@ import type { RdlcProjectionPort } from '../../application/ports/out/RdlcProject
 import type { RdlcDocument } from '../../domain/document/tree/RdlcNode.js';
 import { readElementText, TrueFormatDocument } from './trueformat/TrueFormatDocument.js';
 
-/**
- * F0/F1 — Proyección leyendo el modelo de `xml-trueformat`.
- *
- * Cubre: página (tamaño/márgenes/regiones), items del cuerpo y de las cajas
- * (Textbox, Rectangle, Line, Image, Tablix con celdas), texto por runs, estilo
- * básico y meta (fields/parámetros/funciones VB).
- *
- * Regla clave de RDL: **dentro de una celda de Tablix el contenido no declara
- * tamaño** (lo define la celda, con ColSpan/RowSpan). La proyección hereda esa
- * geometría; si no, el contenido se dibujaría 0×0.
- *
- * F1 (pendiente): jerarquías del Tablix (grupos y totales) y sustitución por
- * `ProjectionService` sobre el árbol de dominio.
- */
-
 const DEFAULT_WIDTH: Length = { value: 21, unit: 'cm' };
 const DEFAULT_HEIGHT: Length = { value: 29.7, unit: 'cm' };
 const DEFAULT_MARGIN_V: Length = { value: 2.5, unit: 'cm' };
 const DEFAULT_MARGIN_H: Length = { value: 1.9, unit: 'cm' };
-// Acepta `.5in` (sin cero inicial) y `pc` (pica = 12pt), ambos válidos en RDL.
 const LENGTH_RE = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(cm|mm|in|pt|pc)?$/;
 const ZERO: Length = { value: 0, unit: 'cm' };
 
-/** Geometría base que comparten todas las variantes del contrato. */
 interface ItemBaseOut {
   id: string;
   top: Length;
@@ -61,7 +44,6 @@ interface ItemBaseOut {
   style?: StyleDto;
 }
 
-/** Geometría de respaldo (p. ej. el tamaño de la celda que contiene el item). */
 interface GeometryFallback {
   top: Length;
   left: Length;
@@ -98,7 +80,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
       textOf(pageEl?.getFirstElementByName('PageHeight')),
       DEFAULT_HEIGHT,
     );
-    // El cuerpo (sección) define el ancho real del report; el A4 es el papel.
     const sectionWidth = this.length(textOf(section?.getFirstElementByName('Width')), pageWidth);
 
     const page = {
@@ -127,8 +108,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     };
   }
 
-  /* ------------------------------ región ------------------------------- */
-
   private region(el: XmlElement | undefined, width: Length, present: boolean): RegionDto {
     return {
       width,
@@ -147,8 +126,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
       .map((c) => this.item(c, fallback))
       .filter((i): i is ItemDto => i !== null);
   }
-
-  /* ------------------------------- items ------------------------------- */
 
   private item(el: XmlElement, fallback?: GeometryFallback): ItemDto | null {
     const declared = {
@@ -182,11 +159,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
         return {
           ...base,
           kind: 'rectangle',
-          // Las coordenadas de un item son **relativas a su contenedor**: un
-          // hijo sin `Top`/`Left` va al origen del rectángulo (RB muestra 0cm),
-          // no a la posición que el rectángulo ocupa en su propio contenedor
-          // (heredarla lo dibujaría y mostraría desplazado: BUG de VATSpec/
-          // Tablix3 en BTCSalesQuote). El tamaño sí se hereda como respaldo.
           children: this.items(el.getFirstElementByName('ReportItems'), {
             top: ZERO,
             left: ZERO,
@@ -235,7 +207,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     return container.children
       .filter((c): c is XmlElement => c instanceof XmlElement && c.tagName === 'Paragraph')
       .map((p) => {
-        // `ListStyle` es hijo directo de `<Paragraph>` (no vive en `<Style>`).
         const style: StyleDto = { ...(this.style(p.getFirstElementByName('Style')) ?? {}) };
         const listStyle = textOf(p.getFirstElementByName('ListStyle'));
         if (listStyle === 'None' || listStyle === 'Bulleted' || listStyle === 'Numbered') {
@@ -269,11 +240,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
       this.length(textOf(row.getFirstElementByName('Height'))),
     );
 
-    // Columna de cada celda. Los ficheros de BC/SSRS escriben **una celda por
-    // columna**: la celda i vive en la columna i y las columnas que cubre un
-    // `ColSpan` van rellenas de celdas vacías (no son contenido). Los ficheros
-    // ya fusionados por versiones anteriores del editor solo listan las anclas:
-    // ahí la columna se acumula con los `ColSpan` anteriores.
     const rows = rowEls.map((rowEl, rowIndex) => {
       const cellEls = elementChildren(rowEl.getFirstElementByName('TablixCells'), 'TablixCell');
       const spans = cellEls.map((cellEl) => {
@@ -288,7 +254,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
       let columnIndex = 0;
       cellEls.forEach((cellEl, index) => {
         if (bySlot) {
-          // Relleno de una celda fusionada: no se proyecta.
           if (index < coveredUntil) return;
           columnIndex = index;
           coveredUntil = index + spans[index]!;
@@ -321,7 +286,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     };
   }
 
-  /** Filtros del Tablix (`Filters > Filter`); los operadores no estándar se omiten. */
   private tablixFilters(el: XmlElement | undefined): TablixFilterDto[] {
     const filters: TablixFilterDto[] = [];
     for (const filter of elementChildren(el, 'Filter')) {
@@ -339,13 +303,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     return filters;
   }
 
-  /**
-   * Cabeceras del Tablix (`TablixMember > TablixHeader`) y esquina
-   * (`TablixCorner`). Cada cabecera se coloca como item con su geometría ya
-   * calculada: el **grosor** lo fija el `Size` del miembro y el **largo**, las
-   * filas/columnas que cubre. El `offset` es la suma de las bandas (lo que hay
-   * que desplazar la rejilla del body).
-   */
   private tablixHeaders(
     el: XmlElement,
     columns: Length[],
@@ -419,7 +376,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     };
   }
 
-  /** Esquina: celda `[banda de columna][banda de fila]`; el tamaño lo dan las bandas. */
   private tablixCorner(
     cornerEl: XmlElement | undefined,
     columnBands: RawHeaderBand[],
@@ -445,11 +401,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     );
   }
 
-  /**
-   * Árbol de miembros de una jerarquía. Devuelve también las **hojas** en orden
-   * de documento (cada hoja es una fila/columna del body) con el dato de si
-   * cuelgan de un grupo: es lo que necesita la inferencia de totales.
-   */
   private tablixMembers(hierarchyEl: XmlElement | undefined): {
     members: TablixMemberDto[];
     leaves: { dto: TablixMemberDto; inGroup: boolean }[];
@@ -521,7 +472,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     return { members: build(container, [], false), leaves };
   }
 
-  /** `SortExpressions` del miembro (dirección ausente = ascendente). */
   private memberSortExpressions(memberEl: XmlElement): TablixSortDto[] {
     return elementChildren(memberEl.getFirstElementByName('SortExpressions'), 'SortExpression')
       .map((sort) => {
@@ -535,17 +485,10 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
       .filter((sort) => sort.value !== '');
   }
 
-  /**
-   * Saltos del grupo como los edita el panel: `StartAndEnd` se expande a
-   * `Start` + `End` (igual que el comando al reescribirlo), `None` se descarta
-   * y las repeticiones de los ficheros legacy se unifican.
-   */
   private memberPageBreaks(group: XmlElement | undefined): TablixBreakLocation[] {
     const found = new Set<TablixBreakLocation>();
     for (const pageBreak of elementChildren(group, 'PageBreak')) {
       const location = textOf(pageBreak.getFirstElementByName('BreakLocation'));
-      // Como el diálogo de RB: «inicio» y «final» cuelgan de «entre instancias»,
-      // así que `StartAndEnd` = las tres marcadas y `Start`/`End` = entre + ese.
       if (location === 'StartAndEnd') {
         found.add('Between');
         found.add('Start');
@@ -562,18 +505,12 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     );
   }
 
-  /** `PageBreak > ResetPageNumber` = true en algún salto del grupo. */
   private memberResetPageNumber(group: XmlElement | undefined): boolean {
     return elementChildren(group, 'PageBreak').some(
       (pageBreak) => textOf(pageBreak.getFirstElementByName('ResetPageNumber')) === 'true',
     );
   }
 
-  /**
-   * Totales (heurística documentada): el RDL no marca las filas de total; una
-   * fila estática con funciones agregadas pegada a un grupo es un total — `after`
-   * si el grupo va antes y `before` si va después (igual que infiere RB).
-   */
   private inferTotals(
     leaves: { dto: TablixMemberDto; inGroup: boolean }[],
     rowEls: XmlElement[],
@@ -587,11 +524,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     });
   }
 
-  /**
-   * La celda define el tamaño del contenido: `ColumnSpan × RowSpan` sobre las
-   * dimensiones de las columnas/filas. Los hijos `ColSpan`/`RowSpan`/`Height`
-   * de `CellContents` NO son el contenido.
-   */
   private tablixCell(
     cellEl: XmlElement,
     columnIndex: number,
@@ -603,10 +535,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     const colSpan = this.int(textOf(contents?.getFirstElementByName('ColSpan'))) ?? 1;
     const rowSpan = this.int(textOf(contents?.getFirstElementByName('RowSpan'))) ?? 1;
 
-    // El ancho sale de las columnas de la rejilla que cubre la celda. Si la
-    // posición desborda lo declarado (ficheros de BC con filas más anchas que
-    // `TablixColumns`), se usa la última columna como referencia: 0 dejaría el
-    // contenido invisible.
     const width = this.spanWidth(columns, columnIndex, colSpan);
     const height = this.spanHeight(rowHeights, rowIndex, rowSpan);
 
@@ -623,21 +551,17 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     return cell;
   }
 
-  /** Ancho de `colSpan` columnas desde `columnIndex` (tolerante al desborde). */
   private spanWidth(columns: Length[], columnIndex: number, colSpan: number): Length {
     const slice = columns.slice(columnIndex, columnIndex + colSpan);
     if (slice.length > 0) return sumLengths(slice);
     return columns[columns.length - 1] ?? ZERO;
   }
 
-  /** Alto de `rowSpan` filas desde `rowIndex` (tolerante al desborde). */
   private spanHeight(rowHeights: Length[], rowIndex: number, rowSpan: number): Length {
     const slice = rowHeights.slice(rowIndex, rowIndex + rowSpan);
     if (slice.length > 0) return sumLengths(slice);
     return rowHeights[rowHeights.length - 1] ?? ZERO;
   }
-
-  /* ------------------------------- meta -------------------------------- */
 
   private meta(root: XmlElement): ReportMetaDto {
     const fields: { name: string; dataType?: string }[] = [];
@@ -647,8 +571,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
         if (!(field instanceof XmlElement) || field.tagName !== 'Field') continue;
         const name = field.getAttributeValue('Name');
         if (!name) continue;
-        // En RDLC el tipo va como atributo `rd:TypeName`; en los `.rdl` de SSRS
-        // es un elemento hijo `<rd:TypeName>` (BUG-25).
         const dataType =
           field.getAttributeValue('rd:TypeName') ??
           textOf(field.getFirstElementByName('rd:TypeName'));
@@ -692,8 +614,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     };
   }
 
-  /* --------------------------- value objects ---------------------------- */
-
   private length(raw: string | undefined, fallback: Length = ZERO): Length {
     return maybeLength(raw) ?? fallback;
   }
@@ -710,7 +630,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     return undefined;
   }
 
-  /** Booleano opcional: la clave solo existe si la etiqueta está y es válida. */
   private optionalBool<K extends string>(
     el: XmlElement,
     tag: string,
@@ -720,7 +639,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     return value === undefined ? {} : ({ [key]: value } as Record<K, boolean>);
   }
 
-  /** Texto opcional: la clave solo existe si la etiqueta está. */
   private optionalText<K extends string>(
     el: XmlElement,
     tag: string,
@@ -731,8 +649,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
   }
 
   private hidden(el: XmlElement): boolean | string | undefined {
-    // En RDL el `Hidden` va dentro de `Visibility` (no como hijo directo del
-    // item): buscar solo el hijo directo lo perdía en todos los informes de BC.
     const raw = textOf(el.getFirstElementByName('Visibility')?.getFirstElementByName('Hidden'));
     if (raw === undefined) return undefined;
     if (raw === 'true') return true;
@@ -816,11 +732,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
     return Object.keys(style).length > 0 ? style : undefined;
   }
 
-  /**
-   * Bordes **resueltos por lado** con la herencia del genérico **propiedad a
-   * propiedad**: BC escribe `<Border><Style>Solid</Style></Border>` +
-   * `<TopBorder><Width>1pt</Width></TopBorder>` (el lado solo cambia el ancho).
-   */
   private border(el: XmlElement): StyleDto['border'] {
     const generic = el.getFirstElementByName('Border');
     const border: NonNullable<StyleDto['border']> = {};
@@ -855,7 +766,6 @@ export class TrueFormatProjectionAdapter implements RdlcProjectionPort {
   }
 }
 
-/** Lados de un borde: override en `Style` por cada lado. */
 const BORDER_SIDES = [
   { key: 'top', tag: 'TopBorder' },
   { key: 'left', tag: 'LeftBorder' },
@@ -891,18 +801,14 @@ function isItemPageBreak(value: string | undefined): value is ItemPageBreak {
   );
 }
 
-/* ------------------------------- helpers --------------------------------- */
-
 function textOf(el: XmlElement | undefined): string | undefined {
   return el && readElementText(el);
 }
 
-/** Longitud declarada; `undefined` si el elemento no la trae (no lo confundas con 0). */
 function maybeLength(raw: string | undefined): Length | undefined {
   if (raw === undefined) return undefined;
   const match = LENGTH_RE.exec(raw.trim());
   if (!match) return undefined;
-  // La pica no existe en el contrato (cm|mm|in|pt): 1pc = 12pt.
   const picas = match[2] === 'pc';
   const value = Number(match[1]) * (picas ? 12 : 1);
   if (!Number.isFinite(value)) return undefined;
@@ -925,30 +831,19 @@ function addLengths(a: Length, b: Length): Length {
   return sumLengths([a, b]);
 }
 
-/* --------------------- cabeceras del Tablix (crudo) ---------------------- */
-
 interface RawHeaderCell {
-  /** `path` del miembro en su jerarquía (índices entre hermanos). */
   path: number[];
-  /** Primera columna/fila (índice de hoja) que cubre el miembro. */
   start: number;
-  /** Columnas/filas que cubre (número de hojas bajo el miembro). */
   span: number;
   content: XmlElement | undefined;
 }
 
 interface RawHeaderBand {
-  /** Profundidad en la jerarquía (0 = el miembro más externo). */
   depth: number;
   size: Length;
   cells: RawHeaderCell[];
 }
 
-/**
- * Bandas `TablixHeader` de una jerarquía, agrupadas por profundidad (los
- * hermanos comparten banda) y ordenadas de fuera a dentro. El `span` de cada
- * miembro sale del contador de hojas: cada hoja es una fila/columna del body.
- */
 function rawHeaderBands(hierarchyEl: XmlElement | undefined): RawHeaderBand[] {
   const container = hierarchyEl?.getFirstElementByName('TablixMembers');
   if (!container) return [];
@@ -983,7 +878,6 @@ function rawHeaderBands(hierarchyEl: XmlElement | undefined): RawHeaderBand[] {
   return [...bands.values()].sort((a, b) => a.depth - b.depth);
 }
 
-/** Primer hijo de `CellContents` que no sea un span (el report item de la celda). */
 function nonSpanChild(contents: XmlElement | undefined): XmlElement | undefined {
   return elementChildren(contents).find(
     (child) => !['ColSpan', 'RowSpan', 'Height'].includes(child.tagName),
@@ -1003,7 +897,6 @@ function baseName(filePath: string): string {
   return name.replace(/\.(rdlc|rdl)$/i, '');
 }
 
-/** true si la fila contiene alguna expresión agregada (`=Sum(`, `=Count(`…). */
 const AGGREGATE_RE = /^=\s*(Sum|Count|CountDistinct|Avg|Min|Max|First|Last|Aggregate)\s*\(/i;
 
 function rowHasAggregate(row: XmlElement): boolean {
@@ -1018,19 +911,14 @@ function rowHasAggregate(row: XmlElement): boolean {
   return false;
 }
 
-/** Extrae firmas `Function`/`Sub` del bloque VB custom (`Code.`). */
 function parseVbFunctions(code: string): CodeFunctionDto[] {
   const functions: CodeFunctionDto[] = [];
-  // Anclada al inicio de línea y sin `\s*` contiguos: con ellos, una racha de
-  // líneas en blanco tenía coste cúbico y bloqueaba el proceso. La regex llega
-  // solo hasta `(`; el `)` se busca aparte para no recorrer el resto en cada intento.
   const declaration =
     /^[^\S\r\n\u2028\u2029]*(?:(?:Public|Private|Protected|Friend)\s*)?(?:Shared\s+)?(?:Function|Sub)\s+([A-Za-z_]\w*)\s*\(/gm;
   let match: RegExpExecArray | null;
   while ((match = declaration.exec(code)) !== null) {
     const open = declaration.lastIndex;
     const close = code.indexOf(')', open);
-    // Sin `)` por delante, tampoco lo tendrá ninguna firma posterior.
     if (close === -1) break;
     declaration.lastIndex = close + 1;
     const name = match[1];
@@ -1042,7 +930,6 @@ function parseVbFunctions(code: string): CodeFunctionDto[] {
         (p) =>
           p
             .trim()
-            // `ByVal Value As String` → `Value` (sin modo de paso ni tipo).
             .split(/\sAs\s/i)[0]
             ?.trimEnd()
             .replace(/^(?:ByVal|ByRef|Optional|ParamArray)\s+/i, '')

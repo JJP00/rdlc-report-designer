@@ -1,11 +1,3 @@
-/**
- * Errores del dominio: un mensaje por `reason` (`errors.<reason>`) y un
- * fallback por código (`errors.fallback.<code>`) cuando el motivo no tiene
- * traducción propia.
- *
- * Los motivos se declaran en `apps/back/src/shared/errorReasons.ts` y se
- * verifican con `test/shared/error-reasons.spec.ts`.
- */
 export const errors = {
   fallback: {
     E_INVALID_COMMAND: 'Invalid command',
@@ -46,7 +38,6 @@ export const errors = {
   clipboardHoldsCells: 'The clipboard holds table cells: select a cell to paste them',
   cellsNothingToCopy: 'The selected cells are empty: nothing to copy',
   pasteCellsNothingFits: 'The copied cells do not fit in the table from that cell',
-  /* Document commands: containers, names and item options */
   scopeContainerMissing: 'The scope container was not found',
   nameTaken: "An item or group named ''{name}'' already exists",
   itemHasNoContainer: "Item ''{id}'' has no container",
@@ -63,21 +54,17 @@ export const errors = {
   tablixHasNoColumn: "Tablix ''{id}'' has no column {column}",
   tablixHasNoRow: "Tablix ''{id}'' has no row {row}",
   tablixIncomplete: "''{id}'' is not a complete Tablix (grid + hierarchies)",
-  /* Text (textbox, paragraphs and runs) */
   nameEmpty: 'The name cannot be empty',
   paragraphsMissing: "Textbox ''{id}'' has no <Paragraphs>",
   paragraphsEmpty: 'A textbox needs at least one paragraph',
   paragraphWithoutRuns: 'Paragraph {index} has no TextRuns: every paragraph needs at least one',
   runMissing: "Textbox ''{id}'' has no run [{p}][{r}]",
   styleUnsupported: 'setStyle does not support these properties yet: {properties}',
-  /* Page and sections */
   reportSectionMissing: 'The document has no ReportSection',
   bodyMissing: 'The document has no Body',
-  /* Visibility and filters */
   visibilityExpressionEmpty: 'The visibility expression cannot be empty',
   filterExpressionEmpty: 'The filter expression cannot be empty',
   filterValuesEmpty: 'Each filter needs at least one value',
-  /* Tablix groups */
   groupExpressionsMultiple: 'The group has multiple expressions: edit them in Group Properties',
   groupExpressionEmpty: 'The group expression cannot be empty',
   groupResetPageNumberNeedsBreak: 'Reset page number needs a page break on the group',
@@ -108,7 +95,6 @@ export const errors = {
   groupHeaderHasContent:
     'The group has a header outside the grid with content: delete it before removing the group',
   rowNotInAGroup: 'The row is not inside a group',
-  /* Tablix structure: grid, deletion and merge */
   rowCoveredByMergedCells: 'All columns at that position are covered by merged cells',
   tablixNeedsRow: 'The Tablix cannot be left without rows',
   tablixNeedsColumn: 'The Tablix cannot be left without columns',

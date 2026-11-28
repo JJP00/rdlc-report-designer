@@ -58,12 +58,10 @@ def stacks(label, its):
         print(f"[{label}] {n} hermanos, {pairs} pares solapados")
         for g in big:
             names=[f"{ln(its[i].tag)}:{its[i].get('Name')} z={txt(its[i],'ZIndex') or 0}" for i in g]
-            # max simultaneous depth at any point? approximate by pairwise adjacency count
             adj=sum(1 for a in g for b in g if a<b and inter(rs[a],rs[b]))
             full=len(g)*(len(g)-1)//2
             print(f"   pila de {len(g)} (pares solapados {adj}/{full}):", ", ".join(names))
 def walk(e, label):
-    # containers: Body ReportItems, Rectangle ReportItems, Tablix cell contents
     for c in e:
         t=ln(c.tag)
         if t=='ReportItems':

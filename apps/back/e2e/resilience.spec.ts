@@ -11,18 +11,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/**
- * Resiliencia del ciclo de vida de fichero (revisión P0/P1 de 2026-10-08):
- * título de ventana (BUG-59), comandos rutinarios en silencio (BUG-58),
- * fichero borrado por fuera (BUG-55), cambio externo ilegible con sesión limpia
- * (BUG-53) y re-adopción de la sesión viva tras recargar la interfaz (BUG-51).
- *
- * Cada `describe` lanza su **propia** instancia sobre una copia temporal de la
- * fixture y agrupa los tests que comparten interacción (edición de la sesión /
- * cambios externos del fichero); cada test deja la sesión limpia para el
- * siguiente.
- */
-
 const here = fileURLToPath(new URL('.', import.meta.url));
 const mainEntry = join(here, '..', 'out', 'main', 'main.js');
 const corpus = join(here, '..', '..', '..', 'fixtures', 'corpus');
@@ -58,7 +46,6 @@ async function launch(fixtureName: string): Promise<Ctx> {
 
 async function shutdown(ctx: Ctx | undefined): Promise<void> {
   if (!ctx) return;
-  // El cierre pide confirmación si el test dejó cambios: se descartan.
   const closing = ctx.app.close().catch(() => undefined);
   await ctx.page
     .getByTestId('unsaved-changes-dialog')
@@ -68,7 +55,6 @@ async function shutdown(ctx: Ctx | undefined): Promise<void> {
   await closing;
 }
 
-/** Registra una app por `describe` (beforeAll/afterAll) y devuelve su getter. */
 function useApp(fixtureName: string): () => Ctx {
   let ctx: Ctx | undefined;
   test.beforeAll(async () => {
@@ -79,8 +65,6 @@ function useApp(fixtureName: string): () => Ctx {
   });
   return () => ctx!;
 }
-
-/* ------------------------------- helpers -------------------------------- */
 
 async function projectionVersion(page: Page): Promise<number> {
   return page.evaluate(
@@ -103,7 +87,6 @@ async function statusText(page: Page): Promise<string> {
   return (await page.locator('footer').first().innerText()).replace(/\s+/g, ' ');
 }
 
-/** Inserta un textbox y espera a que aparezca en la proyección (sin estado). */
 async function insertTextbox(page: Page): Promise<void> {
   const before = await itemCount(page);
   await page.getByRole('button', { name: 'Insertar textbox' }).click();
@@ -112,7 +95,6 @@ async function insertTextbox(page: Page): Promise<void> {
     .toBe(before + 1);
 }
 
-/** true si el aviso de conflicto está a la vista (diálogo o banda superior). */
 async function conflictVisible(page: Page): Promise<boolean> {
   if (
     await page
@@ -127,8 +109,6 @@ async function conflictVisible(page: Page): Promise<boolean> {
     .catch(() => false);
 }
 
-/* ------------------------------- BUG-59 --------------------------------- */
-
 test.describe('BUG-59/58/51 la sesión y sus cambios sin guardar', () => {
   const ctx = useApp('PalletOutput.rdlc');
 
@@ -142,7 +122,6 @@ test.describe('BUG-59/58/51 la sesión y sus cambios sin guardar', () => {
       .poll(() => page.title(), { message: 'título con cambios sin guardar' })
       .toBe(TITLE_DIRTY);
 
-    // Ctrl+S marca limpio: el * desaparece y el fichero cambió en disco.
     await page.keyboard.press('Control+s');
     await expect.poll(() => page.title(), { message: 'título tras guardar' }).toBe(TITLE);
     expect(readFileSync(file).equals(original), 'el guardado debe escribir el textbox').toBe(false);
@@ -152,8 +131,6 @@ test.describe('BUG-59/58/51 la sesión y sus cambios sin guardar', () => {
     const { page } = ctx();
     const before = await itemCount(page);
     await insertTextbox(page);
-    // El pie ya no recibe un mensaje por el comando; se le da un instante por si
-    // una regresión lo escribiera algo más tarde que la proyección.
     await page.waitForTimeout(300);
 
     const footer = await statusText(page);
@@ -161,7 +138,6 @@ test.describe('BUG-59/58/51 la sesión y sus cambios sin guardar', () => {
     expect(footer).not.toContain('Comando');
     expect(footer).not.toContain('aplicado');
 
-    // Limpieza: el siguiente test de este `describe` parte de la sesión limpia.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
     await page.keyboard.press('Control+z');
     await expect.poll(() => itemCount(page)).toBe(before);
@@ -179,20 +155,15 @@ test.describe('BUG-59/58/51 la sesión y sus cambios sin guardar', () => {
       Boolean((window as never as Record<string, unknown>)['__rdlcProjection']),
     );
 
-    // La proyección es la misma sesión viva (mismo contenido y versión): el
-    // trabajo sin guardar no se ha perdido.
     await expect.poll(() => statusText(page)).toContain('Sesión recuperada');
     await expect.poll(() => projectionVersion(page)).toBe(versionBefore);
     expect(await itemCount(page)).toBe(before + 1);
     await expect.poll(() => page.title()).toBe(TITLE_DIRTY);
 
-    // Deja la sesión limpia para que el cierre de afterAll no pregunte.
     await page.keyboard.press('Control+s');
     await expect.poll(() => page.title()).toBe(TITLE);
   });
 });
-
-/* ---------------------------- cambios externos --------------------------- */
 
 test.describe('BUG-55/53 el fichero cambia por fuera', () => {
   const ctx = useApp('PalletOutput.rdlc');
@@ -207,7 +178,6 @@ test.describe('BUG-55/53 el fichero cambia por fuera', () => {
     await expect(banner).toContainText('ya no existe en disco');
     expect(await conflictVisible(page), 'un borrado no es un conflicto').toBe(false);
 
-    // El fichero vuelve (la misma copia): el aviso desaparece solo.
     writeFileSync(file, original);
     await expect(banner, 'el aviso debe retirarse al volver el fichero').toBeHidden({
       timeout: 15_000,
@@ -220,13 +190,10 @@ test.describe('BUG-55/53 el fichero cambia por fuera', () => {
     const original = readFileSync(file);
     const versionBefore = await projectionVersion(page);
 
-    // XML a medias: no se pudo recargar, pero la sesión sigue intacta.
     writeFileSync(file, 'esto no es XML <Report', 'utf8');
     await expect.poll(() => statusText(page), { timeout: 15_000 }).toContain('no se pudo leer');
     expect(await conflictVisible(page), 'un fichero ilegible no es un conflicto').toBe(false);
 
-    // Vuelve un XML válido: se recarga solo (la versión avanza) y sigue sin
-    // conflicto.
     writeFileSync(file, original);
     await expect
       .poll(() => statusText(page), { timeout: 15_000 })

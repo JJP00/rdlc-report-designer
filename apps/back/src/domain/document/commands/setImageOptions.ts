@@ -14,10 +14,6 @@ const TAGS: Record<string, string> = {
   sizing: 'Sizing',
 };
 
-/**
- * Propiedades de un `<Image>`: origen (External/Embedded/Database), valor
- * (expresión de campo o URL), MIME y ajuste. `null` = quitar la propiedad.
- */
 export function applySetImageOptions(
   ctx: CommandContext,
   command: SetImageOptionsCommand,
@@ -42,7 +38,6 @@ export function applySetImageOptions(
   });
 }
 
-/** Escribe cada propiedad del parche; `null` la quita. */
 function applyPatch(node: RdlcNode, patch: Record<string, string | null | undefined>): void {
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;

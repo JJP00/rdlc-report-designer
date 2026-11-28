@@ -1,13 +1,10 @@
 import type { RdlcNode } from '../tree/RdlcNode.js';
 
-/** Operaciones de nodo compartidas por los comandos que mueven o quitan subárboles. */
-
 export interface Detached {
   container: RdlcNode;
   index: number;
 }
 
-/** Desconecta el nodo y devuelve dónde estaba. */
 export function detach(node: RdlcNode): Detached {
   const container = node.parent;
   if (!container) throw new Error(`El nodo '${node.tagName}' no tiene contenedor`);
@@ -16,15 +13,10 @@ export function detach(node: RdlcNode): Detached {
   return { container, index };
 }
 
-/** Quita un `<ReportItems>` que se ha quedado vacío (el XSD exige al menos un item). */
 export function pruneEmptyReportItems(container: RdlcNode): void {
   if (container.tagName === 'ReportItems' && container.children().length === 0) container.remove();
 }
 
-/**
- * Inserta el nodo justo después del último hijo con alguno de esos tags
- * (posición canónica cuando el XSD no impone un orden estricto).
- */
 export function insertAfterTags(
   parent: RdlcNode,
   node: RdlcNode,

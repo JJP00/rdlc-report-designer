@@ -1,11 +1,3 @@
-/**
- * Todo `reason` del dominio tiene mensaje en los catálogos EN y ES
- * (`errors.<reason>`) y un fallback por código (`errors.fallback.<code>`).
- *
- * Es la red que evita que un error llegue a la UI sin traducción; el formato
- * ICU y la sustitución de parámetros de cada mensaje los verifica además
- * `packages/i18n` (`parity.spec.ts`).
- */
 import { describe, expect, it } from 'vitest';
 import { en, es, lookup, type CatalogShape } from '@rdlc-designer/i18n';
 import { ERROR_CODES } from '@rdlc-designer/contracts';
@@ -33,7 +25,6 @@ describe('motivos de error ↔ catálogos', () => {
   });
 
   it('no hay claves de error sobrantes para los reasons declarados', () => {
-    // Las claves de `errors` (salvo `fallback`) deben ser motivos declarados.
     const declared = new Set<string>(ERROR_REASONS);
     const extra = Object.keys(en.errors)
       .filter((key) => key !== 'fallback')

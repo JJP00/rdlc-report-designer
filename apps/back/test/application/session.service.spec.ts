@@ -5,8 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { corpusByName } from '../golden/fixtures.js';
 import { cleanupTempDirs, makeService, writeFixture } from './test-utils.js';
 
-/** F0 — caso de uso completo con adaptadores fake (sin Electron). */
-
 afterEach(cleanupTempDirs);
 
 describe('F0 · SessionService (abrir / guardar / vigilar)', () => {
@@ -123,7 +121,6 @@ describe('F0 · SessionService (abrir / guardar / vigilar)', () => {
 
     expect(watcher.watchingPaths).toEqual([path]);
 
-    // Simula una edición externa (como haría Report Builder o VS Code).
     const xml = await readFile(path, 'utf8');
     await writeFile(path, xml.replace('<Value>(</Value>', '<Value>[EDITADO]</Value>'), 'utf8');
 
@@ -137,7 +134,6 @@ describe('F0 · SessionService (abrir / guardar / vigilar)', () => {
       DocumentChangedEvent | undefined;
     expect(event?.sessionId).toBe(sessionId);
     expect(event?.projection.version).toBe(2);
-    // El front distingue recargas externas de snapshots internos (contador/aviso).
     expect(event?.reason).toBe('external');
   });
 
@@ -165,7 +161,6 @@ describe('F0 · SessionService (abrir / guardar / vigilar)', () => {
     if (!opened.isRight()) return;
     const sessionId = opened.value.sessionId;
 
-    // Edición local (equivale a un comando): el documento queda dirty.
     const target = service.getEditTarget(sessionId);
     expect(target.isRight()).toBe(true);
     if (!target.isRight()) return;
@@ -180,7 +175,6 @@ describe('F0 · SessionService (abrir / guardar / vigilar)', () => {
       ?.setText('EDITADO');
     service.touch(sessionId, { snapshotOut: false });
 
-    // Cambio externo mientras hay cambios sin guardar.
     const external = (await readFile(path, 'utf8')).replace(
       '<Value>(</Value>',
       '<Value>[EXTERNO]</Value>',
@@ -192,7 +186,6 @@ describe('F0 · SessionService (abrir / guardar / vigilar)', () => {
       expect(events.sent.some((e) => e.channel === IPC_EVENTS.conflictDetected)).toBe(true);
     });
 
-    // No se recargó ni se perdió la edición local.
     expect(events.sent.some((e) => e.channel === IPC_EVENTS.documentChanged)).toBe(false);
     const after = service.getEditTarget(sessionId);
     expect(after.isRight()).toBe(true);
@@ -208,12 +201,10 @@ describe('F0 · SessionService (abrir / guardar / vigilar)', () => {
         ?.text(),
     ).toBe('EDITADO');
 
-    // Un guardado normal no pisa el cambio externo, tampoco tras el aviso.
     const plain = await service.save(sessionId);
     expect(plain.isLeft()).toBe(true);
     expect(await readFile(path, 'utf8')).toBe(external);
 
-    // Sobrescribir es una decisión explícita del usuario.
     const saved = await service.save(sessionId, { overwrite: true });
     expect(saved.isRight()).toBe(true);
     expect(await readFile(path, 'utf8')).toContain('EDITADO');
@@ -262,7 +253,6 @@ describe('F0 · SessionService (abrir / guardar / vigilar)', () => {
     if (!opened.isRight()) return;
     const sessionId = opened.value.sessionId;
 
-    // Edición local (equivale a un comando): la sesión queda dirty.
     const target = service.getEditTarget(sessionId);
     if (!target.isRight()) return;
     target.value.index.get('Textbox25')?.child('Width')?.setText('5cm');
@@ -273,10 +263,8 @@ describe('F0 · SessionService (abrir / guardar / vigilar)', () => {
     if (refused.isRight() && !refused.value.closed) {
       expect(refused.value.reason).toBe('dirty');
     }
-    // Sigue abierta y vigilando.
     expect(watcher.watchingPaths).toEqual([path]);
 
-    // Forzando (tras confirmar el usuario), sí cierra.
     const forced = await service.close(sessionId, { force: true });
     expect(forced.isRight()).toBe(true);
     if (forced.isRight()) expect(forced.value.closed).toBe(true);
@@ -320,7 +308,6 @@ describe('F0 · SessionService (abrir / guardar / vigilar)', () => {
       expect(saved.value.data).toEqual(["Element 'Bogus': This element is not expected."]);
     }
 
-    // No se escribió nada en disco.
     const after = await readFile(path);
     expect(after.equals(before)).toBe(true);
   });
@@ -351,7 +338,6 @@ describe('F0 · SessionService (nuevo / guardar como / recargar)', () => {
     expect(created.value.projection.page.height.value).toBeCloseTo(29.7, 3);
     expect(watcher.watchingPaths).toEqual([path]);
 
-    // Sin cambios, el guardado escribe exactamente los bytes de la plantilla.
     const saved = await service.save(created.value.sessionId);
     expect(saved.isRight()).toBe(true);
     if (saved.isRight()) expect(saved.value.bytesIdentical).toBe(true);
@@ -367,7 +353,6 @@ describe('F0 · SessionService (nuevo / guardar como / recargar)', () => {
     if (!opened.isRight()) return;
     const sessionId = opened.value.sessionId;
 
-    // Edición local (equivale a un comando): la sesión queda dirty.
     const target = service.getEditTarget(sessionId);
     if (!target.isRight()) return;
     target.value.index.get('Textbox25')?.child('Width')?.setText('7.77cm');
@@ -378,11 +363,9 @@ describe('F0 · SessionService (nuevo / guardar como / recargar)', () => {
     if (savedAs.isRight()) expect(savedAs.value.path).toBe(copy);
 
     expect(await readFile(copy, 'utf8')).toContain('7.77cm');
-    // El original no se tocó y el watcher sigue la ruta nueva.
     expect(await readFile(original, 'utf8')).not.toContain('7.77cm');
     expect(watcher.watchingPaths).toEqual([copy]);
 
-    // Limpia: cerrar ya no pide confirmación.
     const closed = await service.close(sessionId);
     expect(closed.isRight()).toBe(true);
     if (closed.isRight()) expect(closed.value.closed).toBe(true);
@@ -401,7 +384,6 @@ describe('F0 · SessionService (nuevo / guardar como / recargar)', () => {
     target.value.index.get('Textbox25')?.child('Width')?.setText('5cm');
     service.touch(sessionId, { snapshotOut: false });
 
-    // Cambio externo: el usuario elige «Recargar» y se descarta lo local.
     const external = (await readFile(path, 'utf8')).replace(
       '<Value>(</Value>',
       '<Value>[EXTERNO]</Value>',

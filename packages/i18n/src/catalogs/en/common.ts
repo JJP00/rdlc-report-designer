@@ -1,10 +1,3 @@
-/**
- * Cadenas compartidas por varias superficies.
- *
- * **Congelado durante el barrido por módulos**: no se añaden claves aquí sin
- * consolidar antes; si un módulo necesita una cadena compartida que no está,
- * vive temporalmente en el namespace de ese módulo.
- */
 export const common = {
   cancel: 'Cancel',
   close: 'Close',

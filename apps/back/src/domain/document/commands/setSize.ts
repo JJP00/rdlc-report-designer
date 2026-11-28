@@ -7,10 +7,6 @@ import { growContainerToFit } from './growContainer.js';
 
 export type SetSizeCommand = Extract<RdlcCommand, { cmd: 'setSize' }>;
 
-/**
- * Redimensiona; el dominio normaliza para que el item quepa en su región y,
- * si es hijo de un rectángulo con tamaño explícito, el contenedor crece.
- */
 export function applySetSize(
   ctx: CommandContext,
   command: SetSizeCommand,

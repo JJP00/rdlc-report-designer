@@ -1,7 +1,3 @@
-/**
- * Paleta de comandos (Ctrl+K): acciones, variables y búsqueda
- * (barrido i18n: módulo «palette-status»).
- */
 export const palette = {
   dialog: {
     title: 'Command palette',
@@ -79,7 +75,6 @@ export const palette = {
     numbering: 'Numbered list',
     noList: 'Remove list',
     checkUpdates: 'Check for updates…',
-    /** Una entrada por idioma distinto del actual. */
     switchLanguage: 'Switch language to {language}',
   },
 } as const;

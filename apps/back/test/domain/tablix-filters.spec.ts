@@ -11,12 +11,6 @@ import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validati
 import { corpusByName } from '../golden/fixtures.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * G10 · filtros del Tablix (`Filters > Filter`). Caso real: `Tablix7` de
- * `SalesCreditMemoESP` (`=Cstr(Len(Fields!VATIdentifier_VatAmountLine.Value))`
- * `NotEqual` `0`).
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
@@ -54,7 +48,6 @@ describe('G10 · setTablixFilters', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // La lista queda tal cual, en orden, en un único bloque `Filters` del Tablix.
     expect(index.get('Tablix7')!.children('Filters').map(filtersOf)).toEqual([
       [
         ['=Fields!VATIdentifier_.Value', 'Like', ['ES*']],
@@ -207,7 +200,6 @@ describe('G10 · setTablixFilters', () => {
     });
   });
 
-  // El contrato admite `values: []`, pero el XSD exige un `FilterValue`.
   it('rechaza un filtro sin valores sin tocar el documento', () => {
     const { doc, index } = open('PalletOutput.rdlc');
     const before = xmlAdapter.serialize(doc);
@@ -246,7 +238,6 @@ describe('G10 · setTablixFilters', () => {
   });
 });
 
-/** `[expresión, operador, valores]` de cada `Filter` del bloque. */
 function filtersOf(filters: RdlcNode) {
   return filters.children('Filter').map((filter) => [
     filter.child('FilterExpression')?.text(),

@@ -14,12 +14,9 @@ import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueF
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/** Fakes compartidos por los tests de la capa de aplicación (sin Electron). */
-
 export class FakeWatcher implements FileWatcherPort {
   private readonly callbacks = new Map<string, { onChange: () => void; onUnlink?: () => void }>();
 
-  /** El siguiente `watch` rechaza (simula permisos/límite de descriptores, BUG-56). */
   failNextWatch = false;
 
   async watch(path: string, onChange: () => void, onUnlink?: () => void): Promise<Unwatch> {
@@ -35,7 +32,6 @@ export class FakeWatcher implements FileWatcherPort {
     this.callbacks.get(path)?.onChange();
   }
 
-  /** Simula un `unlink` de chokidar (borrado/movido externo, BUG-55). */
   triggerUnlink(path: string): void {
     this.callbacks.get(path)?.onUnlink?.();
   }
@@ -71,7 +67,6 @@ export class FakeSchemaValidator implements XmlSchemaValidatorPort {
 
 const tempDirs: string[] = [];
 
-/** Borra los directorios temporales creados por `makeService`. */
 export async function cleanupTempDirs(): Promise<void> {
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 }
@@ -85,10 +80,6 @@ export interface ServiceHarness {
 }
 
 export interface MakeServiceOptions {
-  /**
-   * Sustituye el adaptador de ficheros (tests de concurrencia/fallos, BUG-54):
-   * el fake suele envolver `NodeFileSystemAdapter` y registrar sus escrituras.
-   */
   fileSystem?: FileSystemPort;
 }
 
@@ -112,7 +103,6 @@ export async function makeService(options: MakeServiceOptions = {}): Promise<Ser
   return { service, watcher, events, schema, tmp };
 }
 
-/** Copia un fichero del corpus a un directorio temporal y devuelve su ruta. */
 export async function writeFixture(tmp: string, name: string): Promise<string> {
   const corpus = corpusByName(name);
   const path = join(tmp, name);

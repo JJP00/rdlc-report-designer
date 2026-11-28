@@ -10,17 +10,6 @@ import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validati
 import { corpusByName, loadCorpus } from '../golden/fixtures.js';
 import { appliedOf, undoAll } from './command-test-utils.js';
 
-/**
- * `TextAlign` de un textbox (BC lo escribe y **solo lo lee** en el `<Style>` de
- * cada `<Paragraph>`; en el del item lo ignora — verificado con `CartaCMR.rdlc`:
- * `TextBoxPrueba` solo lo tenía en el item y no se alineaba).
- *
- * El comando escribe la alineación en **todos** los párrafos, creando su
- * `<Style>` si falta; un `<TextAlign>` legado en el item se sincroniza con el
- * de los párrafos y `null` lo quita de los tres sitios. Todo con undo
- * byte-exacto (los nodos borrados se reinsertan en su índice prístino).
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
@@ -40,7 +29,6 @@ function open(name: string): {
   return { xml, doc, index: DocumentIndex.build(doc.root) };
 }
 
-/** XML del item `name` (del `Name="…"` a su cierre), para asertar solo lo suyo. */
 function itemSlice(xml: string, name: string): string {
   const at = xml.indexOf(`<Textbox Name="${name}">`);
   if (at === -1) throw new Error(`No está '${name}' en el XML`);
@@ -48,14 +36,12 @@ function itemSlice(xml: string, name: string): string {
   return xml.slice(at, end === -1 ? at + 8000 : end);
 }
 
-/** Raba del textbox desde su último `</Paragraphs>`: nombre, geometría y `<Style>` propio. */
 function itemTailOf(xml: string, name: string): string {
   const textbox = itemSlice(xml, name);
   const at = textbox.lastIndexOf('</Paragraphs>');
   return at === -1 ? textbox : textbox.slice(at);
 }
 
-/** El XML sin el textbox `name`, para comprobar que solo cambia ese item. */
 function withoutTextbox(xml: string, name: string): string {
   const marker = `<Textbox Name="${name}">`;
   const start = xml.indexOf(marker);
@@ -64,7 +50,6 @@ function withoutTextbox(xml: string, name: string): string {
   return xml.slice(0, start) + xml.slice(end + '</Textbox>'.length);
 }
 
-/** Proyecta y localiza un Textbox por id (recorre rectángulos y celdas). */
 function findTextbox(projection: ProjectionDto, id: string): TextboxDto | undefined {
   const all: TextboxDto[] = [];
   const walk = (items: ProjectionDto['page']['body']['items']): void => {
@@ -99,7 +84,6 @@ function project(doc: ReturnType<TrueFormatXmlAdapter['parse']>): ProjectionDto 
   });
 }
 
-/** Report mínimo con el `<Textbox>` indicado, para casos de laboratorio. */
 function reportWith(textbox: string): string {
   return `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
@@ -142,14 +126,10 @@ describe('setStyle · TextAlign en los párrafos', () => {
     const output = adapter.serialize(doc);
     expect(output.match(/<TextAlign>Right<\/TextAlign>/g)).toHaveLength(2);
     expect(output).not.toContain('<TextAlign>Center</TextAlign>');
-    // El párrafo sin `<Style>` lo gana (solo con la alineación)…
     expect(output).toMatch(/<Style>\s*<TextAlign>Right<\/TextAlign>\s*<\/Style>/);
-    // …y el `<Style>` del item no cambia ni gana `<TextAlign>`.
     expect(itemTailOf(output, 'T')).toBe(itemTailOf(source, 'T'));
     expect(itemTailOf(output, 'T')).not.toContain('<TextAlign>');
 
-    // `applied` refleja el item real (sin align); la proyección va por
-    // `snapshotOut` porque la alineación vive en los párrafos.
     const values = appliedOf(applied.value, 'T');
     expect(values?.style).toBeDefined();
     expect((values?.style as Record<string, unknown>).textAlign).toBeUndefined();
@@ -158,7 +138,6 @@ describe('setStyle · TextAlign en los párrafos', () => {
     const problems = validator.validate(output).problems;
     expect(problems, problems.join(' | ')).toEqual([]);
 
-    // La proyección expone la alineación por párrafo (lo que verá el front).
     const dto = findTextbox(project(doc), 'T');
     expect(dto?.paragraphs.map((paragraph) => paragraph.style?.textAlign)).toEqual([
       'Right',
@@ -212,7 +191,6 @@ describe('setStyle · TextAlign en los párrafos', () => {
     if (!applied.isRight()) return;
 
     const output = adapter.serialize(doc);
-    // Párrafo + item sincronizado (el item ya lo declaraba: se reescribe).
     expect(output.match(/<TextAlign>Right<\/TextAlign>/g)).toHaveLength(2);
     expect(output).not.toContain('<TextAlign>Left</TextAlign>');
     expect((appliedOf(applied.value, 'T')?.style as Record<string, unknown>).textAlign).toBe(
@@ -263,7 +241,6 @@ describe('setStyle · TextAlign en los párrafos', () => {
 
     const output = adapter.serialize(doc);
     expect(itemTailOf(output, 'Vacio')).toContain('<TextAlign>Center</TextAlign>');
-    // Es el único caso que toca el item: `applied` sí expresa el resultado.
     expect((appliedOf(applied.value, 'Vacio')?.style as Record<string, unknown>).textAlign).toBe(
       'Center',
     );
@@ -275,7 +252,6 @@ describe('setStyle · TextAlign en los párrafos', () => {
 });
 
 describe('setStyle · quitar TextAlign (null)', () => {
-  /** Item, párrafo y run con estilos: la retirada toca párrafos e item, no los runs. */
   const mixed = reportWith(`<Textbox Name="T">
               <Paragraphs>
                 <Paragraph>
@@ -301,7 +277,6 @@ describe('setStyle · quitar TextAlign (null)', () => {
 
     const output = adapter.serialize(doc);
     expect(output).not.toContain('<TextAlign>');
-    // Solo se quita el tag: el resto de cada `<Style>` sigue ahí.
     expect(output).toContain('<FontSize>8pt</FontSize>');
     expect(output).toContain('<FontFamily>Arial</FontFamily>');
     expect(output).toContain('<FontFamily>Segoe UI</FontFamily>');
@@ -338,7 +313,6 @@ describe('setStyle · quitar TextAlign (null)', () => {
 
   it('en el corpus quita el <TextAlign> del textbox sin tocar los demás', () => {
     const { xml, doc, index } = open('SalesInvoiceESP.rdlc');
-    // Textbox146 nace con <TextAlign> en su párrafo.
     expect(itemSlice(xml, 'Textbox146')).toContain('<TextAlign>');
 
     const applied = applyCommand(
@@ -361,7 +335,6 @@ describe('setStyle · quitar TextAlign (null)', () => {
 describe('setStyle · TextAlign · golden del corpus', () => {
   it('alinear un textbox solo cambia ese textbox (y el undo es byte-exacto)', () => {
     for (const file of loadCorpus()) {
-      // Un nombre único para que el recorte del textbox no confunda copias.
       const names = [...file.xml.matchAll(/<Textbox Name="([^"]+)"/g)].map((match) => match[1]!);
       const name = names.find(
         (candidate) => names.indexOf(candidate) === names.lastIndexOf(candidate),
@@ -373,7 +346,6 @@ describe('setStyle · TextAlign · golden del corpus', () => {
       const index = DocumentIndex.build(doc.root);
       expect(index.get(name)?.tagName, `${file.name}: '${name}' no es un Textbox`).toBe('Textbox');
 
-      // `Justify` no aparece en el corpus: el comando siempre escribe algo.
       const applied = applyCommand(
         { root: doc.root, index },
         { cmd: 'setStyle', id: name, style: { textAlign: 'Justify' } },

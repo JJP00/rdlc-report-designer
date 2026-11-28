@@ -31,13 +31,9 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  /* Jerarquía de superficies del chrome (de más a menos elevada): barra
-     principal, barra de formato, pista de pestañas y pie. */
   --color-chrome: var(--chrome);
   --color-chrome-subtle: var(--chrome-subtle);
   --color-tabstrip: var(--tabstrip);
-  /* Reglas del lienzo: van encima del papel (blanco en los dos temas) al hacer
-     scroll, así que nunca usan su blanco. */
   --color-ruler: var(--ruler);
   --color-ruler-printable: var(--ruler-printable);
   --color-ruler-edge: var(--ruler-edge);
@@ -65,8 +61,6 @@ body,
   margin: 0;
 }
 
-/* Fondo del lienzo: retícula de puntos («polka dots») que se desplaza con el
-   papel (background-attachment: local) para dar referencia de movimiento. */
 .canvas-dots {
   background-color: #dcdce2;
   background-image: radial-gradient(circle, #b0b0bc 1px, transparent 1.4px);
@@ -79,9 +73,6 @@ body,
   background-image: radial-gradient(circle, #34343f 1px, transparent 1.4px);
 }
 
-/* Barras de scroll nativas en toda la app: pista transparente y pulgar fino y
-   redondeado del color del borde. Los tokens cambian con el tema, así que vale
-   el mismo bloque en claro y oscuro. */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -103,7 +94,6 @@ body,
 }
 
 :root {
-  /* Controles nativos (radios, selects, barras) en claro… */
   color-scheme: light;
   --background: oklch(1 0 0);
   --foreground: oklch(0.15 0.01 260);
@@ -120,18 +110,12 @@ body,
   --accent: oklch(0.925 0.012 260);
   --accent-foreground: oklch(0.21 0.02 260);
   --destructive: oklch(0.52 0.22 27);
-  /* Bordes y campos con contraste real: los separadores se ven y el borde de un
-     campo llega a ≥ 3:1 sobre blanco (WCAG 1.4.11). */
   --border: oklch(0.8 0.012 260);
   --input: oklch(0.57 0.015 260);
   --ring: oklch(0.5 0.17 262);
-  /* Chrome: la barra principal es la más marcada; la tira de pestañas es una
-     pista más oscura sobre la que destaca la pestaña activa (blanca). */
   --chrome: oklch(0.915 0.014 260);
   --chrome-subtle: oklch(0.968 0.006 260);
   --tabstrip: oklch(0.88 0.016 260);
-  /* Regla: gris medio (no el casi blanco de `muted`) con el área imprimible
-     más clara pero no blanca, y filo oscuro (≥ 3:1 sobre el papel). */
   --ruler: oklch(0.8 0.015 260);
   --ruler-printable: oklch(0.885 0.012 260);
   --ruler-edge: oklch(0.45 0.015 260);
@@ -154,8 +138,6 @@ body,
 }
 
 .dark {
-  /* …y en oscuro: sin esto los radios nativos salen blancos y no se ve cuál
-     está seleccionado (el `accent-primary` oscuro también es claro). */
   color-scheme: dark;
   --background: oklch(0.2 0.012 260);
   --foreground: oklch(0.975 0.004 260);
@@ -175,12 +157,9 @@ body,
   --border: oklch(0.42 0.016 260);
   --input: oklch(0.62 0.015 260);
   --ring: oklch(0.78 0.12 262);
-  /* Chrome oscuro: la barra principal es la más elevada (más clara que el
-     contenido) y la pista de pestañas la más hundida. */
   --chrome: oklch(0.3 0.016 260);
   --chrome-subtle: oklch(0.25 0.014 260);
   --tabstrip: oklch(0.12 0.01 260);
-  /* Regla oscura: ya contrasta con el papel blanco. */
   --ruler: oklch(0.3 0.016 260);
   --ruler-printable: oklch(0.22 0.013 260);
   --ruler-edge: oklch(0.55 0.015 260);
@@ -211,18 +190,12 @@ body,
   html {
     @apply font-sans;
   }
-  /* Foco visible uniforme (2 px + separación) para los controles que no
-     traen su propio estilo (selects nativos, botones sueltos…). Las clases
-     `outline-none`/`outline-hidden` de las utilidades (Button, Radix, cmdk)
-     viven en la capa `utilities` y ganan a esta capa base: no se pisan. */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
 }
 
-/* Preferencia del sistema «reducir movimiento»: sin transiciones ni
-   animaciones (incluidas las de tw-animate-css de diálogos y menús). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -234,7 +207,6 @@ body,
   }
 }
 
-/* Enlace de salto: invisible hasta que recibe el foco con teclado. */
 .skip-link {
   position: absolute;
   left: 0.5rem;

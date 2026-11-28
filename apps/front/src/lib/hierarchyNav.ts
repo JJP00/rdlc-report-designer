@@ -1,26 +1,15 @@
 import type { HierarchyNode } from './hierarchy';
 
-/**
- * Navegación del panel de Jerarquía (patrón WAI-ARIA «tree» con roving
- * tabindex): aplanado de las filas visibles, posición entre hermanos para
- * `aria-posinset`/`aria-setsize` y acciones puras de teclado.
- *
- * Es lógica pura sobre el árbol de `hierarchy.ts`: ni DOM ni estado. El panel
- * decide qué hacer con cada acción; aquí solo se calcula.
- */
-
 export interface FlatNode {
   node: HierarchyNode;
   depth: number;
 }
 
-/** Posición 1-based y tamaño del conjunto de hermanos de un nodo. */
 export interface SiblingSet {
   posInSet: number;
   setSize: number;
 }
 
-/** Aplana el árbol en orden de lectura, sin entrar en los subárboles colapsados. */
 export function flattenVisible(
   nodes: HierarchyNode[],
   collapsed: ReadonlySet<string>,
@@ -36,17 +25,10 @@ export function flattenVisible(
   return out;
 }
 
-/** Cuenta todos los nodos del árbol, incluidos los de subárboles colapsados. */
 export function countNodes(nodes: HierarchyNode[]): number {
   return nodes.reduce((total, node) => total + 1 + countNodes(node.children), 0);
 }
 
-/**
- * `aria-posinset` / `aria-setsize` de cada nodo, calculados sobre el árbol
- * **completo** (el de `hierarchyTree`, no el filtrado): la posición entre
- * hermanos no cambia al teclear en el buscador y los hermanos colapsados o
- * descartados por el filtro siguen contando, que es lo que espera un lector.
- */
 export function siblingSets(nodes: HierarchyNode[]): Map<string, SiblingSet> {
   const sets = new Map<string, SiblingSet>();
   const walk = (level: HierarchyNode[]): void => {
@@ -59,13 +41,11 @@ export function siblingSets(nodes: HierarchyNode[]): Map<string, SiblingSet> {
   return sets;
 }
 
-/** Índice de la fila visible con `key` (-1 si no está en la lista). */
 export function indexOfKey(rows: readonly FlatNode[], key: string | null | undefined): number {
   if (!key) return -1;
   return rows.findIndex((row) => row.node.key === key);
 }
 
-/** Fila `index + direction`, acotada a los extremos de la lista visible. */
 export function nextVisibleIndex(
   rows: readonly FlatNode[],
   index: number,
@@ -75,17 +55,12 @@ export function nextVisibleIndex(
   return Math.min(Math.max(index + direction, 0), rows.length - 1);
 }
 
-/**
- * ¿La fila `index` está expandida? Se deduce del aplanado: su primera hija es
- * la fila siguiente (el mismo criterio que usa `flattenVisible`).
- */
 export function isExpandedAt(rows: readonly FlatNode[], index: number): boolean {
   const row = rows[index];
   const next = rows[index + 1];
   return Boolean(row && next && next.depth === row.depth + 1);
 }
 
-/** Índice visible del padre de la fila `index` (-1 si es de primer nivel). */
 export function parentIndexOf(rows: readonly FlatNode[], index: number): number {
   const row = rows[index];
   if (!row) return -1;
@@ -95,14 +70,12 @@ export function parentIndexOf(rows: readonly FlatNode[], index: number): number 
   return -1;
 }
 
-/** Acción que el panel debe ejecutar; `null` = la tecla no aplica aquí. */
 export type TreeKeyboardTarget =
   | { type: 'focus'; index: number }
   | { type: 'select'; index: number }
   | { type: 'expand'; key: string }
   | { type: 'collapse'; key: string };
 
-/** Teclas del patrón árbol (las que el panel consume con `preventDefault`). */
 export const TREE_KEYS: readonly string[] = [
   'ArrowDown',
   'ArrowUp',
@@ -114,12 +87,6 @@ export const TREE_KEYS: readonly string[] = [
   ' ',
 ];
 
-/**
- * Traduce una tecla a la acción del patrón árbol desde la fila `index`:
- * ↑/↓ mueven el foco a la fila visible anterior/siguiente, → expande o baja a
- * la primera hija, ← colapsa o sube al padre, Inicio/Fin van a los extremos y
- * Enter/Espacio seleccionan la fila enfocada.
- */
 export function treeKeyboardTarget(
   rows: readonly FlatNode[],
   index: number,

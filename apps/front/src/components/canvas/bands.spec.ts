@@ -13,7 +13,6 @@ const region = (height: number, extra: Partial<RegionDto> = {}): RegionDto => ({
   ...extra,
 });
 
-/** A4 con márgenes de 2 cm, encabezado de 3, cuerpo de 10 y pie de 1. */
 function projection(overrides: { header?: RegionDto; footer?: RegionDto } = {}) {
   const base = makeProjection(0);
   return {

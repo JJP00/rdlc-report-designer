@@ -1,11 +1,3 @@
-/**
- * Lienzo (Konva): etiquetas accesibles, anuncios aria-live, reglas y marco de
- * selección (barrido i18n: módulo «canvas»).
- *
- * Voz: directa (Microsoft/VS Code); los anuncios son la voz de la app para
- * lectores de pantalla y van con ICU real (plurales incluidos). Las unidades
- * (`cm`, `mm`, `pt`) y las medidas formateadas por utilidades no se traducen.
- */
 export const canvas = {
   a11y: {
     selection: '{id}, x {x}, y {y}',
@@ -17,7 +9,6 @@ export const canvas = {
   ruler: {
     dragHint: '{label} (drag on the ruler)',
   },
-  /** Bordes de página que se arrastran en el lienzo (asa + pista al pasar por encima). */
   pageResize: {
     header: 'Header height',
     body: 'Body height',

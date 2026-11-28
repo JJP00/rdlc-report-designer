@@ -11,24 +11,14 @@ import {
 } from '@/components/ui/dialog';
 
 export interface ConflictDialogProps {
-  /** Ruta del fichero que cambió por fuera; `null` = sin conflicto. */
   path: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Descarta los cambios locales y adopta lo que hay en disco. */
   onReload: () => void;
-  /** Guarda los cambios locales encima de lo que hay en disco. */
   onOverwrite: () => void;
-  /** Guarda los cambios locales en otro fichero. */
   onSaveAs: () => void;
 }
 
-/**
- * Conflicto de fichero: el fichero cambió en disco mientras había cambios
- * locales. El backend nunca pisa el trabajo en silencio; aquí el usuario elige
- * una de las tres salidas (recargar / sobrescribir / guardar como) o lo deja
- * para después (el aviso sigue en la banda superior).
- */
 export function ConflictDialog({
   path,
   open,
@@ -48,10 +38,6 @@ export function ConflictDialog({
             <span className="font-mono break-all">{path}</span> {t('dialogs.conflict.description')}
           </DialogDescription>
         </DialogHeader>
-        {/* Orden de lectura/teclado y foco inicial seguros: «Guardar como…» es
-            la acción primaria (no destructiva) y la primera; sobrescribir queda
-            como secundaria. `flex-col` también en móvil para que el orden visual
-            coincida con el del DOM. */}
         <DialogFooter className="flex-col items-stretch sm:flex-col">
           <Button autoFocus onClick={onSaveAs}>
             {t('dialogs.conflict.saveAs')}

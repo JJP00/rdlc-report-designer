@@ -19,7 +19,6 @@ import { UnsavedChangesDialog } from '@/components/UnsavedChangesDialog';
 import type { PendingIntent, PendingResolution } from '@/lib/windowClose';
 import { flattenItems } from '@/lib/projection';
 
-/** Grupo cuyas «Propiedades» están abiertas (estado de UI, no del documento). */
 export interface GroupPropertiesRequest {
   tablixId: string;
   axis: 'row' | 'column';
@@ -39,22 +38,17 @@ export interface DocumentDialogsProps extends Pick<
   projection: ProjectionDto | null;
   propertiesOpen: boolean;
   onPropertiesOpenChange: (open: boolean) => void;
-  /** Textbox en edición (editor de texto); `undefined` = cerrado. */
   editingText: TextboxDto | undefined;
   onEditingTextOpenChange: (open: boolean) => void;
   onApplyParagraphs: (id: string, paragraphs: ParagraphDto[]) => void;
-  /** «Propiedades del grupo» abiertas; `null` = cerrado. */
   groupProperties: GroupPropertiesRequest | null;
   onCloseGroupProperties: () => void;
   onApplyGroupProperties: (commands: RdlcCommand[]) => void;
-  /** Tablix cuyos «Filtros…» están abiertos; `null` = cerrado. */
   filtersTablix: TablixDto | null;
   onCloseTablixFilters: () => void;
   onApplyTablixFilters: (filters: TablixFilterDto[]) => void;
-  /** Guarda de cambios sin guardar (abrir/crear/cerrar/salir). */
   pendingIntent: PendingIntent | null;
   onResolvePending: (resolution: PendingResolution) => void;
-  /** Conflicto de fichero (recargar / sobrescribir / guardar como). */
   conflict: string | null;
   conflictOpen: boolean;
   onConflictOpenChange: (open: boolean) => void;
@@ -63,7 +57,6 @@ export interface DocumentDialogsProps extends Pick<
   onSaveAsConflict: () => void;
 }
 
-/** Diálogos del documento: propiedades del informe, propiedades del grupo y texto. */
 export function DocumentDialogs({
   projection,
   propertiesOpen,

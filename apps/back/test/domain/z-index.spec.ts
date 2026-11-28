@@ -5,13 +5,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { corpusByName } from '../golden/fixtures.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * F1 · `setZIndex`: orden de apilado (`ZIndex` es `unsignedInt` en el XSD).
- *
- * En `SalesCreditMemoESP`, `Rectangle1` (cabecera) tiene 8 hijos: `Textbox4`
- * sin `ZIndex` y `Textbox17`…`Textbox18` con 1…7. Es el caso real de este test.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 function open(name: string): {
@@ -24,7 +17,6 @@ function open(name: string): {
   return { xml, doc, index: DocumentIndex.build(doc.root) };
 }
 
-/** Informe de laboratorio con los items indicados en el cuerpo. */
 function openLab(items: string) {
   const source = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
@@ -34,7 +26,6 @@ function openLab(items: string) {
   return { source, doc, ctx: { root: doc.root, index: DocumentIndex.build(doc.root) } };
 }
 
-/** Subárbol XML del Textbox (del `Name` a su cierre). */
 function textboxSlice(output: string, id: string): string {
   const start = output.indexOf(`Name="${id}"`);
   return output.slice(start, output.indexOf('</Textbox>', start));
@@ -73,7 +64,6 @@ describe('F1 · setZIndex', () => {
     if (!applied.isRight()) return;
 
     expect(textboxSlice(adapter.serialize(doc), 'Textbox17')).not.toContain('<ZIndex>');
-    // Es un 0, no un «enviar atrás»: los hermanos no se tocan.
     expect(textboxSlice(adapter.serialize(doc), 'Textbox4')).not.toContain('<ZIndex>');
     expect(applied.value.applied).toEqual([{ id: 'Textbox17', values: { zIndex: 0 } }]);
     expect(applied.value.snapshotOut).toBeUndefined();
@@ -86,7 +76,6 @@ describe('F1 · setZIndex', () => {
   it('un valor negativo manda el item detrás de todos (corre a los hermanos)', () => {
     const { xml, doc, index } = open('SalesCreditMemoESP.rdlc');
 
-    // Textbox18 tenía ZIndex 7; con -1 queda a 0 y los hermanos suben 1.
     const applied = applyCommand(
       { root: doc.root, index },
       { cmd: 'setZIndex', id: 'Textbox18', zIndex: -1 },
@@ -98,7 +87,6 @@ describe('F1 · setZIndex', () => {
     const output = adapter.serialize(doc);
     const moved = textboxSlice(output, 'Textbox18');
     expect(moved).not.toContain('<ZIndex>');
-    // Los que no tenían ZIndex lo estrenan con 1; los que tenían, suben 1.
     expect(textboxSlice(output, 'Textbox4')).toContain('<ZIndex>1</ZIndex>');
     expect(textboxSlice(output, 'Textbox17')).toContain('<ZIndex>2</ZIndex>');
     expect(textboxSlice(output, 'Textbox21')).toContain('<ZIndex>7</ZIndex>');
@@ -154,7 +142,6 @@ describe('F1 · setZIndex', () => {
 
   it('enviar atrás un item que ya no cuelga del documento se rechaza', () => {
     const { ctx } = openLab('<Rectangle Name="R" />');
-    // Índice obsoleto: aún resuelve un nodo ya desprendido.
     ctx.index.get('R')!.remove();
 
     const result = applyCommand(ctx, { cmd: 'setZIndex', id: 'R', zIndex: -1 });

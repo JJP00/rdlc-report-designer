@@ -3,20 +3,13 @@ import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Group, Rect } from 'react-konva';
 import { measureSelection } from './useSelectionMeasure';
 
-/**
- * Marcos discontinuos de la **multiselección** (U3): se miden del nodo Konva
- * real y se pintan por refs (sin estado de React) para no re-renderizar el
- * stage ni caer en bucles de efecto.
- */
 export function ExtraSelectionFrames({
   stageRef,
   ids,
   revision,
 }: {
   stageRef: RefObject<Konva.Stage | null>;
-  /** Ids separados por `|` (una sola prop estable). */
   ids: string;
-  /** Cambia con la proyección: fuerza una remedición cuando algo se mueve. */
   revision: unknown;
 }): ReactNode {
   const rectsRef = useRef(new Map<string, Konva.Rect>());
@@ -34,7 +27,6 @@ export function ExtraSelectionFrames({
       else rect.visible(false);
     }
     group.getLayer()?.batchDraw();
-    // `ids`/`revision` son las señales de cambios en la selección o el dibujo.
   }, [ids, revision, stageRef]);
 
   if (list.length === 0) return null;

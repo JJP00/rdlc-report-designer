@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { lintReportItemMissing } from '../../../src/domain/lint/rules/reportItemMissing.js';
 import { reportRoot, textbox } from './support.js';
 
-/**
- * Regla `reportItemMissing`: `ReportItems!X` sin ningún item de informe `X`.
- */
-
 describe('lintReportItemMissing', () => {
   it('no reporta una referencia a un textbox existente (sin distinguir mayúsculas)', () => {
     const root = reportRoot({
@@ -60,7 +56,6 @@ describe('lintReportItemMissing', () => {
       dataSets:
         '<DataSet Name="D"><Fields><Field Name="Total"><Value>=ReportItems!Total.Value</Value></Field></Fields></DataSet>',
     });
-    // Fuera de un item de informe el hallazgo no lleva `itemId`.
     expect(lintReportItemMissing(root)).toStrictEqual([
       {
         rule: 'reportItemMissing',
@@ -71,7 +66,6 @@ describe('lintReportItemMissing', () => {
     ]);
   });
 
-  // El índice del documento compara en minúsculas: `ß` y `SS` son nombres distintos.
   it('no funde dos nombres que el índice del documento distingue', () => {
     const root = reportRoot({
       items: textbox('T1', '=ReportItems!"Maß".Value &amp; ReportItems!"MASS".Value'),

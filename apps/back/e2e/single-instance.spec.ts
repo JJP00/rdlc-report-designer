@@ -13,13 +13,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/**
- * Asociación de ficheros: una **segunda instancia** (doble clic en el
- * Explorador con la app ya abierta) no abre otra ventana — el lock de instancia
- * única la cierra — pero su informe llega como pestaña a la ventana viva
- * (`second-instance` → `openRequested`).
- */
-
 const here = fileURLToPath(new URL('.', import.meta.url));
 const mainEntry = join(here, '..', 'out', 'main', 'main.js');
 const corpus = join(here, '..', '..', '..', 'fixtures', 'corpus');
@@ -28,13 +21,10 @@ interface Ctx {
   app: ElectronApplication;
   page: Page;
   workspace: string;
-  /** Informe del arranque por CLI. */
   file: string;
-  /** Informe que traerá la 2.ª instancia. */
   secondFile: string;
 }
 
-/** Mismo `user-data-dir` → mismo lock de instancia única que la app viva. */
 function userDataDir(workspace: string): string {
   return join(workspace, 'user-data');
 }
@@ -61,7 +51,6 @@ async function launch(): Promise<Ctx> {
   return { app, page, workspace, file, secondFile };
 }
 
-/** Lanza una 2.ª instancia con un informe y espera a que el lock la cierre. */
 async function spawnSecondInstance(ctx: Ctx, file: string): Promise<void> {
   const child = spawn(
     electronPath,
@@ -79,7 +68,6 @@ async function spawnSecondInstance(ctx: Ctx, file: string): Promise<void> {
 
 async function shutdown(ctx: Ctx | undefined): Promise<void> {
   if (!ctx) return;
-  // El cierre pide confirmación si el test dejó cambios: se descartan.
   const closing = ctx.app.close().catch(() => undefined);
   await ctx.page
     .getByTestId('unsaved-changes-dialog')
@@ -107,7 +95,6 @@ test.describe('instancia única · apertura desde el Explorador', () => {
 
     await expect(tabs).toHaveCount(2);
     await expect(tabs.nth(1)).toContainText('Segundo.rdlc');
-    // La recién abierta se activa; solo hay una ventana (no hay proceso nuevo).
     await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
     expect(await ctx!.app.windows()).toHaveLength(1);
   });

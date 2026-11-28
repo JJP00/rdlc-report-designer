@@ -2,17 +2,8 @@ import type { SelectedCell } from './tablix';
 import { createTabUiState, type TabUiState } from './workspace';
 import { ZOOM_MAX, ZOOM_MIN } from './zoom';
 
-/**
- * Persistencia del estado de UI por pestaña (selección, zoom, paneles) en
- * `sessionStorage`, con clave por `sessionId`: sobrevive a recargar la interfaz
- * (el backend conserva las sesiones y el front las re-adopta) y muere con la
- * ventana. Todo es puro salvo el acceso al `Storage`, que se inyecta y está
- * envuelto en try/catch (puede no existir o lanzar: modo privado, cuota…).
- */
-
 const KEY_PREFIX = 'rdlc.tabUi.';
 
-/** Subconjunto mínimo de `Storage` que se usa (inyectable en tests). */
 export interface TabUiStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -23,7 +14,6 @@ export function tabUiStorageKey(sessionId: string): string {
   return `${KEY_PREFIX}${sessionId}`;
 }
 
-/** `sessionStorage` si existe y es accesible; si no, `undefined`. */
 export function defaultTabUiStorage(): TabUiStorage | undefined {
   try {
     return typeof sessionStorage === 'undefined' ? undefined : sessionStorage;
@@ -58,10 +48,6 @@ function parseSelectedCell(value: unknown): SelectedCell | null {
   return cell;
 }
 
-/**
- * Valida un valor leído (JSON ya parseado) campo a campo: lo que no es válido
- * se sustituye por el valor por defecto, nunca se confía en el contenido.
- */
 export function sanitizeTabUi(raw: unknown): TabUiState {
   const base = createTabUiState();
   if (!isRecord(raw)) return base;
@@ -77,7 +63,6 @@ export function sanitizeTabUi(raw: unknown): TabUiState {
   };
 }
 
-/** Serializa solo los campos serializables y conocidos del `ui`. */
 export function serializeTabUi(ui: TabUiState): string {
   return JSON.stringify({
     selectedId: ui.selectedId,
@@ -89,7 +74,6 @@ export function serializeTabUi(ui: TabUiState): string {
   });
 }
 
-/** Lee el `ui` guardado de una sesión; `undefined` si no hay nada utilizable. */
 export function loadTabUi(
   sessionId: string,
   storage: TabUiStorage | undefined = defaultTabUiStorage(),
@@ -112,9 +96,7 @@ export function saveTabUi(
   if (!storage) return;
   try {
     storage.setItem(tabUiStorageKey(sessionId), serializeTabUi(ui));
-  } catch {
-    // Sin cuota o sin acceso: el estado de UI es una comodidad, no un dato.
-  }
+  } catch {}
 }
 
 export function removeTabUi(
@@ -124,7 +106,5 @@ export function removeTabUi(
   if (!storage) return;
   try {
     storage.removeItem(tabUiStorageKey(sessionId));
-  } catch {
-    // Ídem.
-  }
+  } catch {}
 }

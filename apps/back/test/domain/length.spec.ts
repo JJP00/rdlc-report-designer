@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatLength, fromCm, parseLength, toCm } from '../../src/domain/document/style/Length.js';
 
-/** Longitudes RDL: lectura del XML, escritura canónica y conversión desde/hacia cm. */
-
 describe('parseLength', () => {
   it.each([
     ['2.1cm', 2.1, 'cm'],
@@ -11,7 +9,6 @@ describe('parseLength', () => {
     ['1.5in', 1.5, 'in'],
     ['-0.5cm', -0.5, 'cm'],
     [' 3cm\n', 3, 'cm'],
-    // Sin unidad se asume cm.
     ['3', 3, 'cm'],
   ])('%j', (raw, value, unit) => {
     expect(parseLength(raw)).toEqual({ value, unit });
@@ -26,7 +23,6 @@ describe('parseLength', () => {
     '1,5cm',
     '1e3cm',
     '=Fields!W.Value',
-    // Fuera del rango numérico: no es una longitud.
     `${'9'.repeat(400)}cm`,
   ])('%j no es una longitud', (raw) => {
     expect(parseLength(raw)).toBeUndefined();

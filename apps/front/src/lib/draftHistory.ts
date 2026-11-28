@@ -1,16 +1,5 @@
 import type { ParagraphDto } from '@rdlc-designer/contracts';
 
-/**
- * Historial de deshacer/rehacer del **borrador** del editor de texto.
- *
- * El diálogo muestra un mismo documento en dos vistas (el textarea y los bloques
- * con Monaco) y además tiene botones que lo cambian. Cada control trae su propio
- * deshacer (nativo o de Monaco), pero el otro lo pisa al reescribirle el valor:
- * se pierde el historial y el orden no es el cronológico. Aquí vive **uno solo**
- * para todo el diálogo. Puro (sin DOM ni React): el reloj entra por parámetro.
- */
-
-/** Las dos vistas del mismo borrador: se guardan juntas porque no son inversas exactas. */
 export interface DraftSnapshot {
   paragraphs: ParagraphDto[];
   text: string;
@@ -20,14 +9,11 @@ export interface DraftHistory {
   past: readonly DraftSnapshot[];
   present: DraftSnapshot;
   future: readonly DraftSnapshot[];
-  /** Ráfaga de la última edición (teclas seguidas en un mismo campo); `null` = no fusiona. */
   burstKey: string | null;
   burstAt: number;
 }
 
-/** Pasos de deshacer que se recuerdan. */
 export const MAX_UNDO_STEPS = 200;
-/** Pausa que corta una ráfaga: teclear seguido en un campo es **un** paso. */
 export const COALESCE_MS = 1000;
 
 export function createHistory(initial: DraftSnapshot): DraftHistory {
@@ -41,11 +27,6 @@ function sameSnapshot(a: DraftSnapshot, b: DraftSnapshot): boolean {
   );
 }
 
-/**
- * Registra un cambio. Con `key`, las ediciones seguidas con la misma clave (y sin
- * pausa larga) se fusionan en un solo paso; sin `key` cada cambio es un paso
- * (botones: duplicar, mover, quitar…). Un cambio nuevo descarta el «rehacer».
- */
 export function commit(
   history: DraftHistory,
   next: DraftSnapshot,
@@ -69,7 +50,6 @@ export function commit(
   };
 }
 
-/** Vuelve al paso anterior; sin pasos devuelve el mismo objeto. */
 export function undo(history: DraftHistory): DraftHistory {
   const previous = history.past[history.past.length - 1];
   if (!previous) return history;
@@ -82,7 +62,6 @@ export function undo(history: DraftHistory): DraftHistory {
   };
 }
 
-/** Rehace el paso deshecho; sin pasos devuelve el mismo objeto. */
 export function redo(history: DraftHistory): DraftHistory {
   const [next, ...rest] = history.future;
   if (!next) return history;
@@ -95,14 +74,6 @@ export function redo(history: DraftHistory): DraftHistory {
   };
 }
 
-/**
- * Dónde queda el cursor cuando el texto pasa de `oldValue` a `newValue` por un
- * cambio externo (deshacer/rehacer): junto a lo que cambió, no al principio ni
- * al final. Se busca el tramo que difiere (prefijo y sufijo comunes) y el cursor
- * se recoloca respecto a él: tras el tramo sigue tras el tramo, dentro o al
- * inicio del tramo acaba al final del tramo nuevo (un rehacer deja el cursor
- * detrás de lo reinsertado), antes del tramo no se mueve.
- */
 export function mapCaret(oldValue: string, newValue: string, caret: number): number {
   const at = Math.max(0, Math.min(caret, oldValue.length));
   const shortest = Math.min(oldValue.length, newValue.length);

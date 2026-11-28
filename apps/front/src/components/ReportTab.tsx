@@ -22,7 +22,6 @@ import { effectiveTextStyle } from '@/lib/style';
 export interface ReportTabProps {
   core: WorkspaceCore;
   items: ItemEditing;
-  /** Tablix del que muestra la estructura el inspector (lo calcula el shell). */
   structureTablix: TablixDto | undefined;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
@@ -34,9 +33,7 @@ export interface ReportTabProps {
   onToggleVariables: () => void;
   showHierarchy: boolean;
   onToggleHierarchy: () => void;
-  /** Abre el diálogo de propiedades del informe. */
   onOpenProperties: () => void;
-  /** Abre la paleta de comandos (Ctrl+K). */
   onOpenPalette: () => void;
   onEditText: (id: string) => void;
   onOpenGroupProperties: (
@@ -45,30 +42,14 @@ export interface ReportTabProps {
     member: TablixMemberDto,
   ) => void;
   onOpenTablixFilters: (tablixId: string) => void;
-  /** Reabre el diálogo de conflicto (aviso superior). */
   onResolveConflict: () => void;
   onPickExpression: (expression: string, name: string) => void;
-  /**
-   * Tira de pestañas: va justo debajo de la barra de formato y encima del
-   * lienzo. La pinta `App` (no se remonta al cambiar de pestaña, así conserva
-   * su scroll y su foco).
-   */
   tabStrip: ReactNode;
-  /** Tamaños de los paneles y plegado de Propiedades (los guarda `App`). */
   panels: PanelLayoutApi;
-  /** Panel Problemas abierto (también lo abre la paleta). */
   problemsOpen: boolean;
   onProblemsOpenChange: (open: boolean) => void;
 }
 
-/**
- * Editor de la pestaña activa (fase MVP de pestañas, bloque D). El **marco**
- * —toolbar, barra de formato y tira de pestañas— es estable; el **cuerpo**
- * (avisos, paneles, lienzo y pie, `ReportBody`) lleva `key={sessionId}`, así que
- * cambiar de pestaña lo desmonta entero (un único stage Konva) y lo vuelve a
- * montar limpio. El estado que sobrevive (selección, zoom, paneles) vive en
- * `tab.ui` y lo consume `useItemEditing`.
- */
 export function ReportTab(props: ReportTabProps): ReactNode {
   const {
     core,
@@ -89,7 +70,6 @@ export function ReportTab(props: ReportTabProps): ReactNode {
   } = props;
   const { doc, busy, recents, open, save, saveAs, createNew, openPath, close, undo, redo } = core;
   const { selectedId, selectedItem } = items;
-  // Vista previa del tamaño de fuente al arrastrarlo, sobre toda la selección.
   const previewStyle = useStylePreview(items.selectedIds);
 
   return (
@@ -125,7 +105,6 @@ export function ReportTab(props: ReportTabProps): ReactNode {
         onZoomFitWidth={onZoomFitWidth}
       />
 
-      {/* Barra de formato de texto + insertar (una sola línea). */}
       <FormatToolbar
         style={
           selectedItem
@@ -143,12 +122,6 @@ export function ReportTab(props: ReportTabProps): ReactNode {
 
       {tabStrip}
 
-      {/*
-       * `tabpanel` de la pestaña activa (hallazgo 3): el wrapper mantiene la
-       * columna flex del marco (banners + `main` + pie dentro) y conserva la
-       * `key` en `ReportBody` para que el cuerpo se remonte al cambiar de
-       * pestaña. Sin documento no hay pestañas: el wrapper pierde rol e ids.
-       */}
       <div
         role={doc !== null ? 'tabpanel' : undefined}
         id={doc !== null ? `panel-${doc.sessionId}` : undefined}
@@ -162,7 +135,6 @@ export function ReportTab(props: ReportTabProps): ReactNode {
   );
 }
 
-/** Avisos, paneles, lienzo, inspector y pie de **una** pestaña (se remonta al cambiar). */
 function ReportBody({
   core,
   items,
@@ -186,7 +158,6 @@ function ReportBody({
   const t = useT();
   const stats = useMemo(() => (doc ? countItems(doc.projection) : null), [doc]);
 
-  /** Hallazgos del lint de BC (avisan, no bloquean): panel «Problemas» bajo el lienzo. */
   const findings = useLintFindings({
     sessionId: doc?.sessionId ?? null,
     projection: doc?.projection ?? null,
@@ -194,7 +165,6 @@ function ReportBody({
   });
   const problems = useMemo(() => countLintSeverities(findings), [findings]);
 
-  /** Qué edita el panel de lote: multiselección de items o contenidos de celdas. */
   const batchSelection = useBatchSelection({
     projection: doc?.projection ?? null,
     selectedIds,

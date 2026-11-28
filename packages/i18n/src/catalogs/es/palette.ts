@@ -1,9 +1,3 @@
-/**
- * Paleta de comandos (Ctrl+K) (ES).
- *
- * Valores **byte a byte** los que la app mostraba con los textos hardcodeados;
- * «Deshacer»/«Rehacer» reutilizan `common.*` (coinciden exactamente).
- */
 export const palette = {
   dialog: {
     title: 'Paleta de comandos',
@@ -81,7 +75,6 @@ export const palette = {
     numbering: 'Lista numerada',
     noList: 'Quitar la lista',
     checkUpdates: 'Buscar actualizaciones…',
-    /** Una entrada por idioma distinto del actual. */
     switchLanguage: 'Cambiar el idioma a {language}',
   },
 } as const;

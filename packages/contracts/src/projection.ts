@@ -4,18 +4,8 @@ import { lengthSchema } from './common.js';
 import type { StyleDto } from './style.js';
 import { styleSchema } from './style.js';
 
-/**
- * JSON de renderizado (lossy a propósito). Lo que el lienzo necesita dibujar.
- * No contiene comentarios XML, orden de atributos ni texto fuente: eso vive
- * únicamente en el DOM lossless del backend.
- */
-
-/* ----------------------------- Texto ---------------------------------- */
-
 export const textRunSchema = z.object({
-  /** Literal o expresión (`=Fields!X.Value`). */
   value: z.string(),
-  /** Etiqueta de diseñador (BC/RB la muestra en lugar de la expresión). */
   label: z.string().optional(),
   style: styleSchema.optional(),
 });
@@ -27,23 +17,17 @@ export const paragraphSchema = z.object({
 });
 export type ParagraphDto = z.infer<typeof paragraphSchema>;
 
-/* ------------------------------ Items ---------------------------------- */
-
-/** Salto de página declarado en un item (`PageBreak > BreakLocation`). */
 export const itemPageBreakSchema = z.enum(['None', 'Start', 'End', 'StartAndEnd', 'Between']);
 export type ItemPageBreak = z.infer<typeof itemPageBreakSchema>;
 
 export interface ItemBaseDto {
-  /** = `Name` del elemento (clave del índice del dominio). */
   id: string;
   top: Length;
   left: Length;
   width: Length;
   height: Length;
   zIndex?: number;
-  /** Booleano literal o expresión. */
   hidden?: boolean | string;
-  /** Salto de página del propio item (Rectangle/Tablix…). */
   pageBreak?: ItemPageBreak;
   style?: StyleDto;
 }
@@ -70,7 +54,6 @@ export interface TextboxDto extends ItemBaseDto {
 export interface RectangleDto extends ItemBaseDto {
   kind: 'rectangle';
   children: ItemDto[];
-  /** `KeepTogether` del item; ausente si la etiqueta no está. */
   keepTogether?: boolean;
 }
 
@@ -81,16 +64,13 @@ export interface LineDto extends ItemBaseDto {
 export interface ImageDto extends ItemBaseDto {
   kind: 'image';
   source?: string;
-  /** Expresión o URL del contenido (`<Value>`). */
   value?: string;
-  /** Ej. `image/png`. */
   mimeType?: string;
   sizing?: string;
 }
 
 export interface UnknownItemDto extends ItemBaseDto {
   kind: 'unknown';
-  /** Elemento XML original (para el placeholder fantasma del lienzo). */
   tagName: string;
   path: string;
 }
@@ -133,8 +113,6 @@ export const unknownItemSchema: z.ZodType<UnknownItemDto> = z.object({
   path: z.string(),
 });
 
-/* ----------------------------- Tablix ---------------------------------- */
-
 export interface TablixCellDto {
   colSpan?: number;
   rowSpan?: number;
@@ -147,38 +125,26 @@ export const tablixCellSchema: z.ZodType<TablixCellDto> = z.object({
   content: z.lazy(() => itemSchema).nullable(),
 });
 
-/** Ubicación de un salto de página de grupo (`PageBreak > BreakLocation`). */
 export const tablixBreakLocationSchema = z.enum(['Start', 'End', 'Between']);
 export type TablixBreakLocation = z.infer<typeof tablixBreakLocationSchema>;
 
 export const tablixSortSchema = z.object({
-  /** Expresión de ordenación (`SortExpression > Value`). */
   value: z.string(),
-  /** Ausente = ascendente (canónico en los ficheros de BC). */
   direction: z.enum(['Ascending', 'Descending']).optional(),
 });
 export type TablixSortDto = z.infer<typeof tablixSortSchema>;
 
 export interface TablixMemberDto {
-  /** Posición en el árbol = `memberPath` de los comandos. */
   path: number[];
-  /** Nombre del grupo (`Group > @Name`); los miembros estáticos no lo traen. */
   name?: string;
-  /** Presente = grupo dinámico; ausente = miembro estático. */
   expression?: string;
   total: 'none' | 'before' | 'after';
   hidden?: boolean | string;
-  /** Ordenación del miembro (`SortExpressions`), en orden de documento. */
   sortExpressions?: TablixSortDto[];
-  /** Saltos de página del grupo (`PageBreak > BreakLocation`), sin `None`. */
   pageBreaks?: TablixBreakLocation[];
-  /** `PageBreak > ResetPageNumber` = true (solo presente si está activo). */
   resetPageNumber?: boolean;
-  /** Nombre de página del grupo (`PageName`). */
   pageName?: string;
-  /** Item que alterna la visibilidad (`Visibility > ToggleItem`). */
   toggleItem?: string;
-  /** Opciones de fila/columna; ausente = valor por defecto (`false` / `None`). */
   repeatOnNewPage?: boolean;
   keepWithGroup?: 'None' | 'Before' | 'After';
   keepTogether?: boolean;
@@ -204,24 +170,16 @@ export const tablixMemberSchema: z.ZodType<TablixMemberDto> = z.lazy(() =>
   }),
 );
 
-/** Miembro al que pertenece una celda de banda (para insertar items). */
 export const tablixHeaderMemberSchema = z.object({
-  /** `path` del miembro en su jerarquía (mismo formato que los comandos). */
   path: z.array(z.number().int().nonnegative()),
-  /** Primera hoja (fila/columna) que cubre. */
   start: z.number().int().nonnegative(),
-  /** Hojas que cubre. */
   span: z.number().int().positive(),
 });
 export type TablixHeaderMemberDto = z.infer<typeof tablixHeaderMemberSchema>;
 
-/** Banda de cabeceras: fila superior (columnas) o columna izquierda (filas). */
 export interface TablixHeaderBandDto {
-  /** Grosor de la banda: alto si es de columna, ancho si es de fila. */
   size: Length;
-  /** Contenido de cada cabecera de la banda, ya colocado (geometría calculada). */
   cells: (ItemDto | null)[];
-  /** Miembro de cada celda (mismo orden que `cells`). */
   members?: TablixHeaderMemberDto[];
 }
 
@@ -231,18 +189,10 @@ export const tablixHeaderBandSchema: z.ZodType<TablixHeaderBandDto> = z.object({
   members: z.array(tablixHeaderMemberSchema).optional(),
 });
 
-/**
- * Cabeceras del Tablix, **fuera de la rejilla del body**: bandas de
- * `TablixMember > TablixHeader` (arriba y a la izquierda) y esquina
- * (`TablixCorner`). `offset` es lo que hay que desplazar la rejilla.
- */
 export interface TablixHeadersDto {
   offset: { top: Length; left: Length };
-  /** Bandas superiores (cabeceras de columna), de la más externa a la interna. */
   columns: TablixHeaderBandDto[];
-  /** Bandas izquierdas (cabeceras de fila), de la más externa a la interna. */
   rows: TablixHeaderBandDto[];
-  /** Esquina: `[banda de columna][banda de fila]`. */
   corner: (ItemDto | null)[][];
 }
 
@@ -253,7 +203,6 @@ export const tablixHeadersSchema: z.ZodType<TablixHeadersDto> = z.object({
   corner: z.array(z.array(z.lazy(() => itemSchema).nullable())),
 });
 
-/** Operadores de `Filter/Operator` (RDL). */
 export const tablixFilterOperatorSchema = z.enum([
   'Equal',
   'Like',
@@ -271,7 +220,6 @@ export const tablixFilterOperatorSchema = z.enum([
 ]);
 export type TablixFilterOperator = z.infer<typeof tablixFilterOperatorSchema>;
 
-/** Filtro del Tablix (`Filters > Filter`). */
 export const tablixFilterSchema = z.object({
   expression: z.string(),
   operator: tablixFilterOperatorSchema,
@@ -287,11 +235,8 @@ export interface TablixDto extends ItemBaseDto {
   };
   rowHierarchy: TablixMemberDto[];
   columnHierarchy: TablixMemberDto[];
-  /** Presente si el Tablix tiene cabeceras y/o esquina. */
   headers?: TablixHeadersDto;
-  /** Filtros del Tablix (`Filters > Filter`), en orden de documento. */
   filters?: TablixFilterDto[];
-  /** Opciones del item; ausentes si la etiqueta no está en el fichero. */
   keepTogether?: boolean;
   repeatColumnHeaders?: boolean;
   repeatRowHeaders?: boolean;
@@ -331,19 +276,12 @@ export const itemSchema: z.ZodType<ItemDto> = z.lazy(() =>
   ]),
 );
 
-/* ------------------------- Página y regiones ---------------------------- */
-
 export interface RegionDto {
-  /** Ancho del área de contenido de la banda (el cuerpo define el del report). */
   width: Length;
   height: Length;
   items: ItemDto[];
   printOnFirstPage?: boolean;
   printOnLastPage?: boolean;
-  /**
-   * La banda **existe** en el documento (`<PageHeader>`/`<PageFooter>`); false
-   * = ausente (se puede insertar). El cuerpo siempre está presente.
-   */
   present?: boolean;
 }
 
@@ -374,15 +312,12 @@ export const pageSchema = z.object({
 });
 export type PageDto = z.infer<typeof pageSchema>;
 
-/* ------------------------------- Meta ----------------------------------- */
-
 export const codeFunctionSchema = z.object({
   name: z.string(),
   parameters: z.array(z.string()).optional(),
 });
 export type CodeFunctionDto = z.infer<typeof codeFunctionSchema>;
 
-/** Imagen incrustada del informe (`<EmbeddedImages>`); el `ImageData` no viaja. */
 export const embeddedImageSchema = z.object({
   name: z.string(),
   mimeType: z.string().optional(),
@@ -390,7 +325,6 @@ export const embeddedImageSchema = z.object({
 export type EmbeddedImageDto = z.infer<typeof embeddedImageSchema>;
 
 export const reportMetaSchema = z.object({
-  /** Bloque `<Code>` VB custom del informe. */
   code: z.object({
     text: z.string(),
     functions: z.array(codeFunctionSchema),
@@ -404,16 +338,12 @@ export const reportMetaSchema = z.object({
       prompt: z.string().optional(),
     }),
   ),
-  /** Catálogo de imágenes embebidas (para el desplegable del panel de imagen). */
   embeddedImages: z.array(embeddedImageSchema).optional(),
 });
 export type ReportMetaDto = z.infer<typeof reportMetaSchema>;
 
-/* ------------------------------ Raíz ------------------------------------ */
-
 export const projectionSchema = z.object({
   sessionId: z.string(),
-  /** Contador monotónico; sube con cada mutación (reconciliación del optimismo). */
   version: z.number().int().nonnegative(),
   reportName: z.string(),
   meta: reportMetaSchema,

@@ -5,7 +5,6 @@ import { apiErrorMessage, isPersistentErrorCode } from './errors';
 const es = createTranslator('es');
 const en = createTranslator('en');
 
-/** El banner compone el motivo desde `reason`/`params`, nunca desde el código (fase 2). */
 describe('apiErrorMessage', () => {
   it('compone el mensaje del motivo con el catálogo del idioma', () => {
     expect(
@@ -17,7 +16,6 @@ describe('apiErrorMessage', () => {
   });
 
   it('sin motivo traducido gana el mensaje específico; sin mensaje, el fallback por código', () => {
-    // Motivo desconocido + mensaje del backend: el mensaje es lo único específico.
     expect(
       apiErrorMessage(
         { code: 'E_UNEXPECTED', reason: 'motivoDesconocido', message: 'boom' },
@@ -25,11 +23,9 @@ describe('apiErrorMessage', () => {
         'rechazado',
       ),
     ).toBe('boom');
-    // Sin mensaje: fallback genérico por código.
     expect(apiErrorMessage({ code: 'E_UNEXPECTED', reason: 'motivoDesconocido' }, es, 'x')).toBe(
       'Error inesperado',
     );
-    // Sin traducción de motivo ni de código: diagnóstico de la API.
     expect(apiErrorMessage({ message: 'boom' }, es, 'rechazado')).toBe('boom');
   });
 
@@ -76,7 +72,6 @@ describe('apiErrorMessage', () => {
   });
 });
 
-/** El banner no debe borrarse solo si el usuario tiene algo que hacer (BUG-57). */
 describe('isPersistentErrorCode', () => {
   it('mantiene visibles los errores que exigen una acción', () => {
     expect(isPersistentErrorCode('E_UNSUPPORTED_SCHEMA')).toBe(true);

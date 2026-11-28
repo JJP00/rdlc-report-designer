@@ -8,7 +8,6 @@ export type SetPageMarginsCommand = Extract<RdlcCommand, { cmd: 'setPageMargins'
 
 const MARGIN_TAGS = ['TopMargin', 'BottomMargin', 'LeftMargin', 'RightMargin'] as const;
 
-/** Márgenes de página. Crea `<Page>` si el fichero no lo trae. */
 export function applySetPageMargins(
   ctx: CommandContext,
   command: SetPageMarginsCommand,
@@ -28,5 +27,4 @@ export function applySetPageMargins(
   return right({});
 }
 
-/** Nombres de los márgenes que gestiona el comando (para tests/diagnóstico). */
 export const PAGE_MARGIN_TAGS = MARGIN_TAGS;

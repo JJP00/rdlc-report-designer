@@ -14,10 +14,6 @@ import {
   usesSlotCells,
 } from './tablixParts.js';
 
-/**
- * Resuelve el contenedor real de un scope: siempre devuelve el nodo donde se
- * insertan los items (`ReportItems` o `CellContents`), creándolo si falta.
- */
 export function resolveScope(ctx: CommandContext, scope: ScopeRef): RdlcNode | undefined {
   switch (scope.kind) {
     case 'body':
@@ -34,19 +30,12 @@ export function resolveScope(ctx: CommandContext, scope: ScopeRef): RdlcNode | u
       const cell = tablixCellAt(ctx, scope);
       return cell ? childOrCreate(cell, 'CellContents') : undefined;
     }
-    // Cabeceras y esquina: la `CellContents` tiene que existir (si el miembro
-    // no tiene `TablixHeader`/esquina, el scope no resuelve y el comando
-    // rechaza con motivo; crear la cabecera es otra operación).
     case 'tablixHeader':
     case 'tablixCorner':
       return findScope(ctx, scope);
   }
 }
 
-/**
- * Como `resolveScope` pero **sin crear nada**: devuelve el contenedor solo si
- * ya existe.
- */
 export function findScope(ctx: CommandContext, scope: ScopeRef): RdlcNode | undefined {
   switch (scope.kind) {
     case 'body':
@@ -87,22 +76,13 @@ function tablixCellAt(
   const row = rows[scope.row];
   if (!row) return undefined;
   const columnCount = tablixColumns(tablix).length;
-  // Bajo un `RowSpan` la celda de la rejilla es un relleno oculto: no es destino.
   const covered = rowSpanCoverage(rows, scope.row, columnCount);
   if (covered[scope.col] && usesSlotCells(row, columnCount, covered)) return undefined;
-  // `scope.col` es la **columna de rejilla** (con los `ColSpan` acumulados): el
-  // ancla que la cubre puede no estar en ese índice del array (BC/SSRS rellena
-  // las columnas cubiertas con celdas vacías).
   return positionedCells(row, columnCount, covered).find(
     (entry) => entry.col === scope.col && !entry.placeholder,
   )?.cell;
 }
 
-/**
- * Caja de una celda del body (ancho de las columnas y alto de las filas que
- * cubre, con `ColSpan`/`RowSpan`). `undefined` si la celda no existe o la
- * rejilla no declara alguna de esas medidas.
- */
 export function tablixCellBox(
   ctx: CommandContext,
   scope: Extract<ScopeRef, { kind: 'tablixCell' }>,

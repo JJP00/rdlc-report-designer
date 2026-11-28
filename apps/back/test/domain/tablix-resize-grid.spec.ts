@@ -10,12 +10,6 @@ import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js'
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 
-/**
- * Geometría del Tablix sobre una rejilla 3×3 controlada, con fusiones y
- * cabeceras anidadas: qué contenidos siguen a la rejilla (y cuáles no), con qué
- * medida exacta, cuándo se escribe la posición y el reparto proporcional.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -26,31 +20,18 @@ const validator = new LibXml2SchemaValidatorAdapter(
 
 const cm = (value: number): Length => ({ value, unit: 'cm' });
 
-/**
- * Textbox con ancho y alto declarados **desincronizados** (9cm): así se ve qué
- * contenidos toca cada comando y cuáles deja como estaban.
- */
 const box = (name: string): string =>
   `<Textbox Name="${name}"><Paragraphs><Paragraph><TextRuns><TextRun><Value>x</Value></TextRun></TextRuns></Paragraph></Paragraphs><Height>9cm</Height><Width>9cm</Width></Textbox>`;
 
-/** Los span van delante del item: el XSD no fija el orden en `CellContents`. */
 const cell = (name: string, spans = ''): string =>
   `<TablixCell><CellContents>${spans}${box(name)}</CellContents></TablixCell>`;
 
 const header = (name: string): string =>
   `<TablixHeader><Size>1cm</Size><CellContents>${box(name)}</CellContents></TablixHeader>`;
 
-/** Miembros: [0] cubre las hojas 0-1 (la 1 con cabecera propia); [1] es la 2. */
 const members = (prefix: string): string =>
   `<TablixMembers><TablixMember>${header(`${prefix}Group`)}<TablixMembers><TablixMember /><TablixMember>${header(`${prefix}Inner`)}</TablixMember></TablixMembers></TablixMember><TablixMember>${header(`${prefix}Last`)}</TablixMember></TablixMembers>`;
 
-/**
- * Columnas y filas de 1, 2 y 3 cm.
- *
- *   A A B
- *   C D B
- *   E F G
- */
 function gridXml(
   position = '',
   widths = ['1cm', '2cm', '3cm'],
@@ -85,7 +66,6 @@ function open(xml = gridXml()) {
   const doc = adapter.parse(xml);
   const ctx = { root: doc.root, index: DocumentIndex.build(doc.root) };
   const before = adapter.serialize(doc);
-  /** `{ nombre: 'ancho×alto' }` de los contenidos que ya no miden 9×9. */
   const resized = (): Record<string, string> =>
     Object.fromEntries(
       [...ctx.index.names()]
@@ -174,10 +154,8 @@ describe('resize · qué contenidos siguen a la rejilla', () => {
     const outcome = applied(ctx, command);
 
     expect(resized()).toEqual(expected);
-    // La rejilla no viaja en `applied`: hace falta la proyección completa.
     expect(outcome.snapshotOut).toBe(true);
     expect(outcome.applied).toEqual([{ id: 'T', values: {} }]);
-    // El Tablix no declaraba caja ni posición y no se la inventa (en 0,0).
     expect(['Top', 'Left', 'Width', 'Height'].map(text)).toEqual(
       new Array<undefined>(4).fill(undefined),
     );
@@ -255,8 +233,6 @@ describe('resize · rechazos con sus parámetros', () => {
 });
 
 describe('resize · el undo conserva el texto original de la rejilla', () => {
-  // Regresión: el inverso reescribía la longitud ya parseada, que pasaba por el
-  // mínimo de 0.05cm y se reformateaba.
   it.each([
     ['una fila más baja que el mínimo', '0.02cm'],
     ['un alto con ceros finales', '1.50cm'],
@@ -309,13 +285,11 @@ describe('resize · celdas de relleno', () => {
     applied(ctx, resizeTable({ width: 12, height: 12 }));
 
     expect(resized()).not.toHaveProperty('Hidden');
-    // Las celdas visibles de esa misma fila sí siguen a la rejilla.
     expect(resized()).toMatchObject({ A: '6cm × 2cm', B: '6cm × 6cm' });
   });
 });
 
 describe('resize · ficheros incompletos', () => {
-  /** Aplica, comprueba y exige el undo byte-exacto (documentos fuera del XSD). */
   function applyAndUndo(
     xml: string,
     command: RdlcCommand,
@@ -407,8 +381,6 @@ describe('resize · ficheros incompletos', () => {
     },
   );
 
-  // Regresión: con `<Width />` o `<Height />` declarados sin valor, `resizeTable`
-  // los rellenaba pero el inverso no los apuntaba.
   it.each(['Width', 'Height'])(
     'resizeTable: un %s vacío del Tablix vuelve a quedar vacío al deshacer',
     (tag) => {

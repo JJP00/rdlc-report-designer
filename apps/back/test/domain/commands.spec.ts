@@ -6,13 +6,6 @@ import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * F1 — comandos con inverso.
- *
- * La propiedad clave: aplicar un comando y luego su inversa devuelve el
- * documento **byte a byte** al original (parcheo quirúrgico + undo gratis).
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 function open(name: string): {
@@ -33,7 +26,6 @@ function firstTextboxWithGeometry(index: DocumentIndex): RdlcNode {
   throw new Error('El corpus no tiene textboxes con geometría');
 }
 
-/** Item de primer nivel (no anidado): su espacio es la región. */
 function firstTopLevelTextbox(index: DocumentIndex): RdlcNode {
   for (const name of index.names()) {
     const node = index.get(name);
@@ -50,14 +42,12 @@ function firstTopLevelTextbox(index: DocumentIndex): RdlcNode {
   throw new Error('El corpus no tiene textboxes de primer nivel');
 }
 
-/** `"17.84194cm"` → `"17.84195cm"` (misma longitud, un carácter distinto). */
 function bumpLastDigit(raw: string): string {
   const match = /^(.*?)(\d)(cm|mm|in|pt)$/.exec(raw);
   if (!match) throw new Error(`Sin dígito que incrementar en '${raw}'`);
   return `${match[1]}${(Number(match[2]) + 1) % 10}${match[3]}`;
 }
 
-/** `"17.84195cm"` → `{ value: 17.84195, unit: 'cm' }` para el comando. */
 function parseExpected(raw: string): { value: number; unit: 'cm' | 'mm' | 'in' | 'pt' } {
   const match = /^(\d+(?:\.\d+)?)(cm|mm|in|pt)$/.exec(raw);
   if (!match) throw new Error(`Longitud no parseable: '${raw}'`);
@@ -74,8 +64,6 @@ describe('F1 · DocumentIndex', () => {
 
   it('no pisa un item con un campo de DataSet del mismo nombre', () => {
     const { index } = open('SalesInvoiceESP.rdlc');
-    // `Description_Line` es a la vez un Textbox y un campo del DataSet (los
-    // `DataSets` van al final del documento y el campo pisaba la entrada).
     expect(index.get('Description_Line')?.tagName).toBe('Textbox');
   });
 });
@@ -103,7 +91,6 @@ describe('F1 · setLocation', () => {
     expect(moved).toContain('<Left>1.4cm</Left>');
     expect(moved).not.toBe(xml);
 
-    // Deshacer = aplicar la inversa.
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
     expect(adapter.serialize(doc)).toBe(xml);
@@ -117,7 +104,6 @@ describe('F1 · setLocation', () => {
     const id = target.attribute('Name')!;
     const oldTop = target.child('Top')!.text()!;
     const oldLeft = target.child('Left')!.text()!;
-    // Cambios de la MISMA longitud para poder comparar carácter a carácter.
     const newTop = bumpLastDigit(oldTop);
     const newLeft = bumpLastDigit(oldLeft);
 
@@ -233,7 +219,6 @@ describe('F1 · límites de región (invariante: no salir del body/cabecera/pie)
     expect(top.value + height.value).toBeLessThanOrEqual(bounds!.height.value + 1e-6);
     expect(left.value + width.value).toBeLessThanOrEqual(bounds!.width.value + 1e-6);
 
-    // Los valores normalizados viajan para que el front reconcilie.
     const normalized = appliedOf(applied.value, id) as {
       top: { value: number };
       left: { value: number };
@@ -284,7 +269,6 @@ describe('F1 · límites de región (invariante: no salir del body/cabecera/pie)
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // El alto se lee del XML (no del índice, que es lo que se está probando).
     const declared = doc.root
       .child('ReportSections')!
       .child('ReportSection')!
@@ -322,7 +306,6 @@ describe('F1 · límites de región (invariante: no salir del body/cabecera/pie)
   it('los items anidados se mueven en coordenadas de su contenedor (solo clamp a ≥ 0)', () => {
     const { doc, index } = open('PalletOutput.rdlc');
 
-    // Textbox25 vive dentro de Rectangle1 dentro de una celda del tablix.
     const nestedName = index
       .names()
       .find((name) => index.isNested(name) && index.get(name)!.tagName === 'Textbox');
@@ -331,7 +314,6 @@ describe('F1 · límites de región (invariante: no salir del body/cabecera/pie)
     expect(index.isNested(id)).toBe(true);
     expect(index.boundsOf(id)).toBeUndefined();
 
-    // Una posición local grande es válida (el contenedor manda; el lienzo clamp­ea).
     const moved = applyCommand(
       { root: doc.root, index },
       { cmd: 'setLocation', id, top: { value: 2.5, unit: 'cm' }, left: { value: 1.5, unit: 'cm' } },
@@ -340,7 +322,6 @@ describe('F1 · límites de región (invariante: no salir del body/cabecera/pie)
     if (!moved.isRight()) return;
     expect(index.get(id)!.child('Top')!.text()).toBe('2.5cm');
 
-    // Negativo sí se normaliza a 0.
     const negative = applyCommand(
       { root: doc.root, index },
       { cmd: 'setLocation', id, top: { value: -2, unit: 'cm' }, left: { value: -1, unit: 'cm' } },
@@ -371,6 +352,3 @@ describe('F1 · inserción de nodos sin orden obligado por el XSD', () => {
     );
   });
 });
-
-// Ya no queda ningún comando del contrato sin implementar (G3 cerró `moveItem`);
-// el `default` del dispatcher sigue rechazando comandos futuros con motivo.

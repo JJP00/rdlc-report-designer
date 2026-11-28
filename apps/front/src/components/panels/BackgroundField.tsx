@@ -13,15 +13,6 @@ export interface BackgroundFieldProps {
   onSetStyle: (patch: StylePatch) => void;
 }
 
-/**
- * Color de fondo del item (`BackgroundColor`): selector de color literal o
- * **expresión** (`=IIF(...)`), editable inline con Monaco y en un diálogo con
- * números de línea (botón `Σ`). Como en RB, las expresiones no se evalúan en
- * diseño: se pinta el color por defecto y el XML se conserva.
- *
- * El selector confirma **al parar** (commit diferido): arrastrar la paleta no
- * lanza un comando por paso ni ralentiza el lienzo.
- */
 export function BackgroundField({ item, onSetStyle }: BackgroundFieldProps): ReactNode {
   const t = useT();
   const current = item.style?.backgroundColor;
@@ -81,7 +72,6 @@ export function BackgroundField({ item, onSetStyle }: BackgroundFieldProps): Rea
               if (value.trim() !== '' && value !== current) onSetStyle({ backgroundColor: value });
             }}
           />
-          {/* Barrido de microcopy (guía 0006): trim ligero — el hecho, sin relleno. */}
           <p className="text-[11px] text-muted-foreground">{t('panels.background.note')}</p>
         </>
       ) : null}

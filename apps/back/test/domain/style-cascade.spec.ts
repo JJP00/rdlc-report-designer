@@ -10,12 +10,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { appliedOf, undoAll } from './command-test-utils.js';
 
-/**
- * `setStyle` en detalle, con documentos de laboratorio: cascada
- * run > párrafo > item, viñetas, lectura del `<Style>` que viaja en `applied`,
- * rechazos y undo byte-exacto.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -56,7 +50,6 @@ function open(items: string) {
   return { source, doc, ctx };
 }
 
-/** Aplica `setStyle` sobre `id` y exige que no se rechace. */
 function style(ctx: ReturnType<typeof open>['ctx'], patch: StylePatch, id = 'T'): AppliedCommand {
   const result = applyCommand(ctx, { cmd: 'setStyle', id, style: patch });
   if (result.isLeft()) throw new Error(`rechazado: ${result.value.reason}`);
@@ -68,7 +61,6 @@ function expectValid(xml: string): void {
   expect(problems, problems.join(' | ')).toEqual([]);
 }
 
-/** Hijos de un `<Style>` como `{ Tag: texto }`; falla si hay un tag repetido. */
 function tagsOf(node: RdlcNode | undefined): Record<string, string> | undefined {
   const styleNode = node?.child('Style');
   if (!styleNode) return undefined;
@@ -234,7 +226,6 @@ describe('setStyle · fuentes en los runs', () => {
       textbox(
         paragraph(
           run('a') + run('b', '<Style><FontFamily>Verdana</FontFamily></Style>'),
-          // `FontStyle` solo lo declara el párrafo: el run ya lo hereda de él.
           '<Style><FontStyle>Italic</FontStyle><FontFamily>Courier New</FontFamily></Style>',
         ),
         '<Style><FontFamily>Arial</FontFamily><FontSize>9pt</FontSize></Style>',
@@ -249,7 +240,6 @@ describe('setStyle · fuentes en los runs', () => {
       FontSize: '9pt',
       FontWeight: 'Bold',
     });
-    // El formato mixto del run se respeta.
     expect(tagsOf(own)).toEqual({ FontFamily: 'Verdana', FontSize: '9pt', FontWeight: 'Bold' });
     expectValid(adapter.serialize(doc));
 
@@ -285,7 +275,6 @@ describe('setStyle · fuentes en los runs', () => {
 describe('setStyle · ListStyle', () => {
   const FONT = '<Style><FontFamily>Arial</FontFamily></Style>';
 
-  /** `ListStyle` directos de cada párrafo (para detectar duplicados). */
   const listStyles = (ctx: ReturnType<typeof open>['ctx']): string[][] =>
     paragraphsOf(ctx).map((p) => p.children('ListStyle').map((node) => node.text() ?? ''));
 
@@ -467,13 +456,6 @@ describe('setStyle · estilo que viaja en `applied`', () => {
   });
 });
 
-/*
- * Regresión, antes del arreglo: los índices «prístinos» de los nodos quitados se calculan en
- * el primer borrado, cuando el mismo comando quizá ya ha INSERTADO un hijo en
- * ese contenedor. El inverso quita lo insertado antes de reinsertar, así que el
- * índice queda desplazado y el nodo vuelve en otra posición
- * (`createOriginalIndexes` en setStyle.ts).
- */
 describe('setStyle · regresión: undo al insertar y quitar en el mismo contenedor', () => {
   it.each<[string, string, StylePatch]>([
     [
@@ -496,12 +478,6 @@ describe('setStyle · regresión: undo al insertar y quitar en el mismo contened
   });
 });
 
-/*
- * Regresión, antes del arreglo: un parche que solo QUITA deja un `<Style>` vacío donde
- * no lo había (setStyle.ts: `applyStyleToNode` crea el del item para cualquier
- * clave y `writeTextAlign` el de cada párrafo también con `null`), contra la
- * intención declarada de no ensuciar el fichero con `<Style />` vacíos.
- */
 describe('setStyle · regresión: quitar lo que no existe crea un <Style> vacío', () => {
   it.each<[string, StylePatch]>([
     ['color', { color: null }],
@@ -561,7 +537,6 @@ describe('setStyle · parches que no tienen nada que escribir', () => {
     expect(adapter.serialize(doc)).toBe(source);
   });
 
-  // La app marca la sesión como modificada según `isDirty()` del documento.
   it.each<[string, string, StylePatch]>([
     [
       'ListStyle',
@@ -614,7 +589,6 @@ describe('setStyle · ficheros poco habituales', () => {
   });
 
   it('insertar y quitar en el <Style> de un run en el mismo comando se deshace byte a byte', () => {
-    // `FontFamily` entra delante de `VerticalAlign` y `Format` sale de detrás.
     const { source, doc, ctx } = open(
       textbox(
         paragraph(
@@ -659,12 +633,6 @@ describe('setStyle · ficheros poco habituales', () => {
   });
 });
 
-/*
- * Regresión: el undo de `setStyle` era un `setStyle(anterior)` que volvía a
- * sincronizar los overrides. Un run o párrafo que YA tenía el valor nuevo no
- * generaba inverso en la ida, así que al deshacer se quedaba con el valor
- * anterior del item.
- */
 describe('setStyle · el undo respeta los overrides que ya tenían el valor nuevo', () => {
   it.each<[string, string, StylePatch]>([
     [
@@ -693,11 +661,6 @@ describe('setStyle · el undo respeta los overrides que ya tenían el valor nuev
   });
 });
 
-/*
- * Regresión: el valor anterior se leía interpretado en vez de guardar su texto.
- * Al deshacer, una longitud que era una expresión o un `<Color />` vacío se
- * BORRABAN, y `12.0pt` volvía como `12pt`.
- */
 describe('setStyle · el undo restaura el texto anterior tal cual', () => {
   const size = { value: 9, unit: 'pt' } as const;
 
@@ -720,10 +683,6 @@ describe('setStyle · el undo restaura el texto anterior tal cual', () => {
   });
 });
 
-/*
- * Regresión: `padding: { left: null }` contaba como valor, y un parche que solo
- * quitaba padding escribía además las fuentes del item en los runs.
- */
 describe('setStyle · quitar un lado de padding no escribe fuentes en los runs', () => {
   it('el run se queda como estaba', () => {
     const { ctx } = open(

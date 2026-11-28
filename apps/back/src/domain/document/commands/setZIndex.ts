@@ -7,20 +7,6 @@ import type { CommandContext, CommandOutcome } from './CommandContext.js';
 
 export type SetZIndexCommand = Extract<RdlcCommand, { cmd: 'setZIndex' }>;
 
-/**
- * Orden de apilado del item (`<ZIndex>`; el mayor queda encima).
- *
- * - `zIndex > 0` escribe el valor (creando el nodo en orden canónico).
- * - `zIndex = 0` **quita** la etiqueta: el XSD la define `unsignedInt` con
- *   valor por defecto 0, así que un 0 explícito es ruido.
- * - `zIndex < 0` significa «detrás de todos»: como no hay negativos válidos,
- *   el dominio **corre** los `ZIndex` de los hermanos `-zIndex` posiciones y
- *   deja el item en 0 (p. ej. «Enviar atrás» manda `-1`). Es un solo comando
- *   (un paso de undo) aunque toque varios nodos.
- *
- * El comando pide snapshot: el front no puede anticipar el reajuste de los
- * hermanos.
- */
 export function applySetZIndex(
   ctx: CommandContext,
   command: SetZIndexCommand,
@@ -42,7 +28,6 @@ export function applySetZIndex(
   });
 }
 
-/** «Detrás de todos»: el item a 0 y los hermanos corridos `-requested`. */
 function sendToBack(node: RdlcNode, requested: number): void {
   const parent = node.parent!;
   const delta = -requested;
@@ -60,7 +45,6 @@ function sendToBack(node: RdlcNode, requested: number): void {
   writeZIndex(node, 0);
 }
 
-/** Escribe (o quita, con 0) el `ZIndex`. */
 function writeZIndex(node: RdlcNode, value: number): void {
   const existing = node.child('ZIndex');
 

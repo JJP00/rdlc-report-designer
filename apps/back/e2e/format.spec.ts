@@ -12,35 +12,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/**
- * Formato numérico/fecha (`<Format>`) — docs/features/0003.
- *
- * El panel de texto muestra el formato **efectivo** de los runs (run > párrafo
- * > item) en el campo «Formato», lo cambia (preset, cadena libre con
- * comillas/`;`, sin escapar) y «General» lo quita (`null`). Las expresiones
- * (`=Fields!…`) se editan con **Monaco**; las cadenas .NET, con el campo
- * simple. El guardado escribe el XML y el undo deja el fichero **byte a byte**
- * como estaba.
- *
- * Convenciones del directorio: copia temporal de la fixture, instancia propia
- * por `describe` y selección por la paleta (Ctrl+K), sin geometría del lienzo.
- * El textbox de prueba se busca en la proyección: la fixture decide cuál es.
- */
-
 const here = fileURLToPath(new URL('.', import.meta.url));
 const mainEntry = join(here, '..', 'out', 'main', 'main.js');
 const corpus = join(here, '..', '..', '..', 'fixtures', 'corpus');
 const FIXTURE = 'SalesInvoiceESP.rdlc';
 
-/** Cadena personalizada del doc §4.1: `;`, comas y comillas, literal. */
 const CUSTOM_FORMAT = '#,##0.00;(#,##0.00);""';
 
 interface Ctx {
   app: ElectronApplication;
   page: Page;
-  /** Copia temporal sobre la que se guarda. */
   file: string;
-  /** Bytes del fichero al abrir: referencia del round-trip. */
   original: Buffer;
 }
 
@@ -66,7 +48,6 @@ async function launch(): Promise<Ctx> {
 
 async function shutdown(ctx: Ctx | undefined): Promise<void> {
   if (!ctx) return;
-  // El cierre pide confirmación si el test dejó cambios: se descartan.
   const closing = ctx.app.close().catch(() => undefined);
   await ctx.page
     .getByTestId('unsaved-changes-dialog')
@@ -76,7 +57,6 @@ async function shutdown(ctx: Ctx | undefined): Promise<void> {
   await closing;
 }
 
-/** Registra una app por `describe` (beforeAll/afterAll) y devuelve su getter. */
 function useApp(): () => Ctx {
   let ctx: Ctx | undefined;
   test.beforeAll(async () => {
@@ -88,13 +68,10 @@ function useApp(): () => Ctx {
   return () => ctx!;
 }
 
-/* ------------------------------- helpers -------------------------------- */
-
 async function statusText(page: Page): Promise<string> {
   return (await page.locator('footer').first().innerText()).replace(/\s+/g, ' ');
 }
 
-/** Selección viva del front (`__rdlcSelection`). */
 async function selectedId(page: Page): Promise<string | null> {
   return page.evaluate(
     () =>
@@ -103,23 +80,14 @@ async function selectedId(page: Page): Promise<string | null> {
   );
 }
 
-/** Escapa el id para el valor de un selector de atributo CSS. */
 function escapeCssValue(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
-/**
- * Opción de la paleta del **elemento** por su `id` exacto. El nombre accesible
- * no sirve de clave: un campo del dataset con el mismo nombre que el textbox
- * (`Quantity_Line`) comparte el prefijo y la paleta ofrece las dos opciones.
- * cmdk estampa el `value` de cada CommandItem en `data-value` (el del elemento
- * es el id a secas; el de la variable incluye su expresión).
- */
 function paletteElementOption(page: Page, id: string) {
   return page.locator(`[role="option"][data-value="${escapeCssValue(id)}"]`);
 }
 
-/** Selecciona un elemento por nombre desde la paleta (Ctrl+K). */
 async function selectItemViaPalette(page: Page, id: string): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
   await page.keyboard.press('Control+k');
@@ -129,7 +97,6 @@ async function selectItemViaPalette(page: Page, id: string): Promise<void> {
   await expect.poll(() => selectedId(page)).toBe(id);
 }
 
-/** Guarda (Ctrl+S) y espera la confirmación del pie. */
 async function save(page: Page): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
   await page.keyboard.press('Control+s');
@@ -138,26 +105,16 @@ async function save(page: Page): Promise<void> {
     .toContain('Guardado');
 }
 
-/** Deshace la última edición (con el foco fuera de los campos de texto). */
 async function undo(page: Page): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
   await page.keyboard.press('Control+z');
 }
 
 interface FormatCandidate {
-  /** `Name` del textbox. */
   id: string;
-  /** `<Format>` declarado en sus runs (la misma cadena en todos). */
   format: string;
 }
 
-/**
- * Primer textbox de la proyección cuyo `<Format>` está declarado **en sus
- * runs** y es el mismo en todos, y que **no** declara formato en el item ni en
- * sus párrafos. Así el campo del panel muestra esa cadena (y no «Mixto») y
- * «General» puede dejar el textbox sin ningún formato efectivo. Es como lo
- * genera BC (el formato vive en el `<Style>` del run).
- */
 async function findTextboxWithFormat(page: Page): Promise<FormatCandidate | null> {
   return page.evaluate(() => {
     const projection = (window as never as Record<string, unknown>)['__rdlcProjection'];
@@ -203,10 +160,6 @@ async function findTextboxWithFormat(page: Page): Promise<FormatCandidate | null
   });
 }
 
-/**
- * Formato efectivo común del textbox en la proyección viva: la cadena,
- * `'mixed'` si los runs discrepan o `null` si es General (o no está).
- */
 async function commonFormat(page: Page, id: string): Promise<string | 'mixed' | null> {
   return page.evaluate((itemId) => {
     const projection = (window as never as Record<string, unknown>)['__rdlcProjection'];
@@ -248,7 +201,6 @@ async function commonFormat(page: Page, id: string): Promise<string | 'mixed' | 
   }, id);
 }
 
-/** XML del `<Textbox Name="id">` (los textboxes no anidan: hasta su cierre). */
 function textboxXml(xml: string, id: string): string {
   const start = xml.indexOf(`Name="${id}"`);
   expect(start, `el textbox ${id} debe estar en el XML guardado`).toBeGreaterThanOrEqual(0);
@@ -256,35 +208,25 @@ function textboxXml(xml: string, id: string): string {
   return end === -1 ? xml.slice(start) : xml.slice(start, end);
 }
 
-/** Bloques `<TextRun>…</TextRun>` de un textbox (su `<Style>` lleva el `<Format>`). */
 function runBlocks(textbox: string): string[] {
   return [...textbox.matchAll(/<TextRun>[\s\S]*?<\/TextRun>/g)].map((match) => match[0]);
 }
 
-/** Campo «Formato» del panel: selector de presets. */
 function formatSelect(page: Page) {
   return page.getByLabel('Formato del textbox', { exact: true });
 }
 
-/** Editor (Monaco) del formato cuando contiene una **cadena .NET**. */
 function formatLiteral(page: Page) {
   return page.locator('[data-rdlc-format-literal] .monaco-editor');
 }
 
-/** El mismo editor cuando contiene una **expresión de BC**. */
 function formatExpression(page: Page) {
   return page.locator('[data-rdlc-format-expression] .monaco-editor');
 }
 
-/**
- * Texto pintado por un Monaco, sin espacios: el ajuste de línea parte una
- * cadena larga en varias líneas visuales.
- */
 async function monacoText(editor: Locator): Promise<string> {
   return (await editor.locator('.view-lines').innerText()).replace(/\s+/g, '');
 }
-
-/* --------------------------------- tests --------------------------------- */
 
 test.describe('Formato (`<Format>`, 0003)', () => {
   const ctx = useApp();
@@ -299,25 +241,19 @@ test.describe('Formato (`<Format>`, 0003)', () => {
     );
 
     await selectItemViaPalette(page, candidate!.id);
-    // La expresión se edita con Monaco (no con el campo simple) y el selector
-    // lo refleja.
     await expect(formatSelect(page)).toHaveValue('expression');
     const editor = formatExpression(page);
     await expect(editor).toBeVisible({ timeout: 15_000 });
-    // Monaco pinta el texto en un fotograma posterior a ser visible: se sondea
-    // el contenido en vez de leerlo una vez (con el runner cargado tarda).
     await expect
       .poll(async () => (await editor.locator('.view-lines').innerText()).replace(/\s+/g, ' '), {
         message: 'Monaco muestra la expresión del run',
       })
       .toContain(candidate!.format.slice(0, 10));
 
-    // Cambio con el editor (cadena personalizada, sin escapar comillas ni `;`).
     await editor.click();
     await page.keyboard.press('Control+a');
     await page.keyboard.type(CUSTOM_FORMAT);
     await page.keyboard.press('Enter');
-    // Mismo editor (sin cambiar de campo ni perder el foco), ahora con una cadena.
     await expect(formatSelect(page)).toHaveValue('custom');
     await expect.poll(() => monacoText(formatLiteral(page))).toBe(CUSTOM_FORMAT);
     await expect
@@ -338,8 +274,6 @@ test.describe('Formato (`<Format>`, 0003)', () => {
       'ningún run debe conservar el formato anterior',
     ).toBe(true);
 
-    // Deshacer: vuelve el formato original (una expresión, otra vez con Monaco)
-    // y el guardado es idéntico al de abrir.
     await undo(page);
     await expect
       .poll(() => commonFormat(page, candidate!.id), {
@@ -368,8 +302,6 @@ test.describe('Formato (`<Format>`, 0003)', () => {
     const editor = formatExpression(page);
     await expect(editor).toBeVisible({ timeout: 15_000 });
 
-    // Vaciar el editor Monaco y confirmar = General: el selector lo confirma y
-    // el backend recibe `format: null` (quitar el tag), nunca la cadena vacía.
     await editor.click();
     await page.keyboard.press('Control+a');
     await page.keyboard.press('Delete');

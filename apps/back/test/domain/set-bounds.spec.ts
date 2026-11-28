@@ -5,11 +5,6 @@ import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js'
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * F1 · `setBounds`: mover **y** redimensionar en un solo comando (tiradores de
- * la selección) para que el undo sea un único paso.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 function open(name: string): {
@@ -52,16 +47,12 @@ describe('F1 · setBounds', () => {
     expect(output).toContain('<Width>7.5cm</Width>');
     expect(output).toContain('<Top>3cm</Top>');
 
-    // Un solo inverso → un único paso de undo, byte a byte.
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
     expect(adapter.serialize(doc)).toBe(xml);
   });
 
   it('normaliza a la región como setLocation + setSize (no se sale de la banda)', () => {
-    // `Textbox1` de BTCWhseShipment es de primer nivel (PalletOutput los tiene
-    // todos dentro del tablix, y ahí el dominio no clampa).
-    // Vive en el encabezado: manda su alto (6.41766 cm), no el del cuerpo.
     const { doc, index } = open('BTCWhseShipment.rdlc');
     const topLevel = 'Textbox1';
     expect(index.regionOf(topLevel)).toBe('pageHeader');
@@ -84,7 +75,6 @@ describe('F1 · setBounds', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // Pegado a la esquina inferior derecha, sin perder el tamaño pedido.
     const values = appliedOf(applied.value, topLevel) as {
       top: { value: number };
       left: { value: number };
@@ -166,10 +156,6 @@ describe('F1 · setBounds · undo del texto original', () => {
   const box = (name: string, top: string, left: string, width: string): string =>
     `<Textbox Name="${name}"><Top>${top}</Top><Left>${left}</Left><Height>1cm</Height><Width>${width}</Width></Textbox>`;
 
-  // Regresión: el inverso era otro `setBounds` con las medidas **leídas**: las
-  // reescribía en formato canónico (una unidad que no se sabe leer, como `pc`,
-  // volvía como `0cm`), las ajustaba a la banda y podía hacer crecer el
-  // rectángulo.
   it.each([
     ['un número no canónico', box('A', '2.50cm', '1cm', '2cm')],
     ['una medida en picas', box('A', '1pc', '1cm', '2cm')],

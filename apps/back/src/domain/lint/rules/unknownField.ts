@@ -2,13 +2,6 @@ import type { RdlcNode } from '../../document/tree/RdlcNode.js';
 import { collectExpressions, datasetFieldNames, expressionRefs } from '../expressions.js';
 import type { LintFinding } from '../types.js';
 
-/**
- * Regla `unknownField`: `Fields!X` en una expresión cuando `X` no es campo de
- * ningún DataSet del informe. Comparación sin distinguir mayúsculas (como el
- * motor VB). Un mismo campo se reporta una vez por expresión.
- *
- * Solo lectura: no toca el documento.
- */
 export function lintUnknownFields(root: RdlcNode): LintFinding[] {
   const known = datasetFieldNames(root);
   const findings: LintFinding[] = [];

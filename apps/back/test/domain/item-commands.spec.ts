@@ -6,13 +6,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { corpusByName } from '../golden/fixtures.js';
 import { appliedOf, undoAll } from './command-test-utils.js';
 
-/**
- * F1 — insertar / duplicar / eliminar items.
- *
- * Propiedad clave en todos: después del undo el XML es **byte a byte** el
- * original (los inversos internos reinsertan el mismo subárbol sin regenerar).
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 function open(name: string): {
@@ -58,7 +51,6 @@ describe('F1 · insertItem', () => {
       left: { value: 2, unit: 'cm' },
     });
 
-    // Orden canónico: Top antes que Height y Paragraphs al final.
     const inserted = output.slice(output.indexOf('TextboxNuevo'));
     expect(inserted.indexOf('<Top>1cm</Top>')).toBeLessThan(
       inserted.indexOf('<Height>0.5cm</Height>'),
@@ -137,7 +129,6 @@ describe('F1 · insertItem', () => {
     );
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
-    // `Textbox1` chocaría con `textbox1` en Report Builder: coge el siguiente.
     expect(applied.value.createdId).toBe('Textbox2');
   });
 
@@ -178,7 +169,6 @@ describe('F1 · insertItem', () => {
         item: {
           kind: 'textbox',
           name: 'TextboxBorde',
-          // Muy a la derecha y por debajo del final del cuerpo.
           top: { value: 999, unit: 'cm' },
           left: { value: 999, unit: 'cm' },
           width: { value: 5, unit: 'cm' },
@@ -211,7 +201,6 @@ describe('F2 · insertItem tablix', () => {
           kind: 'tablix',
           top: { value: 1, unit: 'cm' },
           left: { value: 2, unit: 'cm' },
-          // Total: 7,5 × 1,2 cm → celdas de 2,5 × 0,6 cm.
           width: { value: 7.5, unit: 'cm' },
           height: { value: 1.2, unit: 'cm' },
         },
@@ -230,7 +219,6 @@ describe('F2 · insertItem tablix', () => {
     expect(inserted).toContain('<TablixBody>');
     expect(inserted).toContain('<TablixColumnHierarchy>');
     expect(inserted).toContain('<TablixRowHierarchy>');
-    // 3 columnas de 2,5 cm y 2 filas de 0,6 cm.
     expect((inserted.match(/<Width>2\.5cm<\/Width>/g) ?? []).length).toBeGreaterThanOrEqual(3);
     expect((inserted.match(/<Height>0\.6cm<\/Height>/g) ?? []).length).toBeGreaterThanOrEqual(2);
 
@@ -241,7 +229,6 @@ describe('F2 · insertItem tablix', () => {
     const firstRowCells = rows[0]?.child('TablixCells')?.children('TablixCell') ?? [];
     expect(firstRowCells).toHaveLength(3);
 
-    // Las 6 celdas nacen con un Textbox con nombre propio y libre.
     const textboxNames = rows.flatMap(
       (row) =>
         row
@@ -257,7 +244,6 @@ describe('F2 · insertItem tablix', () => {
       expect(rebuilt.get(name)).toBeDefined();
     }
 
-    // Jerarquías a juego: 3 columnas y 2 filas.
     expect(
       tablix?.child('TablixColumnHierarchy')?.child('TablixMembers')?.children('TablixMember'),
     ).toHaveLength(3);
@@ -282,7 +268,6 @@ describe('F1 · duplicateItem', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // El clon es el original, byte a byte, salvo el nombre.
     const output = adapter.serialize(doc);
     const elementXml = (name: string): string => {
       const start = output.indexOf(`<Textbox Name="${name}">`);
@@ -323,19 +308,16 @@ describe('F1 · duplicateItem', () => {
     expect(clone).toBeDefined();
     if (!clone) return;
 
-    // Mismo número de hijos, ninguno repite nombre con el original.
     const cloneChildNames = collectNames(clone);
     expect(cloneChildNames).toHaveLength(childNames.length);
     for (const name of cloneChildNames) expect(childNames).not.toContain(name);
 
-    // El original sigue siendo el dueño de sus nombres.
     for (const name of childNames) {
       const node = rebuilt.get(name);
       expect(node).toBeDefined();
       expect(isDescendantOf(node!, original)).toBe(true);
     }
 
-    // Tampoco se repiten entre los propios clones.
     expect(new Set(cloneChildNames).size).toBe(cloneChildNames.length);
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
@@ -344,7 +326,6 @@ describe('F1 · duplicateItem', () => {
   });
 });
 
-/** Nombres de item (`Name`) de todo el subárbol, sin contar la raíz. */
 function collectNames(node: RdlcNode): string[] {
   const names: string[] = [];
   const walk = (child: RdlcNode): void => {
@@ -365,7 +346,6 @@ function isDescendantOf(node: RdlcNode, ancestor: RdlcNode): boolean {
   return false;
 }
 
-/** Informe mínimo con un textbox en minúscula (`textbox1`) en el cuerpo. */
 const TEXTBOX_LOWERCASE_XML = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
   <ReportSections>
@@ -414,7 +394,6 @@ describe('F1 · deleteItem', () => {
   it('eliminar y volver a eliminar el mismo id falla (no hay elemento)', () => {
     const { doc, index } = open('PalletOutput.rdlc');
     applyCommand({ root: doc.root, index }, { cmd: 'deleteItem', id: 'Textbox25' });
-    // El caso de uso real reconstruye el índice tras comandos estructurales.
     const rebuilt = DocumentIndex.build(doc.root);
     const again = applyCommand(
       { root: doc.root, index: rebuilt },

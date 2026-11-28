@@ -1,4 +1,3 @@
-/** Aviso de conflicto: un cambio sin guardar y el fichero tocado por fuera. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { THREE_TABS, around, nodeRect, shot } from '../lib.mjs';
 

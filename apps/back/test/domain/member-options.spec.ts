@@ -9,14 +9,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * `setMemberOptions` · `RepeatOnNewPage`, `KeepWithGroup` y `KeepTogether` del
- * `TablixMember` (fila o columna), con direccionamiento por `axis` + `path`.
- *
- * Valores por defecto (`false` / `None`): apagar **quita** la etiqueta. El undo
- * es byte-exacto y cada llamada es un único paso de undo.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -25,10 +17,6 @@ const validator = new LibXml2SchemaValidatorAdapter(
   ),
 );
 
-/**
- * Tablix mínimo: filas `[0]` = grupo `G` (dinámico) y `[1]` = miembro estático
- * (sin `Group`). `groupMemberExtra` se inserta tras el `Group` de la fila 0.
- */
 function tablixXml(groupMemberExtra = ''): string {
   return `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
@@ -101,7 +89,6 @@ function rowMember(index: DocumentIndex, path: number[]): RdlcNode | undefined {
   return member;
 }
 
-/** Nombres de hijo del miembro en orden de documento (para comprobar el orden). */
 function childTags(member: RdlcNode | undefined): string[] {
   return member?.children().map((child) => child.tagName) ?? [];
 }
@@ -205,7 +192,6 @@ describe('setMemberOptions', () => {
                   <KeepTogether>true</KeepTogether>`);
     const { doc, index } = openXml(before);
     const ctx = { root: doc.root, index };
-    // El serializador normaliza el formato: el undo se compara con la salida original.
     const baseline = adapter.serialize(doc);
 
     const applied = applyCommand(ctx, {

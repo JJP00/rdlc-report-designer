@@ -19,11 +19,6 @@ import {
   toCm,
 } from './projection';
 
-/**
- * Un árbol con un item en **cada** sitio posible: las tres bandas, rectángulos
- * anidados, celdas (con huecos y `ColSpan`), cabeceras, esquina y contenedores
- * dentro de todos ellos.
- */
 const cm = (value: number) => ({ value, unit: 'cm' as const });
 const box = (id: string) => ({ id, top: cm(0), left: cm(0), width: cm(1), height: cm(1) });
 const text = (id: string): ItemDto => ({ ...box(id), kind: 'textbox', paragraphs: [] });
@@ -169,7 +164,6 @@ describe('jerarquía', () => {
     ['hChild', inRect('hRect')],
     ['table', body],
     ['deep', inRect('inner')],
-    // La columna es la de la rejilla: cuenta los `ColSpan` y los huecos.
     ['c02', inCell(0, 2)],
     ['cellRect', inCell(1, 1)],
     ['c12', inCell(1, 2)],
@@ -252,7 +246,6 @@ describe('patchItem', () => {
     for (const key of untouched) expect(next.page[key]).toBe(original.page[key]);
   });
 
-  /** Tabla de la proyección parcheada y de la original. */
   const tables = (id: string) => {
     const original = tree();
     const next = patchItem(original, id, { zIndex: 9 });

@@ -17,9 +17,7 @@ export interface CanvasColumnProps {
   menuHit: CanvasHit | null;
   hasClipboard: boolean;
   reveal: { id: string; nonce: number } | null;
-  /** Edición de items (callbacks): se pasa el hook compuesto tal cual. */
   editing: ItemEditing;
-  /** Estado vacío: abrir un informe y los recientes. */
   onOpenReport: () => void;
   recents: string[];
   onOpenRecent: (path: string) => void;
@@ -33,7 +31,6 @@ export interface CanvasColumnProps {
   onEditText: (id: string) => void;
 }
 
-/** Columna central: breadcrumb del contenedor + lienzo con su selección. */
 export function CanvasColumn({
   projection,
   zoom,
@@ -53,8 +50,6 @@ export function CanvasColumn({
   onEditText,
 }: CanvasColumnProps): ReactNode {
   return (
-    // Ancho mínimo del lienzo: los paneles ceden antes (hasta su mínimo) y sus
-    // asideros lo miden (`data-rdlc-canvas-column`) para no pasar de ahí.
     <div
       data-rdlc-canvas-column=""
       className="flex min-h-0 flex-1 flex-col"

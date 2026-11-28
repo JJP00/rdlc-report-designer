@@ -9,14 +9,6 @@ import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validati
 import { corpusByName } from '../golden/fixtures.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * G6 · bandas de página: `setRegionHeight` (encabezado, pie y **cuerpo**) y
- * `setHeaderFooterOptions`; U10 · ancho de sección (`setSectionWidth`).
- *
- * `PalletOutput` no tiene `PageHeader`/`PageFooter` (caso de creación) y
- * `SalesCreditMemoESP` los trae con `PrintOnFirstPage/LastPage` (caso de edición).
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
@@ -26,7 +18,6 @@ const validator = new LibXml2SchemaValidatorAdapter(
   ),
 );
 
-/** Documento mínimo con un `Body` sin `Height` (caso defensivo de creación). */
 const BODY_WITHOUT_HEIGHT_XML = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner" xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
   <ReportSections>
@@ -43,7 +34,6 @@ const BODY_WITHOUT_HEIGHT_XML = `<?xml version="1.0" encoding="utf-8"?>
   </ReportSections>
 </Report>`;
 
-/** Documento mínimo sin `Page` (quitar una banda no debe crear uno vacío). */
 const SECTION_WITHOUT_PAGE_XML = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
   <ReportSections>
@@ -79,7 +69,6 @@ describe('G6 · bandas de página', () => {
   it('setRegionHeight cambia el alto del encabezado y el undo es byte-exacto', () => {
     const { xml, doc, index } = open('SalesCreditMemoESP.rdlc');
 
-    // Crecer siempre se permite (el encabezado mide 8.43921cm).
     const applied = applyCommand(
       { root: doc.root, index },
       { cmd: 'setRegionHeight', region: 'pageHeader', height: { value: 10, unit: 'cm' } },
@@ -107,8 +96,6 @@ describe('G6 · bandas de página', () => {
         version: 2,
       });
 
-    // Encabezado: su contenido llega justo al alto actual (8.43921cm), así que
-    // intentar encoger es un no-op real.
     const headerTry = applyCommand(
       { root: doc.root, index },
       { cmd: 'setRegionHeight', region: 'pageHeader', height: { value: 1, unit: 'cm' } },
@@ -117,7 +104,6 @@ describe('G6 · bandas de página', () => {
     expect(xmlAdapter.serialize(doc)).toBe(xml);
     expect(project().page.header.height).toEqual({ value: 8.43921, unit: 'cm' });
 
-    // Cuerpo: el contenido llega a 12.51612cm (el declara 12.81245).
     const bodyTry = applyCommand(
       { root: doc.root, index },
       { cmd: 'setRegionHeight', region: 'body', height: { value: 5, unit: 'cm' } },
@@ -129,7 +115,6 @@ describe('G6 · bandas de página', () => {
     expect(undoneBody.isRight()).toBe(true);
     expect(xmlAdapter.serialize(doc)).toBe(xml);
 
-    // Pie: el contenido llega a 2.53503cm (el declara 2.90049).
     const footerTry = applyCommand(
       { root: doc.root, index },
       { cmd: 'setRegionHeight', region: 'pageFooter', height: { value: 0.5, unit: 'cm' } },
@@ -153,7 +138,6 @@ describe('G6 · bandas de página', () => {
     if (!applied.isRight()) return;
 
     const output = xmlAdapter.serialize(doc);
-    // La banda nace con su alto y nada más.
     const header = output.slice(output.indexOf('<PageHeader>'), output.indexOf('</PageHeader>'));
     expect(header.replace(/\s+/g, '')).toBe('<PageHeader><Height>2.5cm</Height>');
     expect(validator.validate(output).problems).toEqual([]);
@@ -200,7 +184,6 @@ describe('G6 · bandas de página', () => {
         version: 2,
       });
 
-    // Sin banda: `present` es false en la proyección.
     expect(project().page.header.present).toBe(false);
 
     const applied = applyCommand(
@@ -219,7 +202,6 @@ describe('G6 · bandas de página', () => {
     expect(projected.page.header.present).toBe(true);
     expect(projected.page.header.height).toEqual({ value: 1.25, unit: 'cm' });
 
-    // Insertar de nuevo es un no-op real.
     const again = applyCommand(
       { root: doc.root, index },
       { cmd: 'setRegionPresent', region: 'pageHeader', present: true },
@@ -255,7 +237,6 @@ describe('G6 · bandas de página', () => {
     expect(projected.page.footer.present).toBe(false);
     expect(projected.page.footer.items).toEqual([]);
 
-    // Quitar algo que ya no está es un no-op real.
     const again = applyCommand(
       { root: doc.root, index },
       { cmd: 'setRegionPresent', region: 'pageFooter', present: false },
@@ -316,7 +297,6 @@ describe('G6/U10 · cuerpo y ancho de sección', () => {
     const output = xmlAdapter.serialize(doc);
     const body = output.slice(output.indexOf('<Body>'), output.indexOf('</Body>'));
     expect(body).toContain('<Height>14cm</Height>');
-    // El `Height` va después de los items (orden canónico del cuerpo).
     expect(body).toContain('</ReportItems>');
     expect(body.indexOf('<Height>14cm</Height>')).toBeGreaterThan(
       body.lastIndexOf('</ReportItems>'),
@@ -360,7 +340,6 @@ describe('G6/U10 · cuerpo y ancho de sección', () => {
 
   it('setSectionWidth cambia el ancho de la sección y el undo es byte-exacto', () => {
     const { xml, doc, index } = open('SalesCreditMemoESP.rdlc');
-    // La sección actual: 19cm (manda en el ancho de las tres bandas).
     expect(xml.slice(xml.indexOf('</Body>'))).toContain('<Width>19cm</Width>');
 
     const applied = applyCommand(
@@ -371,7 +350,6 @@ describe('G6/U10 · cuerpo y ancho de sección', () => {
     if (!applied.isRight()) return;
 
     const output = xmlAdapter.serialize(doc);
-    // El `Width` de la sección (tras `</Body>`), no los de los items.
     const section = output.slice(output.indexOf('</Body>'));
     expect(section).toContain('<Width>20cm</Width>');
 
@@ -396,7 +374,6 @@ describe('G6/U10 · cuerpo y ancho de sección', () => {
   it('el ancho de sección no baja del contenido: el cuerpo crece hasta él', () => {
     const { xml, doc, index } = open('SalesCreditMemoESP.rdlc');
 
-    // Borde derecho más lejano del contenido (items de primer nivel).
     const projectedBefore = projectionAdapter.project({
       sessionId: 'test',
       filePath: 'SalesCreditMemoESP.rdlc',
@@ -412,7 +389,6 @@ describe('G6/U10 · cuerpo y ancho de sección', () => {
     );
     expect(contentRightCm).toBe(19);
 
-    // Pedir 5cm no encoge la sección: se queda en el contenido.
     const applied = applyCommand(
       { root: doc.root, index },
       { cmd: 'setSectionWidth', width: { value: 5, unit: 'cm' } },
@@ -428,7 +404,6 @@ describe('G6/U10 · cuerpo y ancho de sección', () => {
     });
     expect(projectedAfter.page.body.width).toEqual({ value: contentRightCm, unit: 'cm' });
 
-    // Es un no-op real: el fichero no cambia y el undo también lo deja igual.
     expect(xmlAdapter.serialize(doc)).toBe(xml);
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);

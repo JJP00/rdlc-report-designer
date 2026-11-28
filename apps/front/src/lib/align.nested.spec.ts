@@ -28,7 +28,6 @@ const tablix: TablixDto = {
 };
 
 describe('topLevelIds', () => {
-  // La proyección llega aplanada: contenedores e hijos están en la lista.
   const deep = textbox('deep');
   const inCell = rectangle('inCell', [deep]);
   const child = textbox('child');
@@ -75,7 +74,6 @@ describe('alineación vertical', () => {
 
   it.each<['top' | 'middleY' | 'bottom', number[]]>([
     ['top', [1, 1]],
-    // Envolvente 1..9, centro 5.
     ['middleY', [4, 3]],
     ['bottom', [7, 5]],
   ])('%s', (mode, expected) => {
@@ -90,7 +88,6 @@ describe('alineación vertical', () => {
   });
 
   it('distribuye en vertical sin mover la horizontal', () => {
-    // Centros: 2, 11 y 4 → repartidos en 2, 6.5, 11.
     const commands = distributeCommands([box('a', 1, 2), box('c', 10, 2), box('b', 3, 2)], 'y');
     expect(commands).toEqual([
       { cmd: 'setLocation', id: 'a', top: cm(1), left: cm(7) },

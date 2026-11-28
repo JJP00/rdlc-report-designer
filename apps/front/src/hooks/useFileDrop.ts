@@ -1,12 +1,6 @@
 import { useT } from '@rdlc-designer/i18n/react';
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 
-/**
- * Drag&drop de `.rdlc`/`.rdl` sobre la ventana (U1): mantiene el overlay activo
- * mientras se arrastra y abre cada fichero válido en su pestaña (bloque A:
- * soltar varios abre cada uno). Vive en un hook para no engordar el shell.
- */
-
 export interface FileDropHandlers {
   onDragEnter: (event: DragEvent) => void;
   onDragOver: (event: DragEvent) => void;
@@ -15,11 +9,8 @@ export interface FileDropHandlers {
 }
 
 export interface FileDropOptions {
-  /** false sin backend (modo navegador): no hay `pathForFile`. */
   enabled: boolean;
-  /** Abre las rutas soltadas, cada una en su pestaña (anti-duplicados incluido). */
   onOpenPaths: (paths: string[]) => void;
-  /** Lo soltado no era un `.rdlc`/`.rdl`. */
   onInvalid: (message: string) => void;
 }
 

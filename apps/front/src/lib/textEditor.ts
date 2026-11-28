@@ -1,13 +1,5 @@
 import type { ParagraphDto, StyleDto, StylePatch, TextRunDto } from '@rdlc-designer/contracts';
 
-/**
- * Helpers del editor de texto del Textbox (párrafos → runs). Todas las
- * operaciones son **inmutables** y devuelven la lista nueva; las que no tienen
- * efecto (p. ej. borrar el último run de un párrafo) devuelven la misma lista,
- * porque el XSD exige al menos un párrafo con un TextRun.
- */
-
-/** Un textbox es "simple" cuando se edita inline: un párrafo con un run. */
 export function isSimpleText(paragraphs: ParagraphDto[]): boolean {
   return paragraphs.length <= 1 && (paragraphs[0]?.runs.length ?? 0) <= 1;
 }
@@ -16,14 +8,11 @@ export function isExpressionRun(run: TextRunDto): boolean {
   return run.value.trimStart().startsWith('=');
 }
 
-/** Run nuevo, heredando el formato del vecino para que nazca con su aspecto. */
 export function newRun(kind: 'text' | 'expression', neighbor?: TextRunDto): TextRunDto {
   const run: TextRunDto = { value: kind === 'expression' ? '=' : '' };
   if (neighbor?.style) run.style = { ...neighbor.style };
   return run;
 }
-
-/* ------------------------------ runs ------------------------------------ */
 
 export function updateRun(
   paragraphs: ParagraphDto[],
@@ -43,7 +32,6 @@ export function updateRun(
   );
 }
 
-/** Estilo por run, fusionado con el que ya tuviera (`''`/null = heredar). */
 export function setRunStyle(
   paragraphs: ParagraphDto[],
   p: number,
@@ -65,11 +53,6 @@ export function setParagraphStyle(
   );
 }
 
-/**
- * Fusiona un parche en el estilo del nivel. Un valor `null` o cadena vacía
- * **quita** la propiedad (heredar del nivel superior): es lo que hace la opción
- * "(heredada)" de los controles de fuente.
- */
 function mergeStyle(style: StyleDto | undefined, patch: StylePatch): StyleDto | undefined {
   const next: Record<string, unknown> = { ...style };
   for (const [key, value] of Object.entries(patch)) {
@@ -117,7 +100,6 @@ export function removeRun(paragraphs: ParagraphDto[], p: number, r: number): Par
   );
 }
 
-/** Mueve el run una posición (`delta` ±1) dentro de su párrafo. */
 export function moveRun(
   paragraphs: ParagraphDto[],
   p: number,
@@ -136,7 +118,6 @@ export function moveRun(
   });
 }
 
-/** Alterna texto ↔ expresión (`=…`). El valor se conserva (con o sin `=`). */
 export function toggleRunKind(paragraphs: ParagraphDto[], p: number, r: number): ParagraphDto[] {
   const run = paragraphs[p]?.runs[r];
   if (!run) return paragraphs;
@@ -144,8 +125,6 @@ export function toggleRunKind(paragraphs: ParagraphDto[], p: number, r: number):
   const value = expression ? run.value.trimStart().slice(1) : `=${run.value}`;
   return updateRun(paragraphs, p, r, { value });
 }
-
-/* ---------------------------- párrafos ---------------------------------- */
 
 export function addParagraph(paragraphs: ParagraphDto[]): ParagraphDto[] {
   const last = paragraphs[paragraphs.length - 1];
@@ -183,20 +162,9 @@ export function moveParagraph(
   return next;
 }
 
-/* ------------------------ documento ↔ texto ----------------------------- */
-
-/**
- * Marcadores en el textarea: `⟨BTCMyCompanyName⟩` (la etiqueta de BC del run) o
- * `⟨=Code.GetData(13, 1)⟩` si no tiene. Los ángulos son improbables en el texto
- * de un informe (los corchetes sí se usan en las etiquetas de BC).
- */
 export const EXPRESSION_OPEN = '⟨';
 export const EXPRESSION_CLOSE = '⟩';
 
-/**
- * Texto del textarea: un párrafo por línea; las expresiones entre marcadores y
- * con su **etiqueta** cuando la tienen (lo que muestra BC/RB).
- */
 export function paragraphsToText(paragraphs: ParagraphDto[]): string {
   return paragraphs.map((paragraph) => paragraph.runs.map(runToText).join('')).join('\n');
 }
@@ -208,21 +176,10 @@ function runToText(run: TextRunDto): string {
 }
 
 export interface TextToParagraphsOptions {
-  /** Cursor tras el cambio: sitúa el cambio cuando el texto repetido lo hace ambiguo. */
   caret?: number;
-  /** Párrafos del textbox al abrirlo: resuelven un marcador cortado y vuelto a pegar. */
   known?: ParagraphDto[];
 }
 
-/**
- * Párrafos a partir del texto del textarea. Lo que no ha cambiado sigue siendo
- * **su** run, esté en la línea en que esté: se sigue de qué run anterior sale
- * cada carácter (el textarea cambia un único tramo cada vez). Lo escrito se une
- * al run que sustituye o al de su izquierda. Un marcador nuevo o movido se busca
- * por su **etiqueta** (`⟨BTCMyCompanyName⟩`) o su expresión
- * (`⟨=Code.GetData(13, 1)⟩`); con `=` nace como expresión y sin coincidencia,
- * como texto. Cada línea conserva el estilo de su párrafo (`paragraphSources`).
- */
 export function textToParagraphs(
   text: string,
   previous: ParagraphDto[],
@@ -268,7 +225,6 @@ export function textToParagraphs(
     };
 
     const addText = (segment: string, at: number): void => {
-      // Un texto reescrito entero que su párrafo ya tenía (movido): es ese run.
       const moved =
         isTyped(at) && isTyped(at + segment.length - 1)
           ? source?.runs.find((run) => !isExpressionRun(run) && run.value === segment)
@@ -312,7 +268,6 @@ function copyRun(run: TextRunDto): TextRunDto {
   return { ...run, ...(run.style ? { style: { ...run.style } } : {}) };
 }
 
-/** Run al que pertenece cada carácter de `paragraphsToText` (`undefined` = salto de línea). */
 function runByCharacter(paragraphs: ParagraphDto[]): (TextRunDto | undefined)[] {
   return paragraphs.flatMap((paragraph, index) => [
     ...(index > 0 ? [undefined] : []),
@@ -322,11 +277,6 @@ function runByCharacter(paragraphs: ParagraphDto[]): (TextRunDto | undefined)[] 
   ]);
 }
 
-/**
- * Cuánto del principio y del final no cambia entre `prev` y `next`. El cambio
- * termina en el caret: lo que hay detrás es el sufijo común. Si no cuadra
- * (p. ej. arrastrar y soltar), el sufijo común más largo.
- */
 function editBounds(
   prev: string,
   next: string,
@@ -352,13 +302,6 @@ function editBounds(
   return { prefix, suffix };
 }
 
-/**
- * De qué párrafo anterior sale cada línea nueva (para su estilo). Las líneas
- * intactas del principio y del final siguen siendo su párrafo aunque se inserten
- * o quiten líneas en medio. En el tramo cambiado se va en orden y las líneas que
- * sobran (un párrafo partido o nuevo) siguen al último de ese tramo o, si no
- * había ninguno, al anterior.
- */
 function paragraphSources(before: string[], after: string[]): number[] {
   const shortest = Math.min(before.length, after.length);
   let prefix = 0;
@@ -378,14 +321,11 @@ function paragraphSources(before: string[], after: string[]): number[] {
   });
 }
 
-/** Tramo de una línea del textarea: texto suelto o un marcador `⟨…⟩` completo. */
 export interface MarkerSegment {
   text: string;
-  /** `true` si el tramo es un marcador que `textToParagraphs` convierte en run. */
   marker: boolean;
 }
 
-/** `⟨ ⟩` sin contenido: no es un run. */
 function isBlankPair(segment: string): boolean {
   return (
     segment.length >= 2 &&
@@ -395,12 +335,6 @@ function isBlankPair(segment: string): boolean {
   );
 }
 
-/**
- * Parte una línea del textarea en texto y marcadores, con el **mismo** criterio
- * que `textToParagraphs` (un `⟨` sin cierre es texto; `⟨ ⟩` vacío no es run).
- * La concatenación de los tramos es la línea tal cual: sirve para resaltar los
- * marcadores detrás del textarea sin mover un carácter.
- */
 export function splitMarkers(line: string): MarkerSegment[] {
   const segments: MarkerSegment[] = [];
   let cursor = 0;
@@ -419,10 +353,6 @@ export function splitMarkers(line: string): MarkerSegment[] {
   return segments;
 }
 
-/**
- * Dónde insertar un marcador nuevo con el caret en `caret`: si cae **dentro** de
- * un par `⟨…⟩`, justo detrás de su cierre (partirlo rompería ese run).
- */
 export function insertionPointAt(text: string, caret: number): number {
   const lineStart = text.lastIndexOf('\n', caret - 1) + 1;
   const lineEnd = text.indexOf('\n', caret);
@@ -440,15 +370,11 @@ export function insertionPointAt(text: string, caret: number): number {
   return caret;
 }
 
-/* ------------------- expresiones atómicas en el textarea ------------------- */
-
-/** Tramo `[start, end)` del texto (absoluto) que ocupa un marcador. */
 export interface MarkerSpan {
   start: number;
   end: number;
 }
 
-/** Marcadores que serán runs (`splitMarkers`), en posiciones absolutas del texto. */
 export function markerSpans(text: string): MarkerSpan[] {
   const spans: MarkerSpan[] = [];
   let lineStart = 0;
@@ -463,18 +389,10 @@ export function markerSpans(text: string): MarkerSpan[] {
   return spans;
 }
 
-/** Marcador que contiene el caret **por dentro** (en un borde no cuenta), o `null`. */
 export function markerSpanAt(text: string, caret: number): MarkerSpan | null {
   return markerSpans(text).find((span) => caret > span.start && caret < span.end) ?? null;
 }
 
-/**
- * Run de expresión del marcador que contiene el caret por dentro: párrafo, run
- * y tramo del marcador; `null` si el caret no está en uno. Si la línea es
- * exactamente la de `paragraphsToText`, se cuenta por los runs del párrafo (dos
- * runs de texto seguidos son una sola tira en el textarea); si no (el textarea
- * acaba de cambiar), como los parte `textToParagraphs`.
- */
 export function markerRunAt(
   text: string,
   caret: number,
@@ -503,20 +421,12 @@ export function markerRunAt(
   let offset = 0;
   for (const segment of splitMarkers(line)) {
     if (offset === column) return isRun(run) ? { paragraph, run, span } : null;
-    // Un `⟨ ⟩` vacío no es run (`textToParagraphs` lo salta).
     if (segment.marker || !isBlankPair(segment.text)) run += 1;
     offset += segment.text.length;
   }
   return null;
 }
 
-/**
- * Las expresiones no se editan en el textarea: aplica `prev → next` (lo que el
- * navegador ya escribió, con el caret en `caretAfter`) de forma que ningún
- * marcador quede a medias. Borrar o reemplazar un trozo de un marcador lo
- * quita **entero**; escribir o pegar dentro va detrás de él. Devuelve el texto
- * y el caret; `changed` = hubo que corregir lo del navegador.
- */
 export function protectMarkers(
   prev: string,
   next: string,
@@ -550,7 +460,6 @@ export function protectMarkers(
   };
 }
 
-/** Índice de la línea (párrafo) del caret en el textarea. */
 export function paragraphIndexAt(text: string, caret: number): number {
   const position = Math.max(0, Math.min(caret, text.length));
   return text.slice(0, position).split('\n').length - 1;

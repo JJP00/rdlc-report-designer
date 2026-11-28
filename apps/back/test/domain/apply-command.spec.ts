@@ -5,11 +5,6 @@ import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js'
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * Despachador de comandos: lo que no implementa se rechaza, cada comando es una
- * transacción (atómica y reversible) y `insertClones` es un solo paso.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 function open(items: string) {
@@ -62,7 +57,6 @@ describe('applyCommand · transacción', () => {
   it('un lote rechazado no deja nada, aunque renombre lo que antes editó', () => {
     const { source, doc, ctx } = open(ITEMS);
 
-    // `setText` no se admite en el `batch` del contrato: aquí se prueba el dominio.
     const result = applyCommand(ctx, {
       cmd: 'batch',
       commands: [setText, rename, { cmd: 'deleteItem', id: 'NoExiste' }],
@@ -106,7 +100,6 @@ describe('applyCommand · insertClones (pegado múltiple)', () => {
     const [first, second] = applied.value.createdIds ?? [];
     expect(first).not.toBe(second);
     expect(names).toEqual(['A', first, second, 'B']);
-    // El primer clon es el de la primera fuente (B, a 2 cm).
     expect(items[1]?.child('Top')?.text()).toBe('2cm');
     expect(items[2]?.child('Top')?.text()).toBe('0cm');
     expect(applied.value.applied?.map((entry) => entry.id)).toEqual([first, second]);
@@ -118,7 +111,6 @@ describe('applyCommand · insertClones (pegado múltiple)', () => {
   });
 
   it('si un clon no entra, no queda ninguno (atómico)', () => {
-    // La cabecera está vacía: admite el primer clon y rechaza el segundo.
     const tablix = `<Tablix Name="X"><TablixRowHierarchy><TablixMembers><TablixMember><TablixHeader><Size>2cm</Size><CellContents></CellContents></TablixHeader></TablixMember></TablixMembers></TablixRowHierarchy></Tablix>`;
     const { source, doc, ctx } = open(box('A', 0) + tablix);
     const clone = ctx.index.get('A')!.clone();

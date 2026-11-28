@@ -83,7 +83,6 @@ describe('FormatField', () => {
     expect(editor().value).toBe('#,0.000');
     rerender('#,0.000');
     expect(editor().value).toBe('#,0.000');
-    // Ya sin borrador: el siguiente valor del documento manda.
     rerender('N0');
     expect(editor().value).toBe('N0');
   });

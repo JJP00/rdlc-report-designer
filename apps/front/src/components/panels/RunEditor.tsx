@@ -12,38 +12,24 @@ import { ExpressionEditor, type ExpressionEditorHandle } from './ExpressionEdito
 import { FormatField } from './FormatField';
 
 export interface RunEditorProps {
-  /** Posición 1-based para la etiqueta. */
   position: number;
   run: TextRunDto;
-  /** Id del `<datalist>` compartido con las fuentes disponibles en Business Central. */
   fontListId: string;
   canRemove: boolean;
   canMoveUp: boolean;
   canMoveDown: boolean;
   onValue: (value: string) => void;
-  /** Etiqueta de BC (`<Label>`); vacío = quitarla. */
   onLabel: (label: string) => void;
   onStyle: (patch: StylePatch) => void;
   onToggleKind: () => void;
   onDuplicate: () => void;
   onMove: (delta: number) => void;
   onRemove: () => void;
-  /** Editor del valor, para darle el foco desde fuera (clic en su expresión del textarea). */
   valueRef?: Ref<ExpressionEditorHandle>;
 }
 
-/** Rótulo visible de un grupo de controles del fragmento. */
 const CAPTION = 'text-[11px] text-muted-foreground';
 
-/**
- * Un TextRun del editor de texto: tipo (texto | expresión), etiqueta de BC,
- * valor y su formato (fuente, tamaño, negrita/cursiva/subrayado, color,
- * resaltado y `<Format>`).
- *
- * El valor se edita siempre en Monaco, sea texto o `=expresión`: escribir el
- * `=` no cambia de editor ni pierde el foco. El diálogo solo monta los runs del
- * **párrafo activo** (con 20+ runs montar un editor por cada uno lo bloqueaba).
- */
 export function RunEditor({
   position,
   run,
@@ -74,7 +60,6 @@ export function RunEditor({
           {position}
         </Badge>
 
-        {/* El tipo se ve y se cambia en el mismo control: el pulsado es el vigente. */}
         <div
           role="group"
           aria-label={t('text.run.kindAria', { index: position })}
@@ -162,8 +147,6 @@ export function RunEditor({
       </div>
 
       <div className="mt-2">
-        {/* Cada tecla llega al borrador: el textarea del documento lo refleja
-            al momento, como con el texto. */}
         <ExpressionEditor
           ref={valueRef}
           value={run.value}
@@ -267,7 +250,6 @@ export function RunEditor({
           </div>
         </div>
 
-        {/* Formato (`<Format>`) del run; vacío = heredar del párrafo/item. */}
         <div className="flex min-w-0 flex-col gap-1">
           <span className={CAPTION}>{t('text.run.formatCaption')}</span>
           <FormatField

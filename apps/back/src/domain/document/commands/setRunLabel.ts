@@ -6,13 +6,6 @@ import type { CommandContext, CommandOutcome } from './CommandContext.js';
 
 export type SetRunLabelCommand = Extract<RdlcCommand, { cmd: 'setRunLabel' }>;
 
-/**
- * Etiqueta de diseñador de UN TextRun (`<Label>`: lo que BC/RB pinta en lugar
- * de la expresión). `null` — o cadena vacía — la quita.
- *
- * El `<Label>` es hijo del `<TextRun>` y va **antes** del `<Value>` (orden del
- * XSD): si no existe se inserta delante del `Value`.
- */
 export function applySetRunLabel(
   ctx: CommandContext,
   command: SetRunLabelCommand,
@@ -23,7 +16,6 @@ export function applySetRunLabel(
   const label = command.label ?? '';
   const existing = run.child('Label');
 
-  // Quitar la etiqueta (o un `null` sobre un run que no la tiene: no-op).
   if (label === '') {
     existing?.remove();
     return right({});
@@ -41,7 +33,6 @@ export function applySetRunLabel(
   return right({});
 }
 
-/** El TextRun `[p][r]` del Textbox `id`, si existe. */
 function findRun(ctx: CommandContext, command: SetRunLabelCommand): RdlcNode | undefined {
   const textbox = ctx.index.get(command.id);
   const paragraph = textbox?.child('Paragraphs')?.children('Paragraph')[command.p];

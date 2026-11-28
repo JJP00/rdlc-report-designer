@@ -12,7 +12,6 @@ import { cm, toCm } from '@/lib/projection';
 import type { PageResizeHandle } from './PageResizeLayer';
 import type { RulerMark } from './Ruler';
 
-/** Claves de las etiquetas accesibles de los márgenes (aria-label de los marcadores). */
 const MARGIN_LABEL_KEYS = {
   left: 'canvas.margins.left',
   right: 'canvas.margins.right',
@@ -22,12 +21,6 @@ const MARGIN_LABEL_KEYS = {
 
 type MarginSide = keyof typeof MARGIN_LABEL_KEYS;
 
-/**
- * U10 · márgenes arrastrables desde la regla (estilo Word): resuelve el margen
- * del arrastre (imán de 0,1 cm; Shift lo desactiva; contenido mínimo entre
- * lados opuestos) y construye los marcadores de cada regla. La previsualización
- * la pinta `PageResizeLayer` (línea + etiqueta) a través de su ref.
- */
 export function usePageResize({
   projection,
   onSetPageMargins,
@@ -37,9 +30,7 @@ export function usePageResize({
 }): {
   pageResizeRef: RefObject<PageResizeHandle | null>;
   rulerMarks: (axis: 'x' | 'y') => RulerMark[];
-  /** Mínimos por contenido: el cuerpo no baja de sus items (cm). */
   sectionMinCm: number;
-  /** Mínimos por contenido de cada banda: su alto no baja de sus items (cm). */
   bandMinCm: { header: number; body: number; footer: number };
 } {
   const t = useT();
@@ -47,7 +38,6 @@ export function usePageResize({
   const margins = projection.page.margins;
   const sheetWidthCm = toCm(projection.page.width);
   const sheetHeightCm = toCm(projection.page.height);
-  // El cuerpo nunca queda por debajo de su contenido (ni a la izquierda).
   const sectionMinCm = useMemo(() => sectionContentMinCm(projection.page), [projection]);
   const bandMinCm = useMemo(
     () => ({
@@ -58,7 +48,6 @@ export function usePageResize({
     [projection],
   );
 
-  /** Margen resultante de un arrastre y posición de su frontera. */
   const resolveMargin = useCallback(
     (side: MarginSide, pointerCm: number, shift: boolean): { margin: number; position: number } => {
       const horizontal = side === 'left' || side === 'right';
@@ -89,7 +78,6 @@ export function usePageResize({
     [margins, onSetPageMargins, resolveMargin],
   );
 
-  /** Marcadores de margen de una regla: previsualizan y confirman al soltar. */
   const rulerMarks = useCallback(
     (axis: 'x' | 'y'): RulerMark[] => {
       if (!onSetPageMargins) return [];
@@ -102,8 +90,6 @@ export function usePageResize({
         label: t(MARGIN_LABEL_KEYS[side]),
         onPreview: (value, shift) => {
           const { margin, position } = resolveMargin(side, value, shift);
-          // La etiqueta es solo el tamaño resultante, como en el resto de
-          // previsualizaciones de página.
           pageResizeRef.current?.showMarginPreview(
             horizontal ? 'vertical' : 'horizontal',
             position,

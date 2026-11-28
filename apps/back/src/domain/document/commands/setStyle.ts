@@ -15,7 +15,6 @@ import type { CommandContext, CommandOutcome } from './CommandContext.js';
 
 export type SetStyleCommand = Extract<RdlcCommand, { cmd: 'setStyle' }>;
 
-/** Lados del padding: el contrato usa un objeto anidado (`padding.left`). */
 const PADDING_SIDES = [
   { key: 'top', tag: 'PaddingTop' },
   { key: 'left', tag: 'PaddingLeft' },
@@ -23,7 +22,6 @@ const PADDING_SIDES = [
   { key: 'right', tag: 'PaddingRight' },
 ] as const;
 
-/** Bordes por lado: tag del override en `<Style>` (el genérico es `<Border>`). */
 const BORDER_SIDES = [
   { key: 'top', tag: 'TopBorder' },
   { key: 'left', tag: 'LeftBorder' },
@@ -46,30 +44,14 @@ const SIMPLE_TAGS: Record<string, string> = {
   format: 'Format',
 };
 
-/** Claves del parche soportadas por este comando (el resto se rechaza). */
 const SUPPORTED_KEYS = new Set<string>([
   ...Object.keys(SIMPLE_TAGS),
   'fontSize',
   'padding',
   'border',
-  // `ListStyle` no vive en `<Style>`: es hijo directo de `<Paragraph>`.
   'listStyle',
 ]);
 
-/**
- * Estilo del item (`<Style>` del Textbox/Rectangle/…): fuente, colores,
- * alineación, padding, viñetas… Solo se escriben los campos presentes en el
- * parche.
- *
- * Precedencia RDL: run > párrafo > item. Escribir en el item no basta si un
- * párrafo o un run ya declara esa propiedad (lo sombrea), así que el comando
- * **quita los overrides equivalentes** de los niveles inferiores. Sin eso el
- * cambio se vería en el diseñador pero BC lo ignoraría.
- *
- * `Format` es la excepción: BC lo escribe en los **runs**, no en el item
- * (ver `applyFormat`). `TextAlign` tiene la suya: BC lo escribe **y solo lo lee
- * en los párrafos** — en el `<Style>` del item lo ignora (ver `writeTextAlign`).
- */
 export function applySetStyle(
   ctx: CommandContext,
   command: SetStyleCommand,
@@ -79,14 +61,6 @@ export function applySetStyle(
   return applyStyleToNode(node, command);
 }
 
-/**
- * Aplica el parche directamente sobre un nodo, sin pasar por el índice. Lo usan
- * `setStyle` y `insertItem` (el item nuevo aún no está en el índice, y puede
- * estar sin colgar del árbol: se estila **antes** de insertarlo para que un
- * parche inválido no deje nada a medias).
- *
- * Si el parche trae claves no soportadas se rechaza **antes de tocar nada**.
- */
 export function applyStyleToNode(
   node: RdlcNode,
   command: SetStyleCommand,
@@ -98,18 +72,11 @@ export function applyStyleToNode(
     );
   }
 
-  // `ListStyle` no es una propiedad de `<Style>`: se escribe como hijo directo
-  // de cada `<Paragraph>` (donde lo espera el XSD). `Format` (F1 · formato
-  // numérico) tampoco sigue la vía genérica del item: BC lo escribe en el
-  // `<Style>` de cada run (ver `applyFormat`). `TextAlign` va a los párrafos
-  // (ver `writeTextAlign`). Se separan antes de tocar nada.
   const { listStyle, format, textAlign, ...stylePatch } = command.style as StylePatch & {
     listStyle?: 'None' | 'Bulleted' | 'Numbered' | null;
   };
   const runs = textRuns(node);
 
-  // El `<Style>` del item solo se crea si algo lo necesita: un `format` que va
-  // a los runs, o quitar lo que no existe, no debe dejar un `<Style />` vacío.
   let style = node.child('Style');
   if (writesSomething(stylePatch) && !style) style = childOrCreate(node, 'Style');
 
@@ -118,7 +85,6 @@ export function applyStyleToNode(
 
   if (textAlign !== undefined) {
     writeTextAlign(node, textAlign);
-    // El fallback sin párrafos pudo crear el `<Style>` del item.
     style ??= node.child('Style');
   }
 
@@ -126,39 +92,28 @@ export function applyStyleToNode(
 
   if (format !== undefined) {
     if (format === null || format === '') {
-      // «General»: quitar el tag de los runs no basta si un párrafo o el item
-      // lo declaran (run > párrafo > item): se limpian los tres niveles.
       clearFormat(node);
     } else {
       applyFormat(node, runs, format, style);
-      // `applyFormat` crea el `<Style>` del item en el fallback sin runs.
       style ??= node.child('Style');
     }
   }
 
-  // Con overrides, `ListStyle`, `TextAlign` o `format` tocados el front
-  // necesita la proyección nueva (párrafos y runs no viajan en `applied`).
   const needsSnapshot =
     synced || listStyle !== undefined || format !== undefined || textAlign !== undefined;
 
   return right({
-    // El item no se toca cuando el formato va a los runs: `applied` no puede
-    // expresar el resultado, pero el front refresca la proyección.
     applied: [{ id: command.id, values: style ? { style: readStyle(style) } : {} }],
     ...(needsSnapshot ? { snapshotOut: true } : {}),
   });
 }
 
-/* --------------------------- escritura ---------------------------------- */
-
-/** true si el parche escribe algún valor (no son solo `null`, a cualquier nivel). */
 function writesSomething(value: unknown): boolean {
   if (value === null || value === undefined) return false;
   if (typeof value !== 'object') return true;
   return Object.values(value).some(writesSomething);
 }
 
-/** Aplica un parche a un `<Style>`: escribe los valores y quita los `null`. */
 export function writeStylePatch(style: RdlcNode, patch: StylePatch): void {
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
@@ -192,13 +147,6 @@ function removeTag(parent: RdlcNode, tag: string): void {
   parent.child(tag)?.remove();
 }
 
-/**
- * Bordes: `null` quita toda la declaración (genérico + lados); un lado a
- * `null` quita su override (el genérico vuelve a aplicar). El parche de un lado
- * escribe `Style` (obligatorio en el contrato) y, **si vienen**, `Color`/
- * `Width`; lo no enviado no se toca: cambiar solo el estilo no borra el grosor
- * del corpus.
- */
 function writeBorderPatch(style: RdlcNode, patch: BorderSidesPatch | null): void {
   if (patch === null) {
     for (const tag of ['Border', 'TopBorder', 'BottomBorder', 'LeftBorder', 'RightBorder']) {
@@ -224,26 +172,12 @@ function writeBorderPatch(style: RdlcNode, patch: BorderSidesPatch | null): void
   }
 }
 
-/** Contenido de un borde (`Style` obligatorio; `Color`/`Width` opcionales). */
 function writeBorderSide(node: RdlcNode, side: BorderSide): void {
   writeTag(node, 'Style', side.style);
   if (side.color !== undefined) writeTag(node, 'Color', side.color);
   if (side.width !== undefined) writeTag(node, 'Width', formatLength(side.width));
 }
 
-/* --------------------- overrides de párrafos y runs --------------------- */
-
-/**
- * Impide que los niveles inferiores sombreen el estilo del item: si un párrafo
- * o un run ya declara una de las propiedades del parche, se **reescribe con el
- * mismo valor** que el item.
- *
- * Se reescribe en el sitio (no se quita): conserva la indentación, y el
- * override redundante que queda en el XML es inofensivo (BC renderiza el mismo
- * valor y el siguiente `setStyle` lo vuelve a sincronizar).
- *
- * Devuelve `true` si ha tocado algo.
- */
 function syncShadowingStyles(item: RdlcNode, patch: StylePatch): boolean {
   const tags = shadowedTags(patch);
   if (tags.length === 0) return false;
@@ -253,7 +187,6 @@ function syncShadowingStyles(item: RdlcNode, patch: StylePatch): boolean {
 
   let changed = false;
 
-  // Párrafos: se reescriben los overrides existentes de los tags del parche.
   for (const tag of tags) {
     const value = itemStyle.child(tag)?.text();
     if (value === undefined) continue;
@@ -262,12 +195,6 @@ function syncShadowingStyles(item: RdlcNode, patch: StylePatch): boolean {
     }
   }
 
-  // Runs: los tags del parche se escriben/crean; además se materializan los
-  // tags de texto que el item declara y el run hereda. RDL los hereda
-  // (run > párrafo > item), pero BC los escribe en el run y RB los resuelve
-  // ahí: sin esto, un textbox con la fuente solo en el item se ve a Arial 10.
-  // Solo se rellenan los que falten, con el valor **efectivo** del párrafo, así
-  // que lo que declara el run (formato mixto) no se toca.
   const patched = new Set(tags);
   for (const paragraph of item.child('Paragraphs')?.children('Paragraph') ?? []) {
     const paragraphStyle = paragraph.child('Style');
@@ -292,7 +219,6 @@ function syncShadowingStyles(item: RdlcNode, patch: StylePatch): boolean {
   return changed;
 }
 
-/** Tags a limpiar en los niveles inferiores: solo las claves con valor. */
 function shadowedTags(patch: StylePatch): string[] {
   const tags = new Set<string>();
 
@@ -313,17 +239,6 @@ function shadowedTags(patch: StylePatch): string[] {
   return [...tags];
 }
 
-/**
- * Tags de texto que BC escribe en el **run** (y RB resuelve ahí, no en el
- * `<Style>` del item): un textbox con la fuente solo en el item se ve a Arial
- * 10 en Report Builder. Se replican en cada run al aplicar el estilo.
- *
- * `Format` **no** está aquí a propósito (aunque BC también lo escriba en el
- * run): este conjunto materializa en los runs lo que el item declara con
- * **cualquier** parche, y un cambio de fuente no debe copiar ni pisar el
- * formato (ni al revés: el item no declara `Format`, así que no hay nada que
- * materializar). El formato tiene reglas propias (`applyFormat`).
- */
 const RUN_TEXT_TAGS = new Set([
   'FontFamily',
   'FontSize',
@@ -333,7 +248,6 @@ const RUN_TEXT_TAGS = new Set([
   'Color',
 ]);
 
-/** `<Style>` de los párrafos del textbox. */
 function paragraphStyles(item: RdlcNode): RdlcNode[] {
   const styles: RdlcNode[] = [];
   for (const paragraph of item.child('Paragraphs')?.children('Paragraph') ?? []) {
@@ -343,7 +257,6 @@ function paragraphStyles(item: RdlcNode): RdlcNode[] {
   return styles;
 }
 
-/** Reescribe el tag si existe (no crea); `true` si lo ha cambiado. */
 function rewriteTag(style: RdlcNode, tag: string, value: string): boolean {
   const child = style.child(tag);
   if (!child || child.text() === value) return false;
@@ -351,14 +264,12 @@ function rewriteTag(style: RdlcNode, tag: string, value: string): boolean {
   return true;
 }
 
-/** Escribe el tag creándolo si falta; `true` si ha cambiado algo. */
 function writeTag(style: RdlcNode, tag: string, value: string): boolean {
   if (style.child(tag)) return rewriteTag(style, tag, value);
   insertCanonical(style, tag, style.createElement(tag, value));
   return true;
 }
 
-/** `<Style>` del nodo (run o párrafo), creándolo si falta. */
 function ensureStyle(parent: RdlcNode): RdlcNode {
   const existing = parent.child('Style');
   if (existing) return existing;
@@ -367,20 +278,6 @@ function ensureStyle(parent: RdlcNode): RdlcNode {
   return style;
 }
 
-/* -------------------------------- Format --------------------------------- */
-
-/**
- * `Format` (F1 · formato numérico/de fecha). BC lo escribe en el `<Style>` de
- * **cada `TextRun`**, no en el del item: RDL resuelve run > párrafo > item, así
- * que un formato escrito solo en el item quedaría sombreado por el run y BC lo
- * ignoraría (lo mismo que ya pasó con la fuente). Se escribe en todos los runs
- * con el valor tal cual (expresión incluida: aquí no se evalúa ni se valida
- * sintaxis .NET). El item se queda intacto.
- *
- * Un item **sin runs** (Rectangle, textbox vacío…) no tiene nivel inferior al
- * que escribir: el valor cae al `<Style>` del item para no perderlo en
- * silencio. Es el único caso en que `format` toca el item.
- */
 function applyFormat(
   item: RdlcNode,
   runs: RdlcNode[],
@@ -395,12 +292,6 @@ function applyFormat(
   for (const run of runs) writeTag(ensureStyle(run), 'Format', value);
 }
 
-/**
- * «General»: quita `<Format>` de los **tres** niveles (runs, párrafos e item).
- * Quitarlo solo de los runs no bastaría: un párrafo o el propio item que
- * declaren el tag lo heredarían los runs sin formato y la retirada no surtiría
- * efecto.
- */
 function clearFormat(item: RdlcNode): void {
   const itemStyle = item.child('Style');
   for (const style of [...(itemStyle ? [itemStyle] : []), ...paragraphAndRunStyles(item)]) {
@@ -408,7 +299,6 @@ function clearFormat(item: RdlcNode): void {
   }
 }
 
-/** Todos los `TextRun` del item (de todos sus párrafos, en orden). */
 function textRuns(item: RdlcNode): RdlcNode[] {
   const runs: RdlcNode[] = [];
   for (const paragraph of item.child('Paragraphs')?.children('Paragraph') ?? []) {
@@ -417,9 +307,6 @@ function textRuns(item: RdlcNode): RdlcNode[] {
   return runs;
 }
 
-/* ------------------------------ ListStyle -------------------------------- */
-
-/** `<Style>` de los párrafos del textbox y de sus runs (limpieza de legados). */
 function paragraphAndRunStyles(item: RdlcNode): RdlcNode[] {
   const styles: RdlcNode[] = [];
   for (const paragraph of item.child('Paragraphs')?.children('Paragraph') ?? []) {
@@ -433,13 +320,6 @@ function paragraphAndRunStyles(item: RdlcNode): RdlcNode[] {
   return styles;
 }
 
-/**
- * `ListStyle` de los párrafos (RDL 2016): es un **hijo directo de
- * `<Paragraph>`**, no una propiedad de `<Style>`. Un `null` quita la lista de
- * todos los párrafos. De paso limpia los `<ListStyle>` que una versión anterior
- * escribía dentro de un `<Style>`: no existen en el XSD y bloqueaban el
- * guardado (`RB`: «índice fuera de intervalo» / validación fallida).
- */
 function writeListStyle(item: RdlcNode, value: 'None' | 'Bulleted' | 'Numbered' | null): void {
   const itemStyle = item.child('Style');
   for (const style of [...(itemStyle ? [itemStyle] : []), ...paragraphAndRunStyles(item)]) {
@@ -452,23 +332,6 @@ function writeListStyle(item: RdlcNode, value: 'None' | 'Bulleted' | 'Numbered' 
   }
 }
 
-/* ------------------------------ TextAlign -------------------------------- */
-
-/**
- * `TextAlign` de un textbox: BC lo escribe **solo en el `<Style>` de cada
- * `<Paragraph>`** y solo lo lee ahí — un `<TextAlign>` en el `<Style>` del item
- * lo ignora al renderizar (verificado con `CartaCMR.rdlc`: `TextBoxPrueba` solo
- * lo tenía en el item y no se alineaba). El comando lo escribe en **todos** los
- * párrafos, creando su `<Style>` si falta.
- *
- * Si el item ya declara `<TextAlign>` (legado del editor anterior, que escribía
- * en el item) se **sincroniza** al mismo valor — no se crea si no está, para no
- * ensuciar los ficheros de BC. `null` lo quita de los tres sitios: dejar un
- * override en el item lo resucitaría en el diseñador sin que BC lo pinte.
- *
- * Un item sin párrafos (Rectangle, textbox vacío…) cae al `<Style>` del item
- * para no perderlo en silencio, como el formato sin runs.
- */
 function writeTextAlign(item: RdlcNode, value: NonNullable<StyleDto['textAlign']> | null): void {
   const paragraphs = item.child('Paragraphs')?.children('Paragraph') ?? [];
   if (paragraphs.length === 0) {
@@ -482,17 +345,12 @@ function writeTextAlign(item: RdlcNode, value: NonNullable<StyleDto['textAlign']
     else writeTag(ensureStyle(paragraph), 'TextAlign', value);
   }
 
-  // Legado: `<TextAlign>` en el item → se sincroniza con el de los párrafos
-  // (que es el que BC lee). Si el item no lo declara, no se crea.
   const itemStyle = item.child('Style');
   if (!itemStyle?.child('TextAlign')) return;
   if (value === null) removeTag(itemStyle, 'TextAlign');
   else writeTag(itemStyle, 'TextAlign', value);
 }
 
-/* --------------------------- lectura ------------------------------------ */
-
-/** Estilo completo del `<Style>` (lo que el front refleja tras el comando). */
 export function readStyle(style: RdlcNode): Record<string, unknown> {
   const result: Record<string, unknown> = {};
 
@@ -517,11 +375,6 @@ export function readStyle(style: RdlcNode): Record<string, unknown> {
   return result;
 }
 
-/**
- * Bordes **resueltos por lado**: gana el override (`TopBorder`…) y, en su
- * defecto, el genérico (`Border`), fusión **propiedad a propiedad** (BC escribe
- * `<Border><Style>Solid</Style></Border>` + `<TopBorder><Width>1pt</Width></TopBorder>`).
- */
 export function readBorder(style: RdlcNode): BorderSides | undefined {
   const generic = style.child('Border');
   const border: BorderSides = {};
@@ -549,6 +402,5 @@ export function readBorder(style: RdlcNode): BorderSides | undefined {
   return any ? border : undefined;
 }
 
-/** Reexport para tests: longitud formateada tal cual se escribe en el XML. */
 export const formatStyleLength = formatLength;
 export const parseStyleLength = parseLength;

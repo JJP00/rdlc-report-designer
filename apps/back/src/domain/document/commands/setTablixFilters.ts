@@ -8,11 +8,6 @@ import { detach } from './nodeChanges.js';
 
 export type SetTablixFiltersCommand = Extract<RdlcCommand, { cmd: 'setTablixFilters' }>;
 
-/**
- * Reemplaza los filtros del Tablix (`Filters > Filter`). El bloque entero se
- * reconstruye en orden canónico, en el índice que ocupaba.
- * Una lista vacía quita el bloque.
- */
 export function applySetTablixFilters(
   ctx: CommandContext,
   command: SetTablixFiltersCommand,
@@ -28,7 +23,6 @@ export function applySetTablixFilters(
     if (expression === '' || expression === '=') {
       return left(CommandRejectedError.of('filterExpressionEmpty'));
     }
-    // El XSD exige al menos un `FilterValue` dentro de `FilterValues`.
     if (filter.values.length === 0) {
       return left(CommandRejectedError.of('filterValuesEmpty'));
     }
@@ -47,7 +41,6 @@ export function applySetTablixFilters(
   return right({ snapshotOut: true });
 }
 
-/** Subárbol `<Filters>` canónico desde la lista del contrato. */
 function buildFilters(tablix: RdlcNode, filters: TablixFilterDto[]): RdlcNode {
   const container = tablix.createElement('Filters');
   for (const filter of filters) {

@@ -30,7 +30,6 @@ describe('paintColor', () => {
 });
 
 describe('toHexColor', () => {
-  /** Canvas que normaliza como el navegador; lo desconocido se ignora. */
   function stubCanvas(table: Record<string, string>, context = true) {
     let fill = '';
     const getContext = vi.fn(() =>
@@ -106,10 +105,8 @@ describe('contrastColor', () => {
   it.each([
     ['#000000', '#ffffff'],
     ['#ffffff', DARK],
-    // La frontera de luminancia (0,179) cae entre estos dos grises.
     ['#757575', '#ffffff'],
     ['#767676', DARK],
-    // Cada canal pesa distinto.
     ['#ff0000', DARK],
     ['#0000ff', '#ffffff'],
     ['#00ff00', DARK],

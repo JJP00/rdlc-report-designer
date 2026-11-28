@@ -12,12 +12,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * Bandas y ancho de sección sobre informes mínimos: el ajuste al contenido en
- * cada banda, lo que se crea cuando falta, los no-op y los rechazos. El corpus
- * real se cubre en `page-regions.spec.ts`.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -56,7 +50,6 @@ function run(ctx: CommandContext, command: RdlcCommand): AppliedCommand {
   return applied.value;
 }
 
-/** Aplica, comprueba el XML y el XSD, y que el undo deja los bytes de partida. */
 function expectRoundTrip(xml: string, command: RdlcCommand, expected: string): void {
   const { ctx, doc } = open(xml);
   const outcome = run(ctx, command);
@@ -113,7 +106,6 @@ describe('setSectionWidth · ajuste al contenido', () => {
   });
 
   it('una sección sin <Body> tampoco tiene contenido que lo limite', () => {
-    // (Sin `Body` el informe no valida el XSD: es el caso defensivo.)
     const { ctx, doc } = open(section('<Width>15cm</Width>'));
 
     run(ctx, { cmd: 'setSectionWidth', width: cm(3) });
@@ -130,7 +122,6 @@ describe('setSectionWidth · ajuste al contenido', () => {
   });
 
   it('si la sección no declara Width, lo crea en su sitio y el undo lo quita', () => {
-    // (Sin `Width` el informe no valida el XSD: es el caso defensivo.)
     const xml = section(`${BODY}<Page />`);
     const { ctx, doc } = open(xml);
 
@@ -197,8 +188,6 @@ describe('setRegionHeight · ajuste al contenido y creación', () => {
     expect(adapter.serialize(doc)).toBe(xml);
   });
 
-  // Regresión (antes del arreglo): si además falta `<Page>`, el inverso solo quita la banda y deja un
-  // `<Page>` vacío (lo que BUG-14 corrigió en `setRegionPresent`).
   it('crear la banda en un informe sin <Page>: el undo quita también el <Page>', () => {
     const xml = section(`${BODY}<Width>15cm</Width>`);
     const { ctx, doc } = open(xml);

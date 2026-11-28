@@ -1,14 +1,4 @@
-/**
- * Tablix: estructura, grupos, filtros y jerarquía
- * (barrido i18n: módulo «panels-tablix»).
- *
- * Se quedan **sin traducir** (mismo valor en EN y ES, por eso viven aquí y no
- * en el código): la jerga del XSD `Group on`/`And on`, la marca de total interno
- * (`before`/`after`) y el ejemplo de expresión `Sum(…, "Grupo")` de la nota del
- * nombre. Las teclas y los nombres de item van como parámetros.
- */
 export const tablix = {
-  /** Acción de los diálogos del módulo («Aplicar» cambia en Group y Filters). */
   apply: 'Apply',
   applyHint: 'Apply (Ctrl+Enter)',
   add: 'Add',
@@ -16,7 +6,6 @@ export const tablix = {
   structure: {
     aria: 'Tablix structure',
     title: 'Structure',
-    /** «2 rows × 6 columns»; plurales reales para 1 fila / 1 columna. */
     summary:
       '{rows, plural, one {# row} other {# rows}} × {columns, plural, one {# column} other {# columns}}',
     filtersHint: 'Tablix filters (Filters > Filter)',
@@ -62,7 +51,6 @@ export const tablix = {
     addNextHint: 'Add the next column to this group',
   },
 
-  /** Fragmentos de la fila/columna/grupo: otras superficies los interpolan. */
   member: {
     row: 'row {index}',
     column: 'column {index}',
@@ -79,7 +67,6 @@ export const tablix = {
     removeLeafHint: 'Remove the group (the row stays as a static row)',
   },
 
-  /** Total de un grupo: el valor (`before`/`after`) es interno, no se traduce. */
   total: {
     before: 'Total (before)',
     after: 'Total (after)',
@@ -95,10 +82,8 @@ export const tablix = {
     tabSorting: 'Sorting',
     tabVisibility: 'Visibility',
     name: 'Name',
-    /** Barrido de microcopy (Trim): la advertencia se queda, el relleno no. */
     nameNote: 'Unique in the report. Renaming the group does not rewrite scope expressions.',
     expressions: 'Group expressions',
-    /** Barrido (Keep): «Group on»/«And on» son jerga del XML. */
     expressionsNote:
       'The first one is "Group on"; the following ones narrow the group further ("And on").',
     groupOn: 'Group on',
@@ -114,7 +99,6 @@ export const tablix = {
     breakStart: 'Also at the start of the group',
     breakEnd: 'Also at the end of the group',
     sortColumns: 'Sort columns',
-    /** Barrido (Keep): un hecho, una línea. */
     noSorting: 'No sorting: the group keeps the dataset order.',
     sortBy: 'Sort by',
     thenBy: 'Then by',
@@ -154,7 +138,6 @@ export const tablix = {
     operator: 'Filter operator {index}',
     values: 'Filter values {index}',
     add: 'Add filter',
-    /** Operadores de `Filters > Filter`: los términos entre paréntesis del ES. */
     operators: {
       equal: 'Equal to',
       notEqual: 'Not equal to',
@@ -184,7 +167,6 @@ export const tablix = {
     expandNode: 'Expand {label}',
     collapseNode: 'Collapse {label}',
     noResults: 'No results.',
-    /** Raíz del breadcrumb y bandas del informe (`Encabezado`/`Cuerpo`/`Pie`). */
     report: 'Report',
     regionHeader: 'Header',
     regionBody: 'Body',

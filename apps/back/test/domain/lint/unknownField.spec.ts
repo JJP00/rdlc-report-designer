@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { lintUnknownFields } from '../../../src/domain/lint/rules/unknownField.js';
 import { bodySection, dataSet, rawReport, reportRoot, textbox } from './support.js';
 
-/**
- * Regla `unknownField`: `Fields!X` con `X` que no es campo de ningún DataSet.
- */
-
 const DATASETS = dataSet('DataSet_Result', ['No', 'Amount']);
 
 describe('lintUnknownFields', () => {

@@ -9,12 +9,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * `setVisibility`: escribe `<Visibility><Hidden>` (literal o expresión) y
- * `null` lo quita. El `Hidden` va antes de un `ToggleItem` (orden del XSD) y el
- * undo es byte-exacto.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -83,7 +77,6 @@ describe('F1 · setVisibility', () => {
     if (!literal.isRight()) return;
     expect(hiddenNode(index.get('BTC_PickUpGroupKeyCtx'))?.text()).toBe('false');
 
-    // Una expresión se escribe tal cual.
     const expression = applyCommand(
       { root: doc.root, index },
       { cmd: 'setVisibility', id: 'BTC_PickUpGroupKeyCtx', hidden: '=Fields!X.Value = "S"' },
@@ -93,7 +86,6 @@ describe('F1 · setVisibility', () => {
     expect(hiddenNode(index.get('BTC_PickUpGroupKeyCtx'))?.text()).toBe('=Fields!X.Value = "S"');
     expectValid(doc);
 
-    // Deshacer en orden inverso al de aplicación.
     const undoExpression = undoAll({ root: doc.root, index }, expression.value);
     expect(undoExpression.isRight()).toBe(true);
     expect(hiddenNode(index.get('BTC_PickUpGroupKeyCtx'))?.text()).toBe('false');
@@ -199,7 +191,6 @@ describe('F1 · setVisibility con ToggleItem', () => {
     expect(visibility?.children().map((child) => child.tagName)).toEqual(['Hidden', 'ToggleItem']);
     expectValid(doc);
 
-    // Quitar con null respeta el ToggleItem: sigue habiendo Visibility.
     const cleared = applyCommand(
       { root: doc.root, index },
       { cmd: 'setVisibility', id: 'T', hidden: null },
@@ -210,7 +201,6 @@ describe('F1 · setVisibility con ToggleItem', () => {
     expect(index.get('T')?.child('Visibility')?.child('ToggleItem')?.text()).toBe('Toggle');
     expectValid(doc);
 
-    // Deshacer en orden inverso: vuelve el Hidden y luego todo el XML.
     const undoClear = undoAll({ root: doc.root, index }, cleared.value);
     expect(undoClear.isRight()).toBe(true);
     expect(hiddenNode(index.get('T'))?.text()).toBe('=Fields!X.Value > 3');

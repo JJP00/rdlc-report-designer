@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { computeDragEnd } from './drag';
 
-/** 96 ppp: 1 cm = 37.795 px (mismo factor que el lienzo). */
 const PX_PER_CM = 96 / 2.54;
 
 describe('lib/drag · fin de arrastre', () => {
   it('un elemento anidado sigue al ratón (no se fuerza a 0,0)', () => {
-    // Caso del bug: textbox que ocupa casi todo su rectángulo, dentro de otro.
     const result = computeDragEnd({
       x: 4 * PX_PER_CM,
       y: 2 * PX_PER_CM,
       itemSize: { width: 7.4 * PX_PER_CM, height: 0.5 * PX_PER_CM },
-      bounds: undefined, // anidado: sin límite de contenedor
+      bounds: undefined,
       snap: true,
       pxPerCm: PX_PER_CM,
       snapCm: 0.1,
@@ -27,7 +25,7 @@ describe('lib/drag · fin de arrastre', () => {
       x: 0.5 * PX_PER_CM,
       y: 0.7 * PX_PER_CM,
       itemSize: size,
-      bounds: size, // región exactamente del tamaño del item
+      bounds: size,
       snap: false,
       pxPerCm: PX_PER_CM,
       snapCm: 0.1,

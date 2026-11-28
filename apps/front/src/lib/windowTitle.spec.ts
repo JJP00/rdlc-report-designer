@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatWindowTitle } from './windowTitle';
 
-/** Título de ventana/pestaña: informe abierto, marca de cambios y app (BUG-59). */
 describe('formatWindowTitle', () => {
   it('sin fichero muestra solo el nombre de la aplicación', () => {
     expect(formatWindowTitle(null, false)).toBe('RDLC Report Designer');

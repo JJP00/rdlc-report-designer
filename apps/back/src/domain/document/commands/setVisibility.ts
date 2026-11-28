@@ -7,19 +7,6 @@ import type { CommandContext, CommandOutcome } from './CommandContext.js';
 
 export type SetVisibilityCommand = Extract<RdlcCommand, { cmd: 'setVisibility' }>;
 
-/**
- * Visibilidad del item (`<Visibility><Hidden>`):
- * - `true`/`false`: literal.
- * - expresión (`=IIF(...)`): tal cual (en diseño no se evalúa, como en RB).
- * - `null`: quita el `Hidden`; si el `Visibility` se queda vacío, se quita
- *   también el bloque (así el fichero no acumula nodos muertos).
- *
- * El `Hidden` debe ir **antes** de un `ToggleItem` (orden del XSD).
- *
- * Las filas/columnas/grupos de un Tablix usan el mismo esquema sobre
- * `TablixMember` (`setMemberVisibility`), así que la escritura y el borrado
- * viven aquí y se comparten.
- */
 export function applySetVisibility(
   ctx: CommandContext,
   command: SetVisibilityCommand,
@@ -41,7 +28,6 @@ export function applySetVisibility(
   });
 }
 
-/** Normaliza el valor del contrato a texto RDL; una expresión vacía se rechaza. */
 export function visibilityValue(hidden: boolean | string): Either<DomainError, string> {
   const value = typeof hidden === 'boolean' ? String(hidden) : hidden;
   if (value.trim() === '') {
@@ -50,7 +36,6 @@ export function visibilityValue(hidden: boolean | string): Either<DomainError, s
   return right(value);
 }
 
-/** Escribe/actualiza `<Visibility><Hidden>` (creando lo que falte). */
 export function writeHidden(node: RdlcNode, value: string): void {
   const visibility = childOrCreate(node, 'Visibility');
   const hidden = visibility.child('Hidden');
@@ -66,7 +51,6 @@ export function writeHidden(node: RdlcNode, value: string): void {
   else visibility.appendChild(created);
 }
 
-/** Quita la visibilidad declarada (solo el `Hidden`, o el bloque si queda vacío). */
 export function clearHidden(node: RdlcNode): void {
   const visibility = node.child('Visibility');
   const hidden = visibility?.child('Hidden');

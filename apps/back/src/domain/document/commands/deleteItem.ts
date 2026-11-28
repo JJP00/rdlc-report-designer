@@ -6,7 +6,6 @@ import { pruneEmptyReportItems } from './nodeChanges.js';
 
 export type DeleteItemCommand = Extract<RdlcCommand, { cmd: 'deleteItem' }>;
 
-/** Elimina el elemento. */
 export function applyDeleteItem(
   ctx: CommandContext,
   command: DeleteItemCommand,

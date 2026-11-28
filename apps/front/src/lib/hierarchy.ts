@@ -2,24 +2,6 @@ import type { ItemDto, ProjectionDto } from '@rdlc-designer/contracts';
 import { createTranslator, type CatalogKey, type Translator } from '@rdlc-designer/i18n';
 import { tablixLayout } from './tablix';
 
-/**
- * Jerarquía del informe (U4): la ruta de contenedores de un elemento (para el
- * breadcrumb) y el árbol completo de items (para el panel de Jerarquía).
- *
- * Es lógica pura sobre la proyección: ni DOM ni estado. Las celdas de un Tablix
- * entran en el árbol como nodos («Celda 2,1») para poder navegar a su
- * contenido, igual que hace el panel de Estructura con la rejilla.
- *
- * Las etiquetas visibles (regiones, celdas, raíz) salen del catálogo: el `t`
- * entra por parámetro, como en `pageResize` y `canvasA11y`.
- */
-
-/**
- * Traductor por defecto de los llamantes que aún no pasan `t` (el breadcrumb
- * del módulo toolbar, que ya tiene el hook preparado): cae al catálogo **ES**
- * para no cambiar ni un byte de lo que había hardcodeado. Es un puente
- * temporal; cuando todo consumidor pase el `t` de `useT()`, se borra.
- */
 const fallbackT: Translator['t'] = createTranslator('es').t;
 
 export type HierarchyTarget =
@@ -27,7 +9,6 @@ export type HierarchyTarget =
 
 export interface BreadcrumbEntry {
   label: string;
-  /** Sin destino = solo contexto («Informe», «Cuerpo»). */
   target?: HierarchyTarget;
 }
 
@@ -66,7 +47,6 @@ function itemEntry(item: ItemDto): BreadcrumbEntry {
   return { label: item.id, target: { kind: 'item', id: item.id } };
 }
 
-/** Hijos de un item si su variante los tiene (rectángulos). */
 function childItems(item: ItemDto): ItemDto[] {
   return 'children' in item && Array.isArray(item.children) ? item.children : [];
 }
@@ -83,7 +63,6 @@ function cellEntry(
   };
 }
 
-/** Ruta dentro de una lista (sin incluir la región): contenedores hasta `id`. */
 function pathInItems(
   items: ItemDto[],
   id: string,
@@ -96,9 +75,6 @@ function pathInItems(
     if (inChildren) return [itemEntry(item), ...inChildren];
 
     if (item.kind === 'tablix') {
-      // Las cajas del layout dan la **columna de rejilla** de cada ancla: con
-      // celdas fusionadas el índice del array no coincide (los rellenos no se
-      // proyectan) y la celda del breadcrumb saldría mal.
       for (const box of tablixLayout(item).cells) {
         const content = box.content;
         if (!content) continue;
@@ -115,7 +91,6 @@ function pathInItems(
   return undefined;
 }
 
-/** Ruta de un Tablix + su celda (para la selección de celda). */
 function pathToCell(
   items: ItemDto[],
   cell: { id: string; row: number; col: number },
@@ -131,12 +106,6 @@ function pathToCell(
   return undefined;
 }
 
-/**
- * Migas de pan de la selección: `Informe › Cuerpo › Tablix2 › Celda 2,1 › Textbox`.
- * Con la selección vacía devuelve solo la raíz.
- *
- * `t` es opcional solo para llamantes que todavía no lo pasan (ver `fallbackT`).
- */
 export function breadcrumbEntries(
   projection: ProjectionDto,
   selection: HierarchySelection,
@@ -155,13 +124,9 @@ export function breadcrumbEntries(
   return [root];
 }
 
-/* --------------------------------- árbol --------------------------------- */
-
 function itemNode(item: ItemDto, t: Translator['t']): HierarchyNode {
   const children: HierarchyNode[] = childItems(item).map((child) => itemNode(child, t));
   if (item.kind === 'tablix') {
-    // Una entrada por celda **ancla** (rejilla), no por índice del array: en las
-    // filas con fusiones el índice y la columna difieren.
     for (const box of tablixLayout(item).cells) {
       children.push({
         key: `${item.id}-${box.row}-${box.col}`,
@@ -181,7 +146,6 @@ function itemNode(item: ItemDto, t: Translator['t']): HierarchyNode {
   };
 }
 
-/** Árbol del informe: regiones → items → (celdas de Tablix) → contenido. */
 export function hierarchyTree(
   projection: ProjectionDto,
   t: Translator['t'] = fallbackT,
@@ -194,11 +158,6 @@ export function hierarchyTree(
   }));
 }
 
-/**
- * Filtro del panel de Jerarquía: conserva los nodos que coinciden (con todo su
- * subárbol, para poder ver las celdas de un Tablix encontrado) y los
- * **ancestros** de los que contienen coincidencias. Sin consulta, el árbol tal cual.
- */
 export function searchHierarchy(nodes: HierarchyNode[], query: string): HierarchyNode[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return nodes;

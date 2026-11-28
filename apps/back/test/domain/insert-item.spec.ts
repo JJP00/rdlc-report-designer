@@ -10,12 +10,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { appliedOf, undoAll } from './command-test-utils.js';
 
-/**
- * `insertItem` sobre un informe mínimo: el XML exacto de cada tipo de item, los
- * nombres libres, la normalización de la posición según el destino y los
- * rechazos. El corpus real se cubre en `item-commands.spec.ts`.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -29,7 +23,6 @@ const cm = (value: number): { value: number; unit: 'cm' } => ({ value, unit: 'cm
 const textbox = (name: string): string =>
   `<Textbox Name="${name}"><Paragraphs><Paragraph><TextRuns><TextRun><Value>${name}</Value></TextRun></TextRuns></Paragraph></Paragraphs></Textbox>`;
 
-/** Cuerpo 15 × 5 cm, encabezado de 2 cm y pie de 1 cm, cada banda con un item. */
 function report(bodyItems = textbox('Existente'), extra = ''): string {
   return (
     '<?xml version="1.0" encoding="utf-8"?><Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">' +
@@ -61,7 +54,6 @@ function insert(
   return applyCommand(ctx, { cmd: 'insertItem', scope, index, item });
 }
 
-/** XML del elemento `<tag Name="name">…</tag>` completo. */
 function elementXml(output: string, tag: string, name: string): string {
   const start = output.indexOf(`<${tag} Name="${name}"`);
   const end = output.indexOf(`</${tag}>`, start);
@@ -99,7 +91,6 @@ describe('insertItem · XML de cada tipo', () => {
     },
   );
 
-  // `Image` exige `Value` para el XSD: se rellena después con `setImageOptions`.
   it.each(['textbox', 'rectangle', 'line'] as const)('%s recién insertado valida XSD', (kind) => {
     const { ctx, doc } = open();
     expect(xsdProblems(adapter.serialize(doc))).toEqual([]);
@@ -151,7 +142,6 @@ describe('insertItem · Tablix nuevo', () => {
   });
 
   it('las seis celdas nacen con textboxes vacíos y con nombres que saltan los usados', () => {
-    // `textbox2` ya existe: ni siquiera con otra caja se puede repetir.
     const { ctx, doc } = open(report(textbox('textbox2')));
 
     expect(insert(ctx, { kind: 'tablix', ...GEOMETRY }).isRight()).toBe(true);
@@ -280,7 +270,6 @@ describe('insertItem · cabecera y esquina admiten un solo item', () => {
     expect(adapter.serialize(doc)).toBe(xml);
   });
 
-  // `ColSpan`, `RowSpan` (y el `Height` que también se ignora) no son report items.
   it.each(SCOPES)('%s sin report items cuenta como vacía', (_name, scope) => {
     const { ctx } = open(
       tablixWith('<ColSpan>1</ColSpan><RowSpan>1</RowSpan><Height>1cm</Height>'),
@@ -323,8 +312,6 @@ describe('insertItem · estilo', () => {
 });
 
 describe('insertItem · reparto de la rejilla de un Tablix nuevo', () => {
-  // Regresión: se acumulaba el reparto sin redondear y las tres columnas de una
-  // tabla de 10cm sumaban 9.999999cm.
   it('las columnas suman exactamente el ancho pedido', () => {
     const { ctx } = open(report(textbox('Existente')));
 
@@ -343,7 +330,6 @@ describe('insertItem · reparto de la rejilla de un Tablix nuevo', () => {
 
 describe('insertItem · celda sin caja y eco del estilo', () => {
   it('en una celda cuya rejilla no da una caja, las coordenadas siguen siendo locales', () => {
-    // Sin el alto de la fila no hay caja: se respeta lo pedido, sin ajustar al cuerpo.
     const { ctx } = open(
       report(
         '<Tablix Name="T"><TablixBody><TablixColumns><TablixColumn><Width>3cm</Width></TablixColumn></TablixColumns><TablixRows><TablixRow><TablixCells><TablixCell /></TablixCells></TablixRow></TablixRows></TablixBody></Tablix>',
@@ -377,9 +363,6 @@ describe('insertItem · destino sin ReportItems', () => {
     `${textbox('Existente')}<Rectangle Name="Box"><Height>2cm</Height></Rectangle>`,
   );
 
-  // Regresión (antes del arreglo): `insertItem` crea el `<ReportItems>` que falta pero su inverso solo
-  // quita el item: queda un `<ReportItems>` vacío, que el XSD no admite (y el
-  // guardado valida contra el XSD).
   it('el undo no deja un <ReportItems> vacío', () => {
     const { ctx, doc } = open(EMPTY_RECTANGLE);
     const applied = insert(
@@ -396,8 +379,6 @@ describe('insertItem · destino sin ReportItems', () => {
     expect(adapter.serialize(doc)).toBe(EMPTY_RECTANGLE);
   });
 
-  // Regresión (antes del arreglo): el contenedor se crea **antes** de validar el nombre y el estilo: un
-  // comando rechazado deja el documento modificado e inválido.
   it('un comando rechazado no modifica el documento', () => {
     const { ctx, doc } = open(EMPTY_RECTANGLE);
 

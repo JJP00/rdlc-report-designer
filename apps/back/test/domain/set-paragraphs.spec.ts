@@ -9,12 +9,6 @@ import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validati
 import { corpusByName } from '../golden/fixtures.js';
 import type { ParagraphDto } from '@rdlc-designer/contracts';
 
-/**
- * `setParagraphs` (editor de texto): reemplaza los párrafos de un Textbox con
- * formato por run/párrafo. Un paso de undo, byte-exacto, y el XML resultante
- * valida el XSD (el guardado se bloquea si no).
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -33,7 +27,6 @@ function open(name: string): {
   return { xml, doc, index: DocumentIndex.build(doc.root) };
 }
 
-/** Informe de laboratorio con los items indicados en el cuerpo. */
 function openLab(items: string) {
   const source = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
@@ -43,7 +36,6 @@ function openLab(items: string) {
   return { source, doc, ctx: { root: doc.root, index: DocumentIndex.build(doc.root) } };
 }
 
-/** Textbox `T` de laboratorio con `<Style>` de item opcional. */
 function lab(paragraphStyle: string, itemStyle: string): string {
   return `<Textbox Name="T"><Paragraphs><Paragraph><TextRuns><TextRun><Value>x</Value></TextRun></TextRuns>${paragraphStyle}</Paragraph></Paragraphs>${itemStyle}</Textbox>`;
 }
@@ -84,12 +76,10 @@ describe('setParagraphs · texto mixto', () => {
     const runs = paragraphs![0]!.child('TextRuns')?.children('TextRun');
     expect(runs).toHaveLength(2);
     expect(runs![0]?.child('Value')?.text()).toBe('IVA: ');
-    // La etiqueta de diseñador se conserva (BC la muestra en lugar del valor).
     expect(runs![1]?.child('Label')?.text()).toBe('BTCVATClause_Code');
     expect(runs![1]?.child('Value')?.text()).toBe('=Fields!BTCVATClause_Code.Value');
     expect(runs![1]?.child('Style')?.child('FontWeight')?.text()).toBe('Bold');
     expect(runs![1]?.child('Style')?.child('FontSize')?.text()).toBe('9pt');
-    // El estilo del párrafo (alineación) va en su propio `<Style>`.
     expect(paragraphs![0]!.child('Style')?.child('TextAlign')?.text()).toBe('Center');
     expect(paragraphs![1]!.child('TextRuns')?.children('TextRun')).toHaveLength(1);
 
@@ -154,7 +144,6 @@ describe('setParagraphs · texto mixto', () => {
     if (!applied.isRight()) return;
 
     const output = adapter.serialize(doc);
-    // El run nuevo hereda la fuente del item (BC la escribe en el run).
     expect(output).toMatch(
       /<TextRun><Value>nuevo<\/Value><Style><FontSize>9pt<\/FontSize><FontWeight>Bold<\/FontWeight><\/Style><\/TextRun>/,
     );
@@ -267,12 +256,6 @@ describe('setParagraphs · texto mixto', () => {
     expect(adapter.serialize(doc)).toBe(source);
   });
 
-  /*
-   * Regresión, antes del arreglo: `inheritItemTextStyle` copia al run las fuentes del ITEM
-   * aunque el PÁRRAFO declare otra. Por la precedencia RDL (run > párrafo >
-   * item) el estilo de párrafo pedido queda anulado. `setStyle` sí usa el valor
-   * efectivo (`párrafo ?? item`).
-   */
   it('regresión: la herencia del item no anula el estilo pedido para el párrafo', () => {
     const { ctx } = openLab(lab('', '<Style><FontWeight>Normal</FontWeight></Style>'));
 

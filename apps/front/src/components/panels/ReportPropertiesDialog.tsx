@@ -14,15 +14,6 @@ export interface ReportPropertiesDialogProps extends Omit<ReportPropertiesFormPr
   onOpenChange: (open: boolean) => void;
 }
 
-/**
- * Propiedades del informe en diálogo (botón «Informe…»): Configurar página
- * (tamaño, orientación, márgenes, encabezado/pie) y Código VB. El formulario se
- * monta al abrir: los borradores parten del documento y no se pierden cuando
- * llega una proyección nueva mientras se edita.
- *
- * El marco reparte cabecera + cuerpo con scroll + pie fijo (BUG-64): al
- * redimensionar, el título y «Aplicar» siguen a la vista.
- */
 export function ReportPropertiesDialog({
   open,
   onOpenChange,

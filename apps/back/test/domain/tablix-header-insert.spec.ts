@@ -7,15 +7,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { corpusByName } from '../golden/fixtures.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * G8 · insertar items en cabeceras/esquina del Tablix (`TablixHeader` /
- * `TablixCorner`). Caso real: `Tablix7` de `SalesInvoiceESP` (Textbox72 en la
- * esquina, Textbox73/75 en las cabeceras de columna).
- *
- * Como en RB, una celda de cabecera admite **un** item: las ocupadas se
- * rechazan con motivo y las vacías aceptan `insertItem`/`insertClone`.
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 
@@ -44,7 +35,6 @@ describe('G8 · insertar en cabecera/esquina del Tablix', () => {
     const { xml, doc, index } = open('SalesInvoiceESP.rdlc');
     const ctx = { root: doc.root, index };
 
-    // Se libera la celda de la cabecera de la columna 1 (Textbox73).
     const removed = applyCommand(ctx, { cmd: 'deleteItem', id: 'Textbox73' });
     expect(removed.isRight()).toBe(true);
     if (!removed.isRight()) return;
@@ -62,14 +52,12 @@ describe('G8 · insertar en cabecera/esquina del Tablix', () => {
     const output = xmlAdapter.serialize(doc);
     const start = output.indexOf('Name="Tablix7"');
     const tablix = output.slice(start, output.indexOf('</Tablix>', start));
-    // La cabecera vive en la jerarquía de columnas (tras el body).
     const hierarchy = tablix.slice(
       tablix.indexOf('<TablixColumnHierarchy>'),
       tablix.indexOf('</TablixColumnHierarchy>'),
     );
     expect(hierarchy).toContain('Name="TextboxCabecera"');
 
-    // Undo del insert: vuelve al estado tras el borrado; y el borrado, al original.
     const undone = undoAll(ctx, applied.value);
     expect(undone.isRight()).toBe(true);
     expect(xmlAdapter.serialize(doc)).toBe(afterDelete);
@@ -145,7 +133,6 @@ describe('G8 · insertar en cabecera/esquina del Tablix', () => {
     );
     expect(applied.isLeft()).toBe(true);
     if (applied.isLeft()) expect(applied.value.reason).toBe('scopeContainerMissing');
-    // No se crea la cabecera ni nada a medias.
     expect(xmlAdapter.serialize(doc)).toBe(xml);
   });
 
@@ -163,13 +150,11 @@ describe('G8 · insertar en cabecera/esquina del Tablix', () => {
     expect(band?.members).toHaveLength(2);
     expect(band?.members?.[0]).toEqual({ path: [0], start: 0, span: 1 });
     expect(band?.members?.[1]).toEqual({ path: [1], start: 1, span: 1 });
-    // Las celdas de la banda siguen en el mismo orden que los miembros.
     expect(band?.cells[0]?.id).toBe('Textbox73');
     expect(band?.cells[1]?.id).toBe('Textbox75');
   });
 });
 
-/** Busca el Tablix en todas las regiones (incluye anidados en celdas). */
 function findTablix(projection: ProjectionDto, id: string): TablixDto | undefined {
   const search = (items: ProjectionDto['page']['body']['items']): TablixDto | undefined => {
     for (const item of items) {

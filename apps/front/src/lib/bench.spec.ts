@@ -14,7 +14,6 @@ describe('makeProjection', () => {
   });
 
   it('los coloca en una rejilla casi cuadrada', () => {
-    // 5 elementos → 3 columnas: el cuarto abre la segunda fila.
     const { items } = makeProjection(5).page.body;
     const positions = items.map((item) => [item.left.value, item.top.value]);
 
@@ -53,7 +52,6 @@ describe('summarize', () => {
     vi.unstubAllGlobals();
   });
 
-  /** 100 frames: 94 de 10 ms, 5 de 20 ms y uno de 50 ms, desordenados. */
   const frames = [50, ...Array<number>(94).fill(10), ...Array<number>(5).fill(20)];
 
   it('calcula FPS mediano, del percentil 95 y mínimo', () => {

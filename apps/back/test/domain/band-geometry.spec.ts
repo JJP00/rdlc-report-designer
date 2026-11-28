@@ -11,17 +11,10 @@ import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * Report Builder estira a toda la banda un item sin tamaño: al entrar en el
- * cuerpo, el encabezado o el pie (pegando o moviendo) el item tiene que quedar
- * con `Top`/`Left`/`Width`/`Height`. En otros contenedores no se le añade nada.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 const cm = (value: number): { value: number; unit: 'cm' } => ({ value, unit: 'cm' });
 
-/** `Origen` guarda items sin geometría (como los que salen de una celda). */
 const XML =
   '<?xml version="1.0" encoding="utf-8"?><Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">' +
   '<ReportSections><ReportSection><Body><ReportItems>' +
@@ -41,7 +34,6 @@ function open(): { ctx: CommandContext; doc: ReturnType<TrueFormatXmlAdapter['pa
   return { doc, ctx: { root: doc.root, index: DocumentIndex.build(doc.root) } };
 }
 
-/** `Tag=valor` de la geometría del item, en el orden en que está escrita. */
 function geometry(node: RdlcNode): string[] {
   return node
     .children()
@@ -76,7 +68,6 @@ describe('geometría al pegar en una banda', () => {
     ['Raya', box('0cm', '0cm', '4cm', '0cm')],
     ['Foto', box('0cm', '0cm', '3cm', '2cm')],
     ['Tabla', box('0cm', '0cm', '7.5cm', '1.2cm')],
-    // Sin tamaño por defecto conocido: solo la posición.
     ['Sub', ['Left=0cm', 'Top=0cm']],
   ])('%s sin geometría recibe la de un item recién creado de su tipo', (name, expected) => {
     const { ctx } = open();
@@ -193,9 +184,7 @@ describe('contrato de `ensureBandGeometry` / `isBandContainer`', () => {
     expect(
       [
         ctx.index.get('R')!.child('ReportItems')!,
-        // Cuelga de la banda, pero no es su contenedor de items.
         body.child('Style')!,
-        // Aún sin colgar de ningún sitio.
         body.createElement('ReportItems'),
       ].map(isBandContainer),
     ).toEqual([false, false, false]);

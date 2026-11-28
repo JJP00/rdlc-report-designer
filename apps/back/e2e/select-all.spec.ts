@@ -5,11 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/**
- * Ctrl+A es de los campos donde se escribe: fuera de ellos no debe seleccionar
- * (resaltar) los textos de la aplicación, como haría una página web.
- */
-
 const here = fileURLToPath(new URL('.', import.meta.url));
 const mainEntry = join(here, '..', 'out', 'main', 'main.js');
 const corpus = join(here, '..', '..', '..', 'fixtures', 'corpus');

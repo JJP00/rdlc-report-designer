@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 
-/** Índice por nombre: qué entra en él y qué límites tiene cada item. */
-
 const cm = (value: number): { value: number; unit: 'cm' } => ({ value, unit: 'cm' });
 
 const XML =

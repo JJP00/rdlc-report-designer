@@ -55,15 +55,10 @@ export interface EditorToolbarProps {
   selectedId: string | null;
   zoom: number;
   showVariables: boolean;
-  /** Panel de jerarquía visible (U4). */
   showHierarchy: boolean;
-  /** Propiedades a la vista (no plegado). */
   showInspector: boolean;
-  /** Tema claro/oscuro del editor (el toggle vive en la toolbar). */
   theme: 'light' | 'dark';
-  /** Hay una operación de fichero en curso (BUG-54): grupo Fichero deshabilitado. */
   busy?: boolean;
-  /** Ficheros recientes (desplegable del botón Abrir). */
   recents: string[];
   onNew: () => void;
   onOpen: () => void;
@@ -72,7 +67,6 @@ export interface EditorToolbarProps {
   onSaveAs: () => void;
   onClose: () => void;
   onOpenProperties: () => void;
-  /** Abre la paleta de comandos (Ctrl+K). */
   onOpenPalette: () => void;
   onToggleVariables: () => void;
   onToggleHierarchy: () => void;
@@ -83,20 +77,11 @@ export interface EditorToolbarProps {
   onUndo: () => void;
   onRedo: () => void;
   onZoomChange: (zoom: number) => void;
-  /** Zoom «ajustar al ancho» (Ctrl+1). */
   onZoomFitWidth: () => void;
 }
 
-/**
- * Toolbar superior: menú **Fichero** (Nuevo/Abrir/Guardar/Cerrar), informe y
- * edición (duplicar/eliminar/deshacer) más el zoom. Los botones de insertar
- * viven en la barra de formato (`FormatToolbar`). En anchos estrechos se puede
- * desplazar en horizontal y las etiquetas largas se pliegan a icono (con
- * `aria-label` y tooltip).
- */
 export function EditorToolbar(props: EditorToolbarProps): ReactNode {
   const t = useT();
-  // El botón ofrece el modo contrario al vigente.
   const themeLabel = props.theme === 'dark' ? t('toolbar.theme.light') : t('toolbar.theme.dark');
 
   return (
@@ -183,7 +168,6 @@ export function EditorToolbar(props: EditorToolbarProps): ReactNode {
   );
 }
 
-/** Menú «Fichero»: Nuevo / Abrir … / recientes / Guardar / Cerrar / Idioma. */
 function FileGroup({
   hasDocument,
   busy = false,
@@ -268,7 +252,6 @@ function FileGroup({
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         {updater?.hasPending ? (
-          // Oferta pendiente («Más tarde»): reabre el diálogo para instalarla cuando quiera.
           <DropdownMenuItem onSelect={updater.openDialog}>
             <Download />
             {updater.state?.status === 'downloaded'
@@ -303,7 +286,6 @@ function FileGroup({
   );
 }
 
-/** Informe… / Variables / Jerarquía / Propiedades. */
 function ReportGroup({
   hasDocument,
   showVariables,
@@ -397,7 +379,6 @@ function ReportGroup({
   );
 }
 
-/** Duplicar / Eliminar y Deshacer / Rehacer. */
 function EditGroup({
   hasDocument,
   hasSelection,
@@ -488,7 +469,6 @@ function EditGroup({
   );
 }
 
-/** Zoom: −, porcentaje con presets, +. */
 function ZoomGroup({
   zoom,
   onZoomChange,
@@ -512,7 +492,6 @@ function ZoomGroup({
         <TooltipContent>{t('toolbar.zoom.out')}</TooltipContent>
       </Tooltip>
 
-      {/* Un clic en el porcentaje abre los presets y «ajustar al ancho». */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button

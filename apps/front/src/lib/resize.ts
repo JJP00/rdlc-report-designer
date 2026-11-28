@@ -1,21 +1,10 @@
-/**
- * Matemática del redimensionado con tiradores (como `drag.ts`, pero para cajas).
- *
- * El handle indica qué bordes se mueven: `n`, `s`, `e`, `o` (oeste) y las
- * combinaciones de esquina. Se trabaja en cm y se devuelve la caja normalizada:
- * tamaño mínimo, sin salirse de la región (si hay `bounds`) e imán opcional
- * (Shift lo desactiva).
- */
-
 import type { Length } from '@rdlc-designer/contracts';
 
 export const RESIZE_HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const;
 export type ResizeHandle = (typeof RESIZE_HANDLES)[number];
 
-/** Tamaño mínimo de un item (el mismo que usa el dominio al clamar). */
 export const MIN_SIZE_CM = 0.05;
 
-/** Convierte un `Length` a cm (evita depender de lib/projection). */
 function toCm(length: Length): number {
   switch (length.unit) {
     case 'cm':
@@ -38,12 +27,9 @@ export interface BoxCm {
 
 export interface ResizeInput {
   handle: ResizeHandle;
-  /** Caja al empezar el arrastre (cm). */
   start: BoxCm;
-  /** Desplazamiento del puntero desde el inicio del arrastre, en cm. */
   dxCm: number;
   dyCm: number;
-  /** Límites de la región en cm (solo items de primer nivel). */
   bounds?: { width: number; height: number };
   snap: boolean;
   snapCm: number;
@@ -60,7 +46,6 @@ export function computeResize(input: ResizeInput): BoxCm {
 
   if (movesEast) width = start.width + input.dxCm;
   if (movesWest) {
-    // Al arrastrar el borde oeste se mueve también el origen.
     width = start.width - input.dxCm;
     left = start.left + input.dxCm;
   }
@@ -70,7 +55,6 @@ export function computeResize(input: ResizeInput): BoxCm {
     top = start.top + input.dyCm;
   }
 
-  // Tamaño mínimo: si se cruza, se ancla el borde que no se arrastra.
   if (width < MIN_SIZE_CM) {
     if (movesWest) left = start.left + start.width - MIN_SIZE_CM;
     width = MIN_SIZE_CM;
@@ -83,7 +67,6 @@ export function computeResize(input: ResizeInput): BoxCm {
   if (input.snap) {
     width = snapValue(width, input.snapCm);
     height = snapValue(height, input.snapCm);
-    // La posición solo se imanta si se está moviendo ese borde.
     if (movesWest) left = snapValue(left, input.snapCm);
     if (movesNorth) top = snapValue(top, input.snapCm);
   }
@@ -92,10 +75,6 @@ export function computeResize(input: ResizeInput): BoxCm {
   const movesHorizontal = movesEast || movesWest;
   const movesVertical = movesSouth || movesNorth;
   if (bounds) {
-    // La caja no puede salirse de la región: se recorta por el lado que empuja.
-    // Solo se toca el eje que el tirador mueve: un hijo que ya desborda su
-    // contenedor no se encoge al arrastrar únicamente el otro eje (BUG-36);
-    // arrastrar el tirador S no puede recortar el ancho.
     if (movesHorizontal) {
       const overflowRight = left + width - bounds.width;
       if (overflowRight > 0) {
@@ -119,8 +98,6 @@ export function computeResize(input: ResizeInput): BoxCm {
       }
     }
   } else {
-    // Items anidados: el contenedor no es un límite duro, pero no puede salir
-    // del papel por arriba/izquierda.
     if (movesHorizontal && left < 0) {
       if (movesWest) width = Math.max(MIN_SIZE_CM, width + left);
       left = 0;
@@ -139,7 +116,6 @@ export function computeResize(input: ResizeInput): BoxCm {
   };
 }
 
-/** Ancho/alto de una frontera de la rejilla tras arrastrarla (nunca < mínimo). */
 export function resizeBoundary(
   current: Length,
   deltaCm: number,
@@ -147,19 +123,16 @@ export function resizeBoundary(
 ): Length {
   let cm = toCm(current) + deltaCm;
   if (snapCm !== null && snapCm > 0) cm = Math.round(cm / snapCm) * snapCm;
-  // El mínimo se aplica al final: el imán no puede dejarlo por debajo.
   cm = Math.max(cm, MIN_SIZE_CM);
 
   return resizeBoundaryTo(current, cm);
 }
 
-/** Fija una frontera de la rejilla a un valor absoluto (cm), mantiene la unidad. */
 export function resizeBoundaryTo(current: Length, cm: number): Length {
   const value = fromCm(Math.max(cm, MIN_SIZE_CM), current.unit);
   return { value: Math.round(value * 10000) / 10000, unit: current.unit };
 }
 
-/** cm → unidad de la longitud (para no mezclar unidades al devolver). */
 function fromCm(cm: number, unit: Length['unit']): number {
   switch (unit) {
     case 'cm':

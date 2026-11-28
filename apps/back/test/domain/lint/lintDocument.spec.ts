@@ -4,11 +4,6 @@ import { loadCorpus } from '../../golden/fixtures.js';
 import { TrueFormatXmlAdapter } from '../../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { bodySection, dataSet, rawReport, reportRoot, textbox } from './support.js';
 
-/**
- * `lintDocument`: compone las reglas, ordena por orden de documento (hoy todas
- * emiten `error`) y no lanza sobre ningún fichero del corpus.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 describe('lintDocument', () => {
@@ -21,7 +16,6 @@ describe('lintDocument', () => {
   });
 
   it('ordena por posición en el documento, no por el orden en que corren las reglas', () => {
-    // Una regla distinta por textbox, colocadas al revés de como se ejecutan.
     const root = reportRoot({
       items:
         textbox('T1', '=ReportItems!Nope.Value') +
@@ -37,7 +31,6 @@ describe('lintDocument', () => {
   });
 
   it('coloca el Code en su sitio y al final lo que no cuelga de ningún item', () => {
-    // Orden del documento: item, Code y un campo calculado del DataSet.
     const root = rawReport(
       `${bodySection(textbox('T1', '=Fields!Gone.Value'))}<Code>Sub F(</Code>` +
         '<DataSets><DataSet Name="D"><Fields><Field Name="Calc"><Value>=(1</Value></Field></Fields></DataSet></DataSets>',
@@ -56,7 +49,6 @@ describe('lintDocument', () => {
     expect(lintDocument(root).map((f) => f.location)).toEqual(['Code', 'Value']);
   });
 
-  // «Code» es un nombre de item válido y a la vez la clave del bloque `<Code>`.
   const bad = (name: string) => textbox(name, '=(1');
   const order = (inner: string) =>
     lintDocument(rawReport(inner)).map((f) => f.itemId ?? 'bloque Code');
@@ -81,10 +73,6 @@ describe('lintDocument', () => {
     expect(order(inner)).toEqual(expected);
   });
 
-  /*
-   * Regresión: items y bloque `Code` se guardaban bajo la misma clave. Con un item
-   * llamado «Code», los hallazgos del bloque tomaban la posición del item.
-   */
   it('un item «Code» y el bloque Code salen en orden de documento', () => {
     const root = rawReport(
       `${bodySection(textbox('Code', '=Fields!Gone.Value'))}<Code>Sub F(</Code>`,
@@ -94,7 +82,6 @@ describe('lintDocument', () => {
   });
 
   it('un campo del DataSet homónimo de un item no adelanta sus hallazgos', () => {
-    // En un RDLC los `DataSets` pueden ir antes y repetir nombres de items.
     const root = rawReport(
       '<DataSets><DataSet Name="D"><Fields><Field Name="T2"><DataField>T2</DataField></Field></Fields></DataSet></DataSets>' +
         bodySection(textbox('T1', '=Fields!Gone.Value') + textbox('T2', '=(1')),

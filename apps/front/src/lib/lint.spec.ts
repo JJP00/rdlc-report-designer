@@ -29,7 +29,6 @@ describe('withLintKeys', () => {
     ['los parámetros', { params: { field: 'Name' } }],
   ])('distingue por %s', (_, change) => {
     const [first, second] = withLintKeys([finding, { ...finding, ...change }]);
-    // Sin sufijo compartido: ninguno cuenta como repetido del otro.
     expect(first!.key.endsWith('#0')).toBe(true);
     expect(second!.key.endsWith('#0')).toBe(true);
     expect(second!.key).not.toBe(first!.key);
@@ -42,7 +41,6 @@ describe('withLintKeys', () => {
   });
 });
 
-/** Traductor de prueba: solo conoce dos reglas con parámetros ICU simples. */
 const fakeTranslate = (
   key: string,
   params?: Record<string, string | number>,

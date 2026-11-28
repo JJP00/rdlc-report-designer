@@ -7,21 +7,10 @@ import type { CommandContext, CommandOutcome } from './CommandContext.js';
 
 export type SetItemOptionsCommand = Extract<RdlcCommand, { cmd: 'setItemOptions' }>;
 
-/** Tipos de item que admiten cada opción (la opción vive en el propio item). */
 const CAN_GROW_ITEMS = ['Textbox'];
 const KEEP_TOGETHER_ITEMS = ['Textbox', 'Tablix', 'Rectangle'];
 const TABLIX_ONLY_ITEMS = ['Tablix'];
 
-/**
- * Opciones del item que no viven en `Style`: `CanGrow`/`KeepTogether` (Textbox,
- * Tablix y Rectangle según el caso) y, solo en Tablix, `RepeatColumnHeaders`,
- * `RepeatRowHeaders` y `NoRowsMessage`.
- *
- * En RDL el valor por defecto de los booleanos es `false`, así que **apagarlos
- * quita la etiqueta** (como hace Report Builder) en vez de escribir
- * `<CanGrow>false</CanGrow>`; encenderlos escribe `true` creando el nodo en orden
- * canónico. `NoRowsMessage` vacío quita la etiqueta igual.
- */
 export function applySetItemOptions(
   ctx: CommandContext,
   command: SetItemOptionsCommand,
@@ -40,7 +29,6 @@ export function applySetItemOptions(
     return left(CommandRejectedError.of('noOptionToChange'));
   }
 
-  // Nunca ignorar en silencio: cada opción pedida debe admitirla el tipo del item.
   const unsupported =
     (command.canGrow !== undefined && !CAN_GROW_ITEMS.includes(node.tagName)) ||
     (command.keepTogether !== undefined && !KEEP_TOGETHER_ITEMS.includes(node.tagName)) ||
@@ -67,13 +55,9 @@ export function applySetItemOptions(
     applyText(node, 'NoRowsMessage', command.noRowsMessage);
   }
 
-  // Pide snapshot: apagar una opción **quita** la etiqueta y `applied` no puede
-  // expresar "ausente" (un `undefined` por IPC desaparece); la proyección nueva
-  // deja el flag como `undefined` y el panel se sincroniza solo.
   return right({ snapshotOut: true });
 }
 
-/** Enciende (`true`) o apaga (quita) el flag. */
 function applyFlag(
   parent: RdlcNode,
   tag: 'CanGrow' | 'KeepTogether' | 'RepeatColumnHeaders' | 'RepeatRowHeaders',
@@ -82,10 +66,6 @@ function applyFlag(
   applyText(parent, tag, value ? 'true' : undefined);
 }
 
-/**
- * Escribe el texto del hijo `tag` (creándolo en orden canónico si falta), o lo
- * quita si `text` es `undefined` o vacío.
- */
 function applyText(parent: RdlcNode, tag: string, text: string | undefined): void {
   const existing = parent.child(tag);
 

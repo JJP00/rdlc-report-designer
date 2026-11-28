@@ -1,8 +1,3 @@
-/**
- * Apoyo de los tests de componentes (entorno `jsdom`, por fichero con
- * `// @vitest-environment jsdom`): monta con i18n en inglés, desmonta tras cada
- * test y rellena lo que jsdom no trae y los componentes usan.
- */
 import { createTranslatorFor } from '@rdlc-designer/i18n';
 import { I18nProvider } from '@rdlc-designer/i18n/react';
 import { cleanup, render, type RenderResult } from '@testing-library/react';

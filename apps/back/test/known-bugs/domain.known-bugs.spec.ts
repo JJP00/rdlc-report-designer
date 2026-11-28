@@ -11,15 +11,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { cleanupTempDirs, makeService } from '../application/test-utils.js';
 import { undoAll } from '../domain/command-test-utils.js';
 
-/**
- * Regresiones de bugs CONOCIDOS del dominio de comandos.
- *
- * Cada `describe('BUG-NN …')` reproduce un bug todavía sin corregir con
- * `it.fails(...)`: las aserciones describen el comportamiento CORRECTO, así que
- * hoy fallan (y el suite queda verde). Al corregir un bug, quita `.fails` de su
- * test: entonces debe pasar.
- */
-
 afterEach(cleanupTempDirs);
 
 const adapter = new TrueFormatXmlAdapter();
@@ -32,12 +23,9 @@ function openXml(xml: string): {
   return { doc, ctx: { root: doc.root, index: DocumentIndex.build(doc.root) } };
 }
 
-/** Reconstruye el índice (lo que hace la sesión tras un comando estructural). */
 function rebuilt(ctx: CommandContext): CommandContext {
   return { root: ctx.root, index: DocumentIndex.build(ctx.root) };
 }
-
-/* ------------------------------- helpers -------------------------------- */
 
 function walk(node: RdlcNode, visit: (node: RdlcNode) => void): void {
   visit(node);
@@ -57,7 +45,6 @@ const REPORT_ITEM_TAGS = new Set([
   'CustomReportItem',
 ]);
 
-/** Nombres de todos los report items del documento (en orden de documento). */
 function reportItemNames(root: RdlcNode): string[] {
   const names: string[] = [];
   walk(root, (node) => {
@@ -67,7 +54,6 @@ function reportItemNames(root: RdlcNode): string[] {
   return names;
 }
 
-/** Nombres de todos los `<Group>` del documento. */
 function groupNames(root: RdlcNode): string[] {
   const names: string[] = [];
   walk(root, (node) => {
@@ -77,7 +63,6 @@ function groupNames(root: RdlcNode): string[] {
   return names;
 }
 
-/** Nombres repetidos (sin distinguir mayúsculas, como RB/VB). */
 function duplicatesIgnoringCase(names: string[]): string[] {
   const seen = new Set<string>();
   const dupes: string[] = [];
@@ -101,7 +86,6 @@ function rowCells(row: RdlcNode | undefined): RdlcNode[] {
   return row?.child('TablixCells')?.children('TablixCell') ?? [];
 }
 
-/** Hojas de una jerarquía de miembros (cada hoja = una fila/columna del body). */
 function leafCount(hierarchy: RdlcNode | undefined): number {
   const members = hierarchy?.child('TablixMembers');
   if (!members) return 0;
@@ -113,8 +97,6 @@ function leafCount(hierarchy: RdlcNode | undefined): number {
   return members.children('TablixMember').reduce((acc, child) => acc + count(child), 0);
 }
 
-/* ------------------------------- fixtures ------------------------------- */
-
 function cell(name: string, value: string): string {
   return `<TablixCell>
                       <CellContents>
@@ -125,14 +107,6 @@ function cell(name: string, value: string): string {
                     </TablixCell>`;
 }
 
-/**
- * Informe mínimo sin `<Page>`:
- * - Tablix `T` de 3 columnas × 2 filas sin fusiones (textbox `Description` en
- *   la cabecera: colisión con el campo del mismo nombre).
- * - Rectángulo `Rect` con `Toggler` y `Target` (Target se alterna con Toggler).
- * - Textbox `Styled` (FontSize 10pt en el item, 8pt en el run).
- * - Textbox `Legacy` con un `<ListStyle>` legado dentro de `<Style>`.
- */
 const BASE_XML = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
   <ReportSections>
@@ -252,7 +226,6 @@ const BASE_XML = `<?xml version="1.0" encoding="utf-8"?>
   </DataSets>
 </Report>`;
 
-/** Tablix 2×2 con un RowSpan en (0,0); la fila de abajo omite la celda cubierta. */
 const ROWSPAN_XML = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
   <ReportSections>
@@ -314,10 +287,6 @@ const ROWSPAN_XML = `<?xml version="1.0" encoding="utf-8"?>
   </ReportSections>
 </Report>`;
 
-/**
- * Tablix 3×2 en convención SSRS/BC (una `TablixCell` por columna) con un bloque
- * RowSpan 2 × ColSpan 2 en (0,0): las posiciones cubiertas son celdas vacías.
- */
 const BLOCK_SLOT_XML = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
   <ReportSections>
@@ -372,15 +341,6 @@ const BLOCK_SLOT_XML = `<?xml version="1.0" encoding="utf-8"?>
   </ReportSections>
 </Report>`;
 
-/* --------------------------------- bugs --------------------------------- */
-
-/*
- * BUG-02 · deleteRows/deleteColumns no son atómicos.
- * `deleteMany` (src/domain/document/commands/tablixStructure.ts:705) aplica los
- * borrados uno a uno y, si uno posterior falla, devuelve el error SIN revertir
- * los ya aplicados: el documento queda medio borrado y sin entrada de undo.
- * Remove `.fails` when fixing; the test must then pass.
- */
 describe('BUG-02 · deleteRows/deleteColumns atómicos', () => {
   it('deleteRows de todas las filas se rechaza y deja el documento intacto', () => {
     const { doc, ctx } = openXml(BASE_XML);
@@ -407,15 +367,6 @@ describe('BUG-02 · deleteRows/deleteColumns atómicos', () => {
   });
 });
 
-/*
- * BUG-03 · batch de duplicateItem repite nombres.
- * `applyDuplicateItem` (src/domain/document/commands/duplicateItem.ts:35) llama
- * a `insertCloneAt` sin un registro `taken` compartido y el índice no se
- * reconstruye entre los comandos del batch: dos clones del mismo lote eligen el
- * mismo `TextboxN` (el pegado `insertClones` de applyCommand.ts ~210 sí lo
- * comparte).
- * Remove `.fails` when fixing; the test must then pass.
- */
 describe('BUG-03 · batch de duplicateItem con nombres únicos', () => {
   it('duplicar dos textboxes en un batch da clones con Name distinto', () => {
     const { doc, ctx } = openXml(BASE_XML);
@@ -438,15 +389,6 @@ describe('BUG-03 · batch de duplicateItem con nombres únicos', () => {
   });
 });
 
-/*
- * BUG-04 · deleteRow deja un grupo hoja fantasma.
- * Tras `addRowGroup` sobre una fila, `deleteRow` de esa fila quita la hoja y el
- * `TablixMembers` vacío (`removeEmptyContainer`,
- * src/domain/document/commands/tablixStructure.ts:1151, llamado desde ~492/664)
- * pero el `TablixMember` del grupo se queda como hoja SIN fila en el body: la
- * jerarquía tiene más hojas que filas.
- * Remove `.fails` when fixing; the test must then pass.
- */
 describe('BUG-04 · borrar la fila de un grupo no deja hojas sin fila', () => {
   it('addRowGroup + deleteRow mantiene hojas de filas == TablixRows', () => {
     const { ctx } = openXml(BASE_XML);
@@ -491,19 +433,6 @@ describe('BUG-04 · borrar la fila de un grupo no deja hojas sin fila', () => {
   });
 });
 
-/*
- * BUG-05 · celdas de más/de menos bajo un RowSpan.
- * `usesSlotCells` (src/domain/document/commands/tablixParts.ts) solo reconoce
- * la convención SSRS/BC si hay un `ColSpan` que desborda la cuenta; una fila con
- * una celda de relleno bajo un `RowSpan` (sin ColSpan) se toma por convención
- * del editor:
- * - `applyUnmergeCells` (tablixStructure.ts ~872) inserta una celda nueva en
- *   vez de rellenar el hueco → la fila creada por `addRow` bajo el RowSpan acaba
- *   con más `TablixCell` que columnas.
- * - `applyAddColumn` (tablixStructure.ts ~556) no añade relleno en una fila
- *   cubierta por un bloque RowSpan×ColSpan → se queda con una celda de menos.
- * Remove `.fails` when fixing; the test must then pass.
- */
 describe('BUG-05 · número de celdas coherente bajo un RowSpan', () => {
   it('addRow bajo un RowSpan + unmergeCells: cada fila tiene una celda por columna', () => {
     const { ctx } = openXml(ROWSPAN_XML);
@@ -520,7 +449,6 @@ describe('BUG-05 · número de celdas coherente bajo un RowSpan', () => {
       ?.child('ReportItems')
       ?.child('Tablix');
     const columnCount = tablixColumns(tablix).length;
-    // Sin fusiones, las dos convenciones coinciden: una celda por columna.
     expect(
       tablixRows(tablix).map((row) => rowCells(row).length),
       'tras separar, cada TablixRow debe tener exactamente una TablixCell por columna',
@@ -536,7 +464,6 @@ describe('BUG-05 · número de celdas coherente bajo un RowSpan', () => {
     const tablix = ctx.index.get('T');
     const columnCount = tablixColumns(tablix).length;
     expect(columnCount).toBe(4);
-    // Convención SSRS/BC: una TablixCell por columna en todas las filas.
     expect(
       tablixRows(tablix).map((row) => rowCells(row).length),
       'cada TablixRow (convención slot) debe tener una TablixCell por columna',
@@ -544,14 +471,6 @@ describe('BUG-05 · número de celdas coherente bajo un RowSpan', () => {
   });
 });
 
-/*
- * BUG-10 · undo de setStyle no byte-exacto con override en el run.
- * `applySetStyle` (src/domain/document/commands/setStyle.ts:99/121) devuelve
- * los inversos [setStyle(previo), ...restored]; el journal los aplica al revés,
- * así que primero restaura el run (8pt) y DESPUÉS el `setStyle` inverso vuelve a
- * sincronizar los overrides y pisa el run con el valor del item (10pt).
- * Remove `.fails` when fixing; the test must then pass.
- */
 describe('BUG-10 · undo de setStyle con override en el run', () => {
   it('setStyle fontSize + undo devuelve el XML byte a byte (run a 8pt)', () => {
     const { doc, ctx } = openXml(BASE_XML);
@@ -579,15 +498,6 @@ describe('BUG-10 · undo de setStyle con override en el run', () => {
   });
 });
 
-/*
- * BUG-11 · colisión de nombres entre items y grupos.
- * - `nextGroupName` (src/domain/document/commands/tablixGroups.ts:211/752) solo
- *   mira `Group`/`DataSet`: agrupar por `Fields!Description` con un textbox
- *   `Description` crea un grupo llamado `Description`.
- * - `applySetName` (setName.ts) e `applyInsertItem` (insertItem.ts) solo
- *   comprueban el índice de items: permiten usar el nombre de un grupo.
- * Remove `.fails` when fixing; the test must then pass.
- */
 describe('BUG-11 · nombres de items y grupos no colisionan', () => {
   it('addRowGroup no reutiliza el nombre de un report item', () => {
     const { doc, ctx } = openXml(BASE_XML);
@@ -607,9 +517,6 @@ describe('BUG-11 · nombres de items y grupos no colisionan', () => {
 
   it('setName rechaza renombrar un item al nombre de un grupo existente', () => {
     const { ctx } = openXml(BASE_XML);
-    // `D2` ya es un textbox; se renombra **antes** de crear el grupo para que el
-    // único dueño de `D2` sea el grupo (con el namespace unificado, si el
-    // textbox siguiera llamándose `D2` el grupo habría nacido `D21`).
     expect(applyCommand(ctx, { cmd: 'setName', id: 'D2', name: 'D2Cell' }).isRight()).toBe(true);
     const ctx2 = rebuilt(ctx);
 
@@ -664,13 +571,6 @@ describe('BUG-11 · nombres de items y grupos no colisionan', () => {
   });
 });
 
-/*
- * BUG-12 · clonar no reescribe las referencias a los descendientes renombrados.
- * `renameDescendants` (src/domain/document/commands/cloneInsert.ts:44) renombra
- * los hijos del clon pero no sus referencias (`ToggleItem`): el textbox clonado
- * sigue alternándose con el `Toggler` ORIGINAL.
- * Remove `.fails` when fixing; the test must then pass.
- */
 describe('BUG-12 · clonar actualiza ToggleItem a los nombres del clon', () => {
   it('duplicateItem de un rectángulo: el ToggleItem del clon apunta al toggler del clon', () => {
     const { ctx } = openXml(BASE_XML);
@@ -689,14 +589,6 @@ describe('BUG-12 · clonar actualiza ToggleItem a los nombres del clon', () => {
   });
 });
 
-/*
- * BUG-13 · mergeCells rechaza ampliar una fusión existente.
- * `applyMergeCells` (src/domain/document/commands/tablixStructure.ts:779)
- * compara `entry !== anchor` por identidad de objeto entre dos llamadas a
- * `positionedCells` (objetos distintos): el ancla ya fusionada se toma por
- * «celda ya fusionada» y la ampliación se rechaza.
- * Remove `.fails` when fixing; the test must then pass.
- */
 describe('BUG-13 · ampliar una celda ya combinada', () => {
   it('mergeCells colSpan 2 y luego colSpan 3 desde la misma ancla', () => {
     const { ctx } = openXml(BASE_XML);
@@ -729,13 +621,6 @@ describe('BUG-13 · ampliar una celda ya combinada', () => {
   });
 });
 
-/*
- * BUG-14 · setRegionPresent deja un `<Page>` vacío al deshacer.
- * `applySetRegionPresent` (src/domain/document/commands/pageRegions.ts:170)
- * crea `<Page>` con `childOrCreate` si no existe, pero su inverso solo quita la
- * banda: el undo deja un `<Page>` vacío (no byte-exacto).
- * Remove `.fails` when fixing; the test must then pass.
- */
 describe('BUG-14 · undo de setRegionPresent sin <Page> previo', () => {
   it('añadir el encabezado en un documento sin <Page> y deshacer es byte-exacto', () => {
     const { doc, ctx } = openXml(BASE_XML);
@@ -756,15 +641,6 @@ describe('BUG-14 · undo de setRegionPresent sin <Page> previo', () => {
   });
 });
 
-/*
- * BUG-15 · setStyle: quitar un <ListStyle> legado y una clave `null` del mismo
- * `<Style>` se deshace en otro orden.
- * `writeStylePatch` registra el índice PRÍSTINO del tag quitado, pero
- * `removeStyleChild` (src/domain/document/commands/setStyle.ts, writeListStyle)
- * registra el índice VIVO (ya desplazado por el borrado anterior); al
- * reinsertar, el `<ListStyle>` vuelve en otra posición.
- * Remove `.fails` when fixing; the test must then pass.
- */
 describe('BUG-15 · undo de setStyle con ListStyle legado + clave null', () => {
   it('color:null + listStyle:null y undo devuelven el <Style> en su orden original', () => {
     const { doc, ctx } = openXml(BASE_XML);
@@ -794,14 +670,6 @@ describe('BUG-15 · undo de setStyle con ListStyle legado + clave null', () => {
   });
 });
 
-/*
- * BUG-16 · índice obsoleto tras deleteRow/deleteColumn y comandos de grupo.
- * `STRUCTURAL_COMMANDS` (src/application/services/CommandService.ts:23) no
- * incluye `deleteRow`/`deleteColumn`/`deleteRows`/`deleteColumns` ni los
- * comandos de grupo: el `DocumentIndex` sigue devolviendo los textboxes de la
- * fila borrada (nodos desprendidos) y un `setText` sobre ellos se acepta.
- * Remove `.fails` when fixing; the test must then pass.
- */
 describe('BUG-16 · el índice se reconstruye tras borrar filas/columnas', () => {
   async function openBase(): Promise<{
     commands: CommandService;

@@ -6,10 +6,6 @@ import type { CommandContext, CommandOutcome } from './CommandContext.js';
 
 export type SetItemPageBreakCommand = Extract<RdlcCommand, { cmd: 'setItemPageBreak' }>;
 
-/**
- * Salto de página **del item** (`<PageBreak><BreakLocation>`; Rectangle/Tablix,
- * los que BC usa). `None` o `null` quitan el bloque (es el valor por defecto).
- */
 export function applySetItemPageBreak(
   ctx: CommandContext,
   command: SetItemPageBreakCommand,

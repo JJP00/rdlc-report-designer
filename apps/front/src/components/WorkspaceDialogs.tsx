@@ -7,28 +7,18 @@ import type { ItemEditing } from '@/hooks/useItemEditing';
 export interface WorkspaceDialogsProps {
   core: WorkspaceCore;
   items: ItemEditing;
-  /** Propiedades del informe abiertas. */
   propertiesOpen: boolean;
   onPropertiesOpenChange: (open: boolean) => void;
-  /** Textbox en edición (editor de texto); `undefined` = cerrado. */
   editingText: TextboxDto | undefined;
   onEditingTextOpenChange: (open: boolean) => void;
-  /** Grupo cuyas «Propiedades» están abiertas. */
   groupProperties: GroupPropertiesRequest | null;
   onCloseGroupProperties: () => void;
-  /** Tablix cuyos filtros están abiertos. */
   filtersTablix: TablixDto | null;
   onCloseTablixFilters: () => void;
-  /** Diálogo de conflicto visible (lo abre también el aviso superior). */
   conflictOpen: boolean;
   onConflictOpenChange: (open: boolean) => void;
 }
 
-/**
- * Todos los diálogos de trabajo del shell (informe, grupo, filtros, texto,
- * cambios sin guardar y conflicto) cableados con el núcleo y la edición. Vive
- * fuera de `App` para que el shell no engorde con el cableado de cada diálogo.
- */
 export function WorkspaceDialogs({
   core,
   items,

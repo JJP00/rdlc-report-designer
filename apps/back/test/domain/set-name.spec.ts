@@ -9,12 +9,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * `setName`: renombra un item (`Name`) con nombre **único** y sincroniza
- * `<rd:DefaultName>` solo si espejaba el nombre anterior (como al duplicar).
- * El undo es byte-exacto.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -33,7 +27,6 @@ function open(name: string): {
   return { xml, doc, index: DocumentIndex.build(doc.root) };
 }
 
-/** Índice rehecho tras un comando estructural (como hace `CommandService`). */
 function rebuild(doc: { root: RdlcNode }): DocumentIndex {
   return DocumentIndex.build(doc.root);
 }
@@ -68,7 +61,6 @@ describe('F1 · setName', () => {
 
   it('sincroniza rd:DefaultName solo si espejaba el nombre anterior', () => {
     const { doc, index } = open('SalesCreditMemoESP.rdlc');
-    // Textbox115 tiene `<rd:DefaultName>Textbox115</rd:DefaultName>`.
     expect(defaultNameOf(index.get('Textbox115'))).toBe('Textbox115');
 
     const applied = applyCommand(
@@ -79,7 +71,6 @@ describe('F1 · setName', () => {
     if (!applied.isRight()) return;
     expect(defaultNameOf(rebuild(doc).get('TotalVAT'))).toBe('TotalVAT');
 
-    // ItemNo_Line_Lbl2 conserva el nombre "original" en rd:DefaultName.
     const preserved = applyCommand(
       { root: doc.root, index: rebuild(doc) },
       { cmd: 'setName', id: 'ItemNo_Line_Lbl2', name: 'ArticuloLinea' },
@@ -121,7 +112,6 @@ describe('F1 · setName', () => {
   it('la unicidad ignora mayúsculas (RB/VB) y la caja del propio nombre se puede cambiar', () => {
     const { xml, doc, index } = open('SalesShipment.rdlc');
 
-    // `Textbox3` choca con `textbox3` para Report Builder.
     expect(index.get('textbox3')).toBeDefined();
     const duplicate = applyCommand(
       { root: doc.root, index },
@@ -131,7 +121,6 @@ describe('F1 · setName', () => {
     if (duplicate.isLeft()) expect(duplicate.value.reason).toBe('nameTaken');
     expect(adapter.serialize(doc)).toBe(xml);
 
-    // Cambiar solo la caja del mismo nombre sí vale (es el mismo item).
     const cased = applyCommand(
       { root: doc.root, index },
       { cmd: 'setName', id: 'textbox3', name: 'TextBox3' },
@@ -181,7 +170,6 @@ describe('F1 · setName', () => {
     );
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
-    // Sin estructurales: no hay ningún nodo que restaurar.
     expect(applied.value.change.isEmpty).toBe(true);
     expect(adapter.serialize(doc)).toBe(xml);
   });

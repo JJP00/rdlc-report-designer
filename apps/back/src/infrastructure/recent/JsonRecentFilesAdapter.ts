@@ -1,14 +1,8 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import type { RecentFilesPort } from '../../application/ports/out/RecentFilesPort.js';
 
-/** Máximo de recientes que se conservan. */
 const MAX_RECENT = 8;
 
-/**
- * Recientes persistidos en un JSON (en la app, bajo `userData`). Al listar se
- * descartan las rutas que ya no existen en disco y se reescribe la lista
- * podada, para que el desplegable nunca ofrezca ficheros rotos.
- */
 export class JsonRecentFilesAdapter implements RecentFilesPort {
   constructor(private readonly filePath: string) {}
 
@@ -37,7 +31,6 @@ export class JsonRecentFilesAdapter implements RecentFilesPort {
         ? parsed.filter((item): item is string => typeof item === 'string')
         : [];
     } catch {
-      // Sin fichero (primera ejecución) o JSON corrupto: se empieza de cero.
       return [];
     }
   }
@@ -45,9 +38,7 @@ export class JsonRecentFilesAdapter implements RecentFilesPort {
   private async writeStored(paths: string[]): Promise<void> {
     try {
       await writeFile(this.filePath, JSON.stringify(paths, null, 2), 'utf8');
-    } catch {
-      // Persistir recientes es una comodidad: un fallo de disco no debe romper.
-    }
+    } catch {}
   }
 
   private async exists(path: string): Promise<boolean> {

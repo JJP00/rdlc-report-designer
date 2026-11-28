@@ -8,10 +8,6 @@ import { claimSlot } from './insertItem.js';
 import type { InsertCloneCommand, InsertClonesCommand } from './internal.js';
 import { resolveScope } from './scope.js';
 
-/**
- * Pega un clon del portapapeles (`insertClone`). El nodo origen está
- * desprendido del documento: se clona, se renombra y se inserta en el scope.
- */
 export function applyInsertClone(
   ctx: CommandContext,
   command: InsertCloneCommand,
@@ -27,13 +23,10 @@ export function applyInsertClone(
   });
 }
 
-/** Pega varios clones consecutivos (multiselección) en un solo paso de undo. */
 export function applyInsertClones(
   ctx: CommandContext,
   command: InsertClonesCommand,
 ): Either<DomainError, CommandOutcome> {
-  // Registro compartido: sin él, dos clones del mismo lote elegirían el mismo
-  // nombre libre (el índice no ve lo insertado hasta terminar).
   const taken = new Set<string>();
   const pasted: { container: RdlcNode; name: string; clone: RdlcNode }[] = [];
   for (const [offset, source] of command.sources.entries()) {
@@ -46,7 +39,6 @@ export function applyInsertClones(
     pasted.push(result.value);
   }
 
-  // En un rectángulo el lote se ajusta junto, para no romper su disposición.
   const clones = pasted.map((entry) => entry.clone);
   const container = pasted[0]?.container;
   if (container) fitClonesIntoRectangle(container, command.scope, clones);

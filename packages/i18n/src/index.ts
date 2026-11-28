@@ -1,15 +1,3 @@
-/**
- * `@rdlc-designer/i18n` — i18n compartida por main y renderer.
- *
- * - Catálogos ICU (EN fuente, ES) con claves tipadas derivadas del EN.
- * - `createTranslator(locale)` / `createTranslatorFor(raw)`: único mecanismo
- *   de traducción en main (diálogos nativos, logs) y renderer (UI).
- * - `resolvePreferredLocale` / `resolveEffectiveLocale`: preferencia guardada →
- *   idioma del SO → EN, con override de desarrollo (`RDLC_LOCALE`).
- * - Pseudo-idioma (`qps-ploc`) para la pasada de layout.
- *
- * El binding React vive en `@rdlc-designer/i18n/react`.
- */
 export {
   DEFAULT_LOCALE,
   isLocale,

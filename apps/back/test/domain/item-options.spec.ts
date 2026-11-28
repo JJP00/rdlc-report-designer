@@ -5,19 +5,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { corpusByName } from '../golden/fixtures.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * F1 · `setItemOptions`.
- *
- * - `CanGrow`: solo Textbox.
- * - `KeepTogether`: Textbox, Tablix y Rectangle (vive en el propio item).
- * - `RepeatColumnHeaders` / `RepeatRowHeaders` / `NoRowsMessage`: solo Tablix.
- *
- * En RDL el valor por defecto de los booleanos es `false`: apagar una opción
- * **quita** la etiqueta (como Report Builder) en vez de escribir `false`, y un
- * `NoRowsMessage` vacío también la quita. El undo es byte-exacto en los tres
- * caminos (crear, cambiar texto, borrar).
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 function open(name: string): {
@@ -30,7 +17,6 @@ function open(name: string): {
   return { xml, doc, index: DocumentIndex.build(doc.root) };
 }
 
-/** Texto de la etiqueta directa `tag` del item `id` (o `undefined` si no está). */
 function optionOf(index: DocumentIndex, id: string, tag: string): string | undefined {
   const node = index.get(id);
   if (!node) throw new Error(`No existe el item ${id}`);
@@ -38,7 +24,6 @@ function optionOf(index: DocumentIndex, id: string, tag: string): string | undef
   return child ? (child.text() ?? '') : undefined;
 }
 
-/** Informe de laboratorio con los items indicados en el cuerpo. */
 function openLab(items: string) {
   const source = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
@@ -295,13 +280,11 @@ describe('F1 · setItemOptions', () => {
   });
 });
 
-/** Subárbol XML del Textbox (del `Name` a su cierre). */
 function textboxSlice(output: string, id: string): string {
   const start = output.indexOf(`Name="${id}"`);
   return output.slice(start, output.indexOf('</Textbox>', start));
 }
 
-/** Subárbol XML del Tablix (del `Name` a su cierre); el primero tras el nombre. */
 function textTablixChildren(output: string, id: string): string {
   const start = output.indexOf(`<Tablix Name="${id}"`);
   return output.slice(start, output.indexOf('</Tablix>', start));

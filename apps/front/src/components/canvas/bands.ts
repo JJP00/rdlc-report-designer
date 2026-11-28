@@ -1,12 +1,6 @@
 import type { ProjectionDto, RegionDto } from '@rdlc-designer/contracts';
 import { toPx } from './geometry';
 
-/**
- * Geometría del papel: dónde cae cada banda (encabezado/cuerpo/pie) y qué ancho
- * tiene el informe. La usan el lienzo (hit-test, "traer a la vista") y el
- * componente `Paper` (pintado), para no duplicar cuentas.
- */
-
 export interface PaperLayout {
   sheetWidth: number;
   sheetHeight: number;
@@ -14,7 +8,6 @@ export interface PaperLayout {
   marginTop: number;
   marginRight: number;
   marginBottom: number;
-  /** Ancho de sección (manda el mayor de las bandas). */
   reportWidth: number;
   bands: Band[];
 }
@@ -35,7 +28,6 @@ export function paperLayout(projection: ProjectionDto): PaperLayout {
   const marginTop = toPx(projection.page.margins.top);
   const marginBottom = toPx(projection.page.margins.bottom);
 
-  // El report no tiene por qué medir el papel completo: manda el ancho de sección.
   const reportWidth = Math.max(
     toPx(projection.page.header.width),
     toPx(projection.page.body.width),
@@ -45,11 +37,6 @@ export function paperLayout(projection: ProjectionDto): PaperLayout {
   const headerHeight = toPx(projection.page.header.height);
   const footerHeight = toPx(projection.page.footer.height);
 
-  /**
-   * Posición de cada banda sobre el papel:
-   * encabezado arriba (margen superior), cuerpo debajo y pie pegado al margen
-   * inferior (como en el render real/Report Builder).
-   */
   const bands: Band[] = [
     {
       key: 'header',
@@ -86,12 +73,10 @@ export function paperLayout(projection: ProjectionDto): PaperLayout {
   };
 }
 
-/** Una banda tiene contenido si trae items o altura declarada. */
 export function hasContent(region: RegionDto): boolean {
   return region.items.length > 0 || region.height.value > 0;
 }
 
-/** Punto en cm relativos a una banda (o `undefined` si la banda no lo cubre). */
 export function bandAt(layout: PaperLayout, x: number, y: number): Band | undefined {
   const hit = [...layout.bands]
     .reverse()

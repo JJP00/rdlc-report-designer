@@ -33,7 +33,6 @@ describe('useItemEditing · cambios diferidos y pestañas', () => {
     const sendCommand = vi.fn(() => Promise.resolve(undefined));
     const updateProjection = vi.fn();
     const ui = { ...createTabUiState(), selectedId: 'Textbox1', selectedIds: ['Textbox1'] };
-    // Dos informes con un item del mismo nombre, como dos copias de un informe.
     const coreFor = (sessionId: string): WorkspaceCore =>
       ({
         doc: {
@@ -59,7 +58,6 @@ describe('useItemEditing · cambios diferidos y pestañas', () => {
       initialProps: coreFor('A'),
       wrapper: Wrapper,
     });
-    // Lo que retiene un selector de color mientras espera para confirmar.
     const deferred = result.current.setItemStyle;
 
     rerender(coreFor('B'));

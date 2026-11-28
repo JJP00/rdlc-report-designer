@@ -11,11 +11,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/**
- * Dos formas de perder trabajo: un guardado repetido que pisa un cambio externo,
- * y el editor de texto que pierde una expresión al insertar una línea encima.
- */
-
 const here = fileURLToPath(new URL('.', import.meta.url));
 const mainEntry = join(here, '..', 'out', 'main', 'main.js');
 const corpus = join(here, '..', '..', '..', 'fixtures', 'corpus');
@@ -54,7 +49,6 @@ async function launch(fixture: string): Promise<void> {
 }
 
 test.afterEach(async () => {
-  // El cierre pide confirmación si quedan cambios: se descartan.
   const closing = app.close().catch(() => undefined);
   await page
     .getByTestId('unsaved-changes-dialog')
@@ -64,7 +58,6 @@ test.afterEach(async () => {
   await closing;
 });
 
-/** Todos los textbox de la proyección viva. */
 async function textboxes(): Promise<Textbox[]> {
   return page.evaluate(() => {
     const found: unknown[] = [];
@@ -99,7 +92,6 @@ test('repetir Guardar no pisa un cambio externo; «Guardar y sobrescribir» sí'
   await dialog.getByRole('button', { name: 'Ahora no' }).click();
   await expect(dialog).toBeHidden();
 
-  // Dos Ctrl+S seguidos: el pie avisa del rechazo y el disco no se toca.
   const rejected = page.getByText('El fichero cambió en disco', { exact: false }).first();
   for (let attempt = 0; attempt < 2; attempt += 1) {
     await page.keyboard.press('Control+s');

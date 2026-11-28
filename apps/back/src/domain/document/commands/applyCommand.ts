@@ -68,11 +68,6 @@ import {
   applySetGroupSorting,
 } from './tablixGroups.js';
 
-/**
- * Aplica un comando como una **transacción**: si se rechaza o lanza, el documento
- * queda como estaba; si se aplica, `change` permite deshacerlo y rehacerlo.
- * Ningún comando tiene que limpiar lo que dejó a medias.
- */
 export function applyCommand(
   ctx: CommandContext,
   command: DomainCommand,
@@ -92,11 +87,6 @@ export function applyCommand(
   return right({ ...result.value, change: transaction.commit() });
 }
 
-/**
- * Dispatcher de comandos del dominio (públicos e internos).
- * Si un comando no está implementado todavía se rechaza explícitamente
- * (nunca se ignora en silencio).
- */
 function dispatch(
   ctx: CommandContext,
   command: DomainCommand,

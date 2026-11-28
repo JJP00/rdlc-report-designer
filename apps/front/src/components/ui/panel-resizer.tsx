@@ -5,36 +5,15 @@ import { cn } from '@/lib/utils';
 
 export interface PanelResizerProps {
   panel: PanelKey;
-  /**
-   * Borde del panel en el que va: `right` (paneles de la izquierda), `left`
-   * (Propiedades, a la derecha) o `top` (Problemas, abajo).
-   */
   edge: 'left' | 'right' | 'top';
-  /** Tamaño actual del panel (px). */
   size: number;
-  /**
-   * Tamaño real al empezar (px), si puede diferir de `size` (Problemas sin alto
-   * fijo mide lo que su contenido): el arrastre parte de ahí, sin saltos.
-   */
   measure?: () => number;
-  /** Tamaño nuevo, ya dentro de los límites. */
   onResize: (px: number) => void;
-  /** Doble clic: tamaño original. */
   onReset: () => void;
-  /** Cuánto puede crecer el panel sin dejar el lienzo por debajo de su mínimo (px). */
   room: () => number;
-  /** Nombre accesible («Ancho de Jerarquía»). */
   label: string;
 }
 
-/**
- * Asidero del borde de un panel (patrón *window splitter* de WAI-ARIA): se
- * arrastra, se mueve con las flechas (Mayús: pasos largos), Inicio/Fin lo
- * llevan al mínimo/máximo y el doble clic devuelve el tamaño original.
- *
- * El panel que lo monta es `relative`; el asidero se centra sobre su borde y
- * pinta una línea al pasar por encima, con el foco o arrastrando.
- */
 export function PanelResizer({
   panel,
   edge,
@@ -49,7 +28,6 @@ export function PanelResizer({
   const dragRef = useRef<{ start: number; size: number; room: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const columns = edge !== 'top';
-  /** Signo del crecimiento: hacia la derecha crece un panel de la izquierda; el resto, al revés. */
   const grow = edge === 'right' ? 1 : -1;
   const { min, max } = PANEL_LIMITS[panel];
 
@@ -60,14 +38,12 @@ export function PanelResizer({
     if (!dragRef.current) return;
     dragRef.current = null;
     setDragging(false);
-    // Durante el arrastre el cursor y la selección de texto son de toda la ventana.
     document.body.style.removeProperty('cursor');
     document.body.style.removeProperty('user-select');
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     const step = event.shiftKey ? 64 : 16;
-    // El separador se mueve con la flecha de su eje; crecer depende del borde.
     const moves: Record<string, number | undefined> = columns
       ? { ArrowRight: step, ArrowLeft: -step }
       : { ArrowDown: step, ArrowUp: -step };

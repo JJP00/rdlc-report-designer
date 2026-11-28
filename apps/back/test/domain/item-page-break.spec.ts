@@ -7,14 +7,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { corpusByName } from '../golden/fixtures.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * G9 · salto de página del item (`PageBreak > BreakLocation`).
- *
- * Casos reales: `BTCQualityControl · Rectangle1` (`Start`) y
- * `SalesCreditMemoDEU · Rectangle3` (`End`); `PalletOutput · Rectangle1` no lo
- * declara (caso de creación).
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 
@@ -28,7 +20,6 @@ function open(name: string): {
   return { xml, doc, index: DocumentIndex.build(doc.root) };
 }
 
-/** Informe de laboratorio con los items indicados en el cuerpo. */
 function openLab(items: string) {
   const source = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
@@ -73,7 +64,6 @@ describe('G9 · setItemPageBreak', () => {
 
     const item = subtreeOf(xmlAdapter.serialize(doc), 'Rectangle3');
     expect(item).toContain('<BreakLocation>Start</BreakLocation>');
-    // Se reescribe el que había: no queda el `End` ni un segundo nodo.
     expect(item).not.toContain('<BreakLocation>End</BreakLocation>');
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
@@ -83,7 +73,6 @@ describe('G9 · setItemPageBreak', () => {
 
   it('quitarlo con null borra el bloque (y el undo lo reinserta)', () => {
     const { xml, doc, index } = open('BTCQualityControl.rdlc');
-    // El rectángulo contiene un Tablix con saltos de grupo: solo se quita el suyo.
     const before = (xml.match(/<PageBreak>/g) ?? []).length;
 
     const applied = applyCommand(
@@ -175,7 +164,6 @@ describe('G9 · setItemPageBreak', () => {
   });
 });
 
-/** Subárbol XML balanceado del item con ese `Name` (evita cortar en anidados). */
 function subtreeOf(output: string, name: string): string {
   const start = output.indexOf(`Name="${name}"`);
   if (start === -1) return '';

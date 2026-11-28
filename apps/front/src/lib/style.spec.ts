@@ -9,8 +9,6 @@ import {
   toPt,
 } from './style';
 
-/** Estilo efectivo del textbox: precedencia RDL run > párrafo > item. */
-
 function textbox(overrides: Partial<TextboxDto> = {}): TextboxDto {
   return {
     kind: 'textbox',
@@ -44,7 +42,6 @@ describe('effectiveTextStyle', () => {
 
     const style = effectiveTextStyle(item);
     expect(style?.fontSize).toEqual({ value: 12, unit: 'pt' });
-    // Solo el tamaño está en el run: el peso sigue siendo el del item.
     expect(style?.fontWeight).toBe('Normal');
   });
 
@@ -63,9 +60,7 @@ describe('effectiveTextStyle', () => {
   it('el item no alinea: un `<TextAlign>` suelto en el item se ignora (BC no lo lee)', () => {
     const item = textbox({ style: { textAlign: 'Right' } });
 
-    // Ni la barra de formato lo marca como activo…
     expect(effectiveTextStyle(item)?.textAlign).toBeUndefined();
-    // …ni el resto de claves del item dejan de caer (la excepción es solo textAlign).
     const mixed = textbox({ style: { textAlign: 'Right', fontWeight: 'Bold' } });
     expect(effectiveTextStyle(mixed)?.fontWeight).toBe('Bold');
   });
@@ -117,7 +112,6 @@ describe('toPt', () => {
 
 describe('paintColor', () => {
   it('las expresiones RDL no se pintan en diseño: cae al color por defecto', () => {
-    // Caso real del corpus: fondo por fila con IIF (BC lo evalúa, el diseñador no).
     expect(
       paintColor(
         '=IIF((Fields!BTCLineNo.Value \\ 10000) Mod 2 = 0, "LightGray", "White")',

@@ -15,34 +15,20 @@ import { PX_PER_CM, toPx } from './geometry';
 import { HEADER_PX } from './tablixChrome';
 
 export interface SelectionFrameProps {
-  /** Rectángulo en px de papel (medido del nodo Konva real). */
   rect: { x: number; y: number; width: number; height: number } | null;
   zoom: number;
-  /** Caja del item en cm (para redimensionar); ausente = no redimensionable. */
   box?: BoxCm;
-  /** Límites de la región en cm (solo items de primer nivel). */
   bounds?: { width: number; height: number };
-  /** Se llama al soltar un tirador con la caja ya normalizada (cm). */
   onResize?: (box: BoxCm) => void;
-  /**
-   * Rejilla del Tablix seleccionado: dibuja los **separadores internos** de
-   * columnas/filas (redimensionado de una sola columna o fila, como en RB).
-   * `offset` es el hueco de las cabeceras de grupo (el marco medido las
-   * incluye; las tiras solo cubren la rejilla del cuerpo).
-   */
   grid?: { columns: Length[]; rows: Length[]; offset?: { x: number; y: number } } | null;
   onResizeColumn?: (column: number, width: Length) => void;
   onResizeRow?: (row: number, height: Length) => void;
-  /** Con una celda seleccionada no hay tiradores de mover/redimensionar. */
   showHandles?: boolean;
-  /** Celdas seleccionadas: resalta sus cabeceras de fila/columna. */
   selection?: SelectedCell | null;
-  /** Click en una cabecera (Shift+click rango, Ctrl+click añade). */
   onSelectColumn?: (index: number, extend: boolean, toggle: boolean) => void;
   onSelectRow?: (index: number, extend: boolean, toggle: boolean) => void;
 }
 
-/** Cursores por tirador (feedback al pasar el ratón). */
 const CURSORS: Record<ResizeHandle, string> = {
   nw: 'nwse-resize',
   n: 'ns-resize',
@@ -54,16 +40,6 @@ const CURSORS: Record<ResizeHandle, string> = {
   w: 'ew-resize',
 };
 
-/**
- * Marco de selección en una capa superior (ningún item lo tapa) con **tiradores
- * de redimensionado**. El rect se mide del nodo Konva real porque el del modelo
- * depende del contenedor (una celda de Tablix no declara geometría propia).
- *
- * Durante el arrastre NO se re-renderiza con React: la previsualización del
- * recuadro se pinta moviendo un nodo Konva con `ref`. Si el componente se
- * re-renderizara, el tirador que se está arrastrando se desmontaría y Konva
- * perdería el drag (bug real que cazó el test automatizado).
- */
 export function SelectionFrame({
   rect,
   zoom,
@@ -89,8 +65,6 @@ export function SelectionFrame({
     const container = group?.getStage()?.container().getBoundingClientRect();
     if (!group || !container) return;
 
-    // QA (Playwright): dónde queda el tirador SE en pantalla, para arrastrarlo
-    // con el ratón real.
     const handle = group.findOne('.handle-se') as Konva.Node | undefined;
     if (handle && box) {
       const position = handle.getAbsolutePosition();
@@ -113,7 +87,6 @@ export function SelectionFrame({
   ): BoxCm | null => {
     const start = dragStart.current;
     if (!start) return null;
-    // Delta del puntero (px de pantalla) → cm de papel.
     return computeResize({
       handle,
       start: start.box,
@@ -128,8 +101,6 @@ export function SelectionFrame({
   const showPreview = (handle: ResizeHandle, node: Konva.Node, next: BoxCm): void => {
     const start = dragStart.current;
     if (!start) return;
-    // La previsualización parte del rect medido: funciona con items anidados
-    // (su Top/Left es relativo al contenedor).
     const preview = {
       x: rect.x + (next.left - start.box.left) * PX_PER_CM,
       y: rect.y + (next.top - start.box.top) * PX_PER_CM,
@@ -138,18 +109,10 @@ export function SelectionFrame({
     };
     previewRef.current?.setAttrs({ ...preview, visible: true });
     frameRef.current?.visible(false);
-    // El tirador sigue al recuadro (ya recortado e imantado), no al puntero:
-    // si el límite del contenedor frena la caja, el tirador se queda en su borde.
     placeHandle(node, handle, preview);
     previewRef.current?.getLayer()?.batchDraw();
   };
 
-  /**
-   * Coloca un tirador sobre un rect. Konva mueve el nodo arrastrado por su
-   * cuenta y react-konva solo reaplica `x`/`y` cuando cambian las props: si la
-   * caja no cambia (p. ej. el hijo ya toca el borde del rectángulo padre), el
-   * tirador se quedaba donde se soltó. Al soltar se devuelve a su sitio.
-   */
   const placeHandle = (
     node: Konva.Node,
     handle: ResizeHandle,
@@ -167,7 +130,6 @@ export function SelectionFrame({
 
   return (
     <Group ref={groupRef}>
-      {/* Recuadro real de la selección. */}
       <Rect
         ref={frameRef}
         x={rect.x}
@@ -182,7 +144,6 @@ export function SelectionFrame({
         listening={false}
       />
 
-      {/* Recuadro de previsualización (oculto hasta que se arrastra un tirador). */}
       <Rect
         ref={previewRef}
         visible={false}
@@ -194,8 +155,6 @@ export function SelectionFrame({
         listening={false}
       />
 
-      {/* Cabeceras estilo Report Builder: seleccionan fila/columna y sus
-          bordes redimensionan (también con una celda seleccionada). */}
       {grid && (onSelectColumn || onSelectRow || onResizeColumn || onResizeRow) ? (
         <TablixHeaders
           rect={rect}
@@ -247,8 +206,6 @@ export function SelectionFrame({
                 }}
                 onDragEnd={(event) => {
                   event.cancelBubble = true;
-                  // Vuelve a la posición de las props actuales; si la caja
-                  // cambia, el re-render con la proyección nueva lo mueve.
                   placeHandle(event.target, handle, rect);
                   const pointer = event.target.getStage()?.getPointerPosition();
                   const next = pointer ? resizeFrom(handle, pointer, event.evt.shiftKey) : null;
@@ -276,7 +233,6 @@ export function SelectionFrame({
   );
 }
 
-/** Sumas acumuladas de las longitudes (en px de papel). */
 function cumulative(lengths: Length[]): number[] {
   const result: number[] = [];
   let total = 0;
@@ -303,7 +259,6 @@ function TablixHeaders({
   zoom: number;
   columns: Length[];
   rows: Length[];
-  /** Hueco de las cabeceras de grupo en px de papel: ahí empieza la rejilla. */
   offset?: { x: number; y: number } | undefined;
   selection: SelectedCell | null;
   onSelectColumn?: (index: number, extend: boolean, toggle: boolean) => void;
@@ -320,9 +275,6 @@ function TablixHeaders({
   const inColumns = (index: number): boolean => selectedColumns.has(index);
   const inRows = (index: number): boolean => selectedRows.has(index);
 
-  // Previsualización del redimensionado por los bordes de cabecera: una línea
-  // discontinua en la frontera destino + una etiqueta con el tamaño resultante.
-  // Se mueve por refs (nunca re-render durante el drag: mataría el arrastre).
   const previewGroup = useRef<Konva.Group | null>(null);
   const previewLine = useRef<Konva.Line | null>(null);
   const previewBadge = useRef<Konva.Rect | null>(null);
@@ -334,7 +286,6 @@ function TablixHeaders({
     const badge = previewBadge.current;
     const text = previewText.current;
     if (!group || !line || !badge || !text) return;
-    // Tamaños en px de pantalla (no escalan con el zoom).
     const badgeWidth = 54 / zoom;
     const badgeHeight = 16 / zoom;
     const gap = 6 / zoom;
@@ -398,7 +349,6 @@ function TablixHeaders({
   };
 
   const showColumnPreview = (index: number, deltaCm: number): void => {
-    // Mismo cálculo que al soltar (resizeBoundary): la previsualización es exacta.
     const width = resizeBoundary(columns[index]!, deltaCm, 0.1);
     const left = index === 0 ? 0 : (columnEdges[index - 1] ?? 0);
     showEdgePreview(true, rect.x + offsetX + left + toPx(width), formatLength(width));
@@ -412,7 +362,6 @@ function TablixHeaders({
 
   return (
     <>
-      {/* Cabeceras de columna. */}
       {columns.map((_, index) => {
         const left = index === 0 ? 0 : (columnEdges[index - 1] ?? 0);
         const width = (columnEdges[index] ?? 0) - left;
@@ -449,7 +398,6 @@ function TablixHeaders({
         );
       })}
 
-      {/* Cabeceras de fila. */}
       {rows.map((_, index) => {
         const top = index === 0 ? 0 : (rowEdges[index - 1] ?? 0);
         const height = (rowEdges[index] ?? 0) - top;
@@ -486,7 +434,6 @@ function TablixHeaders({
         );
       })}
 
-      {/* Esquina. */}
       <Rect
         name="tablix-corner"
         x={rect.x - HEADER_PX}
@@ -500,7 +447,6 @@ function TablixHeaders({
         listening={false}
       />
 
-      {/* Previsualización del borde arrastrado (oculta hasta el drag). */}
       <Group ref={previewGroup} name="edge-preview" visible={false} listening={false}>
         <Line
           ref={previewLine}
@@ -524,7 +470,6 @@ function TablixHeaders({
         />
       </Group>
 
-      {/* Bordes de las cabeceras: se arrastran para redimensionar (como RB). */}
       {onResizeColumn
         ? columnEdges.map((edge, index) => (
             <HeaderResizeZone
@@ -562,7 +507,6 @@ function TablixHeaders({
   );
 }
 
-/** Zona de arrastre en el borde de una cabecera (redimensiona esa fila/columna). */
 function HeaderResizeZone({
   vertical,
   x,
@@ -579,21 +523,13 @@ function HeaderResizeZone({
   length: number;
   zoom: number;
   onDragged: (deltaCm: number) => void;
-  /** Por cada paso del drag, con el delta acumulado en cm. */
   onPreviewMove?: (deltaCm: number) => void;
-  /** Al soltar, antes de aplicar el comando. */
   onPreviewEnd?: () => void;
 }): ReactNode {
   const thickness = 8 / zoom;
   const startPointer = useRef<{ x: number; y: number } | null>(null);
   const startLocal = useRef<{ x: number; y: number } | null>(null);
 
-  /**
-   * Delta del puntero en cm. Se mide con la posición del puntero (px de
-   * pantalla) entre el zoom y los px de papel por cm: leer la posición del nodo
-   * añadiría el factor de escala del stage por segunda vez (la frontera se
-   * movería de más con zoom ≠ 100 %).
-   */
   const deltaCm = (event: Konva.KonvaEventObject<DragEvent>): number | null => {
     const pointer = event.target.getStage()?.getPointerPosition();
     const start = startPointer.current;
@@ -621,8 +557,6 @@ function HeaderResizeZone({
         if (stage) stage.container().style.cursor = '';
       }}
       onMouseDown={(event) => {
-        // El gesto empieza en el mousedown: el `dragstart` de Konva llega
-        // después de su umbral (3 px) y el delta perdería ese tramo.
         startPointer.current = event.target.getStage()?.getPointerPosition() ?? null;
         startLocal.current = { x: event.target.x(), y: event.target.y() };
       }}
@@ -641,7 +575,6 @@ function HeaderResizeZone({
       onDragEnd={(event) => {
         event.cancelBubble = true;
         const delta = deltaCm(event);
-        // El nodo vuelve a su sitio: la posición la fija la proyección.
         const local = startLocal.current;
         if (local) {
           event.target.x(local.x);
@@ -657,12 +590,10 @@ function HeaderResizeZone({
   );
 }
 
-/** Etiqueta del tamaño resultante (p. ej. «2.4 cm»), en la unidad declarada. */
 function formatLength(length: Length): string {
   return `${Number(length.value.toFixed(2))} ${length.unit}`;
 }
 
-/** Posición de cada tirador sobre el rect (px de papel). */
 function handlePosition(
   handle: ResizeHandle,
   rect: { x: number; y: number; width: number; height: number },
@@ -692,7 +623,6 @@ function handlePosition(
   }
 }
 
-/** Esquinas del rectángulo (adorno cuando el item no se puede redimensionar). */
 function cornerPoints(rect: {
   x: number;
   y: number;

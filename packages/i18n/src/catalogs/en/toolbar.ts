@@ -1,7 +1,3 @@
-/**
- * Toolbar superior: menú Fichero, acciones de edición, zoom, breadcrumb y
- * barra de formato (barrido i18n: módulo «toolbar»).
- */
 export const toolbar = {
   file: {
     new: 'New',
@@ -30,7 +26,6 @@ export const toolbar = {
     toggleHierarchy: 'Show or hide hierarchy',
     inspector: 'Properties',
     toggleInspector: 'Show or hide properties',
-    /** Cabecera del panel de Propiedades y su tira plegada. */
     inspectorTitle: 'Properties',
     collapseInspector: 'Hide properties',
     expandInspector: 'Show properties',

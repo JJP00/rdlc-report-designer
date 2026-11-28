@@ -1,12 +1,6 @@
 import { IPC_EVENTS } from '@rdlc-designer/contracts';
 import type { EventBusPort } from '../application/ports/out/EventBusPort.js';
 
-/**
- * Adaptador de salida del servidor MCP: no hay ventana a la que avisar, así
- * que los eventos que el front mostraría como diálogo (conflicto, fichero
- * desaparecido, recarga externa) se convierten en **avisos** que el agente
- * recibe junto a la siguiente respuesta de esa sesión.
- */
 export class HeadlessEventBus implements EventBusPort {
   private readonly notices = new Map<string, string[]>();
 
@@ -24,7 +18,6 @@ export class HeadlessEventBus implements EventBusPort {
         );
         break;
       case IPC_EVENTS.documentChanged:
-        // `internal` is the echo of our own commands/undo: not news.
         if (event['reason'] === 'external') {
           this.push(
             sessionId,
@@ -51,7 +44,6 @@ export class HeadlessEventBus implements EventBusPort {
     }
   }
 
-  /** Pending notices for the session (cleared when read). */
   drain(sessionId: string): string[] {
     const pending = this.notices.get(sessionId) ?? [];
     this.notices.delete(sessionId);
@@ -64,7 +56,6 @@ export class HeadlessEventBus implements EventBusPort {
 
   private push(sessionId: string, message: string): void {
     const list = this.notices.get(sessionId) ?? [];
-    // No duplicates: a noisy watcher must not bloat the response.
     if (!list.includes(message)) list.push(message);
     this.notices.set(sessionId, list);
   }

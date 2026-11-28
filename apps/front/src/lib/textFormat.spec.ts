@@ -11,7 +11,6 @@ import {
   presetValue,
 } from './textFormat';
 
-/** La expresión real del corpus: comillas dobles y `First(…)` intactos. */
 const CORPUS_EXPRESSION = '=First(Fields!BTCFormatcurrency_Lbl.Value, "DataSet_Result")';
 
 describe('textFormat · presets', () => {
@@ -39,7 +38,6 @@ describe('textFormat · General', () => {
   it("Vaciar el campo vuelve a General con `null` (nunca `''`)", () => {
     expect(normalizeFormatInput('')).toBeNull();
     expect(normalizeFormatInput('   ')).toBeNull();
-    // Un `=` suelto es una expresión rota: también vuelve a General.
     expect(normalizeFormatInput('=')).toBeNull();
     expect(GENERAL_FORMAT).toBeNull();
   });
@@ -112,7 +110,6 @@ describe('textFormat · formato efectivo', () => {
       },
       { runs: [{ value: 'C' }] },
     ];
-    // El párrafo 2 y el item no declaran formato: el run C queda sin formato.
     expect(commonEffectiveFormat(paragraphs)).toBe('mixed');
   });
 

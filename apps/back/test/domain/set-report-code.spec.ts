@@ -4,11 +4,6 @@ import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js'
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * `setReportCode`: casos límite del bloque `<Code>`. Crear, cambiar y quitar el
- * bloque están en `page-commands.spec.ts`.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 function open(inner: string) {
@@ -38,11 +33,6 @@ describe('setReportCode · casos límite', () => {
     expect(ctx.root.child('Code')?.text() ?? '').toBe('');
   });
 
-  /*
-   * Regresión, antes del arreglo: el inverso es `setReportCode` con el texto anterior (''),
-   * y un código vacío QUITA el bloque: el `<Code></Code>` que ya estaba en el
-   * fichero desaparece al deshacer.
-   */
   it('regresión: el undo conserva el <Code></Code> que ya existía (byte-exacto)', () => {
     const { source, doc } = writeAndUndo();
 
