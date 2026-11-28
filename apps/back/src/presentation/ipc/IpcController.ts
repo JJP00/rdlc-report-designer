@@ -12,6 +12,7 @@ import {
   pasteRequestSchema,
   pickSavePathRequestSchema,
   saveAsRequestSchema,
+  saveRequestSchema,
   sessionRequestSchema,
   setLocaleRequestSchema,
   type CloseResult,
@@ -213,9 +214,9 @@ export class IpcController {
 
     ipcMain.handle(IPC_CHANNELS.save, (_event, payload) =>
       this.handle(
-        sessionRequestSchema,
+        saveRequestSchema,
         payload,
-        (req) => this.sessions.save(req.sessionId),
+        (req) => this.sessions.save(req.sessionId, { overwrite: req.overwrite }),
         (value: SaveSessionResult): SaveResult => ({
           ok: true,
           path: value.path,

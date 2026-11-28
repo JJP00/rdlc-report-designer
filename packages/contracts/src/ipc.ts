@@ -198,6 +198,12 @@ export type WindowCloseConfirmation = z.infer<typeof windowCloseConfirmationSche
 export const sessionRequestSchema = z.object({ sessionId: z.string().min(1) }).strict();
 export type SessionRequest = z.infer<typeof sessionRequestSchema>;
 
+export const saveRequestSchema = sessionRequestSchema.extend({
+  /** Pisar el cambio externo del que ya se avisó con `E_CONFLICT`. */
+  overwrite: z.boolean().optional(),
+});
+export type SaveRequest = z.infer<typeof saveRequestSchema>;
+
 export const saveAsRequestSchema = z
   .object({ sessionId: z.string().min(1), path: z.string().min(1) })
   .strict();

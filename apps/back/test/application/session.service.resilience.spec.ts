@@ -84,8 +84,13 @@ describe('Resiliencia · conflicto al guardar (BUG-52)', () => {
     // No se pisó el fichero externo.
     expect(await readFile(path, 'utf8')).toBe(external);
 
+    // Repetir un guardado normal no pisa nada.
+    const retry = await service.save(sessionId);
+    expect(retry.isLeft()).toBe(true);
+    expect(await readFile(path, 'utf8')).toBe(external);
+
     // «Guardar y sobrescribir»: el **mismo** cambio ya no se rechaza.
-    const second = await service.save(sessionId);
+    const second = await service.save(sessionId, { overwrite: true });
     expect(second.isRight()).toBe(true);
     expect(await readFile(path, 'utf8')).toContain('5cm');
 
@@ -99,6 +104,30 @@ describe('Resiliencia · conflicto al guardar (BUG-52)', () => {
     const third = await service.save(sessionId);
     expect(third.isLeft()).toBe(true);
     if (third.isLeft()) expect(third.value.code).toBe('E_CONFLICT');
+  });
+});
+
+describe('Resiliencia · sobrescribir solo el cambio avisado', () => {
+  it('overwrite sin aviso previo o tras un cambio nuevo vuelve a avisar', async () => {
+    const { service, tmp } = await makeService();
+    const path = await writeFixture(tmp, 'PalletOutput.rdlc');
+    const opened = await service.open(path);
+    if (!opened.isRight()) throw new Error('no abrió');
+    const sessionId = opened.value.sessionId;
+    const original = await readFile(path, 'utf8');
+    const first = original.replace('<Value>(</Value>', '<Value>[UNO]</Value>');
+    const second = original.replace('<Value>(</Value>', '<Value>[SEGUNDO]</Value>');
+
+    await writeFile(path, first, 'utf8');
+    expect((await service.save(sessionId, { overwrite: true })).isLeft()).toBe(true);
+    expect(await readFile(path, 'utf8')).toBe(first);
+
+    await writeFile(path, second, 'utf8');
+    expect((await service.save(sessionId, { overwrite: true })).isLeft()).toBe(true);
+    expect(await readFile(path, 'utf8')).toBe(second);
+
+    expect((await service.save(sessionId, { overwrite: true })).isRight()).toBe(true);
+    expect(await readFile(path, 'utf8')).toBe(original);
   });
 });
 

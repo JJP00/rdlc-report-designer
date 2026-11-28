@@ -44,6 +44,7 @@ import type {
   EditTarget,
   ISessionService,
   OpenSessionResult,
+  SaveOptions,
   SaveSessionResult,
   SaveWarningReason,
   TouchOptions,
@@ -67,6 +68,11 @@ interface Session {
   writing: boolean;
   /** true si el fichero desapareció del disco (borrado/movido externo, BUG-55). */
   missing: boolean;
+  /**
+   * Contenido externo del que ya se avisó y está sin resolver. Es lo único que
+   * «sobrescribir» puede pisar; la referencia del disco no se mueve por avisar.
+   */
+  reportedConflict?: Buffer;
   /** Subárboles desprendidos copiados/cortados (portapapeles de la sesión). */
   clipboard?: ClipboardContent;
   unwatch?: Unwatch;
@@ -188,11 +194,17 @@ export class SessionService implements ISessionService {
   }
 
   /** Serializado con las demás operaciones de fichero de la sesión (BUG-54). */
-  async save(sessionId: string): Promise<Either<DomainError, SaveSessionResult>> {
-    return this.enqueue(sessionId, () => this.saveLocked(sessionId));
+  async save(
+    sessionId: string,
+    options?: SaveOptions,
+  ): Promise<Either<DomainError, SaveSessionResult>> {
+    return this.enqueue(sessionId, () => this.saveLocked(sessionId, options?.overwrite === true));
   }
 
-  private async saveLocked(sessionId: string): Promise<Either<DomainError, SaveSessionResult>> {
+  private async saveLocked(
+    sessionId: string,
+    overwrite: boolean,
+  ): Promise<Either<DomainError, SaveSessionResult>> {
     const session = this.sessions.get(sessionId);
     if (!session) return left(UnknownSessionError.create(sessionId));
 
@@ -200,18 +212,15 @@ export class SessionService implements ISessionService {
     // (debounce, unidad de red): Guardar comprueba el disco para no pisar una
     // edición externa en silencio (BUG-20).
     if (!(await this.referenceStillOnDisk(session))) {
-      // La referencia avanza al estado externo actual (BUG-52): un «Guardar y
-      // sobrescribir» posterior no vuelve a rechazarse por **este mismo**
-      // cambio; otro cambio distinto sí se detectará (mtime/tamaño distintos o
-      // bytes distintos de `originalBytes`, que solo avanza en `writeTo`).
-      try {
-        const diskStat = await this.fileSystem.stat(session.filePath);
-        session.lastWriteMs = diskStat.mtimeMs;
-        session.lastWriteSize = diskStat.size;
-      } catch {
-        // No se pudo leer el estado: el siguiente intento lo comprobará igual.
+      // Solo «Guardar y sobrescribir» pisa el cambio externo, y solo el que ya
+      // se avisó (BUG-52): repetir un guardado normal vuelve a rechazarse.
+      const read = await this.tryRead(session.filePath);
+      const external = read.isRight() ? read.value : undefined;
+      const accepted = overwrite && external && session.reportedConflict?.equals(external);
+      if (!accepted) {
+        session.reportedConflict = external;
+        return left(FileConflictError.create(session.filePath));
       }
-      return left(FileConflictError.create(session.filePath));
     }
 
     const serialized = this.serializeValidated(session);
@@ -322,6 +331,7 @@ export class SessionService implements ISessionService {
     session.document = parsed.value;
     session.index = DocumentIndex.build(parsed.value.root);
     session.originalBytes = read.value;
+    session.reportedConflict = undefined;
     session.version += 1;
     session.lastWriteMs = diskStat.mtimeMs;
     session.lastWriteSize = diskStat.size;
@@ -539,11 +549,10 @@ export class SessionService implements ISessionService {
       // trabajo del usuario (se perdería en silencio). Se avisa al front y la
       // decisión (recargar / sobrescribir) queda para el diálogo de conflicto.
       if (session.dirty) {
-        // La referencia de disco pasa al estado externo: si el usuario decide
-        // «sobrescribir», el guardado posterior no vuelve a rechazarse por este
-        // mismo cambio (el aviso ya se dio); otro cambio distinto sí se detecta.
-        session.lastWriteMs = stat.mtimeMs;
-        session.lastWriteSize = stat.size;
+        // Se anota lo avisado para que «sobrescribir» pueda pisarlo; la
+        // referencia no se mueve, así un guardado normal sigue rechazándose.
+        if (session.reportedConflict?.equals(bytes)) return;
+        session.reportedConflict = bytes;
         this.events.send(IPC_EVENTS.conflictDetected, {
           sessionId,
           filePath: session.filePath,
@@ -572,6 +581,7 @@ export class SessionService implements ISessionService {
       session.document = doc;
       session.index = DocumentIndex.build(doc.root);
       session.originalBytes = bytes;
+      session.reportedConflict = undefined;
       // El portapapeles guardaba nodos del documento anterior: se descarta.
       session.clipboard = undefined;
       session.version += 1;
@@ -728,6 +738,7 @@ export class SessionService implements ISessionService {
       session.lastWriteMs = stat.mtimeMs;
       session.lastWriteSize = stat.size;
       session.originalBytes = bytes;
+      session.reportedConflict = undefined;
       // El guardado (re)creó el fichero: si se había dado por perdido, vuelve
       // (BUG-55). En `saveAs` se pasó la ruta nueva.
       this.clearMissing(session, filePath);

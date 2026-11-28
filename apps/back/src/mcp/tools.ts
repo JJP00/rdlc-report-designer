@@ -306,8 +306,15 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
       title: 'Save the report',
       description:
         'Writes the session to its file. Validates against the RDL 2016 schema first and refuses an invalid report (E_VALIDATION, with the problems). ' +
-        'Fails with E_CONFLICT if the file changed on disk since it was opened; then use rdlc_reload or rdlc_save_as.',
-      inputSchema: { sessionId },
+        'Fails with E_CONFLICT if the file changed on disk since it was opened; saving again keeps failing. ' +
+        'Then use rdlc_reload or rdlc_save_as. Pass `overwrite: true` only when the user asked to replace that external change.',
+      inputSchema: {
+        sessionId,
+        overwrite: z
+          .boolean()
+          .optional()
+          .describe('Replace the external change reported by the previous E_CONFLICT'),
+      },
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -315,8 +322,8 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
         openWorldHint: false,
       },
     },
-    guard(async ({ sessionId: id }) => {
-      const saved = unwrap(await sessions.save(id));
+    guard(async ({ sessionId: id, overwrite }) => {
+      const saved = unwrap(await sessions.save(id, { overwrite }));
       if ('reply' in saved) return saved.reply;
       return reply(
         {

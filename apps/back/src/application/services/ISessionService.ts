@@ -26,6 +26,11 @@ export interface SaveSessionResult {
   warningReason?: SaveWarningReason;
 }
 
+export interface SaveOptions {
+  /** Pisar el cambio externo del que ya se avisó con `E_CONFLICT`. */
+  overwrite?: boolean;
+}
+
 /** Motivos de aviso de guardado (i18n: `native.saveWarnings.<reason>`). */
 export type SaveWarningReason = 'watchUnsupported';
 
@@ -60,7 +65,7 @@ export interface ISessionService {
   open(filePath: string): Promise<Either<DomainError, OpenSessionResult>>;
   /** Escribe la plantilla en blanco en `filePath` y la abre como sesión nueva. */
   createNew(filePath: string): Promise<Either<DomainError, OpenSessionResult>>;
-  save(sessionId: string): Promise<Either<DomainError, SaveSessionResult>>;
+  save(sessionId: string, options?: SaveOptions): Promise<Either<DomainError, SaveSessionResult>>;
   /** Guarda copiando a `filePath`: la sesión pasa a apuntar y vigilar ahí. */
   saveAs(sessionId: string, filePath: string): Promise<Either<DomainError, SaveSessionResult>>;
   /**

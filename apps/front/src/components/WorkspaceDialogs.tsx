@@ -48,7 +48,7 @@ export function WorkspaceDialogs({
       void core.reloadFromDisk();
       return;
     }
-    const saving = action === 'overwrite' ? core.save() : core.saveAs();
+    const saving = action === 'overwrite' ? core.overwriteConflict() : core.saveAs();
     void saving.then((saved) => {
       if (saved) onConflictOpenChange(false);
     });

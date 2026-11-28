@@ -208,8 +208,13 @@ describe('F0 · SessionService (abrir / guardar / vigilar)', () => {
         ?.text(),
     ).toBe('EDITADO');
 
-    // Guardar sobrescribe el cambio externo (decisión explícita del usuario).
-    const saved = await service.save(sessionId);
+    // Un guardado normal no pisa el cambio externo, tampoco tras el aviso.
+    const plain = await service.save(sessionId);
+    expect(plain.isLeft()).toBe(true);
+    expect(await readFile(path, 'utf8')).toBe(external);
+
+    // Sobrescribir es una decisión explícita del usuario.
+    const saved = await service.save(sessionId, { overwrite: true });
     expect(saved.isRight()).toBe(true);
     expect(await readFile(path, 'utf8')).toContain('EDITADO');
   });

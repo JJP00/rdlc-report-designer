@@ -60,8 +60,8 @@ const api: RdlcApi = {
   createNew: (path: string): Promise<OpenFileResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.createNew, { path }),
 
-  save: (sessionId: string): Promise<SaveResult> =>
-    ipcRenderer.invoke(IPC_CHANNELS.save, { sessionId }),
+  save: (sessionId: string, options?: { overwrite?: boolean }): Promise<SaveResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.save, { sessionId, ...options }),
 
   saveAs: (sessionId: string, path: string): Promise<SaveResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.saveAs, { sessionId, path }),

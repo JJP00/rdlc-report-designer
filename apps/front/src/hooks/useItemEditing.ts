@@ -1,4 +1,5 @@
 import type {
+  ProjectionDto,
   BatchableCommand,
   ItemDto,
   Length,
@@ -234,8 +235,8 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
   const translator = useTranslator();
   const {
     doc,
-    sendCommand,
-    updateProjection,
+    sendCommand: sendToSession,
+    updateProjection: patchProjection,
     setStatus,
     setError,
     ui: tabUi,
@@ -246,6 +247,24 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
 
   /** Sesión de la pestaña activa (las respuestas diferidas escriben en la suya). */
   const sessionId = doc?.sessionId ?? null;
+
+  /**
+   * Comandos y vista previa van al documento **para el que se creó** el
+   * callback, no al activo cuando se ejecuta: un cambio diferido (el color del
+   * selector se entrega al parar o al desmontar) puede llegar con otra pestaña
+   * delante, que puede tener un item con el mismo nombre.
+   */
+  const sendCommand = useCallback(
+    (command: RdlcCommand, target: string | undefined = sessionId ?? undefined) =>
+      sendToSession(command, target),
+    [sendToSession, sessionId],
+  );
+  const updateProjection = useCallback(
+    (patch: (projection: ProjectionDto) => ProjectionDto): void => {
+      if (sessionId !== null) patchProjection(patch, sessionId);
+    },
+    [patchProjection, sessionId],
+  );
 
   /**
    * Selección de la pestaña activa: vive en su `ui` (bloque D) y sobrevive al

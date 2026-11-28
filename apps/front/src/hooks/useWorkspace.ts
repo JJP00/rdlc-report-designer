@@ -114,7 +114,10 @@ export interface WorkspaceCore {
   /** Ejecuta un comando en la pestaña activa y reconcilia el optimismo. */
   sendCommand: (command: RdlcCommand, sessionId?: string) => Promise<CommandResult | undefined>;
   /** Actualiza la proyección de la pestaña activa de forma optimista. */
-  updateProjection: (patch: (projection: ProjectionDto) => ProjectionDto) => void;
+  updateProjection: (
+    patch: (projection: ProjectionDto) => ProjectionDto,
+    sessionId?: string,
+  ) => void;
   /**
    * Actualiza el `ui` (selección, zoom, paneles) de la pestaña **activa**; si
    * el parche no cambia nada, no re-renderiza.
@@ -143,6 +146,8 @@ export interface WorkspaceCore {
   createNew: () => void;
   /** Guardar la pestaña activa; `true` si se escribió. */
   save: () => Promise<boolean>;
+  /** «Guardar y sobrescribir»: pisa el cambio externo del que avisó el conflicto. */
+  overwriteConflict: () => Promise<boolean>;
   /** Guardar como… (pide ruta); `true` si se escribió. */
   saveAs: () => Promise<boolean>;
   /** Cerrar la pestaña activa (con guarda de cambios). */
@@ -534,14 +539,14 @@ export function useWorkspace(): WorkspaceCore {
 
   /** Cuerpo del guardado (sin guarda): lo ejecuta `saveTab` bajo la guarda por sesión. */
   const runSave = useCallback(
-    async (sessionId: string): Promise<boolean> => {
+    async (sessionId: string, overwrite: boolean): Promise<boolean> => {
       const tab = stateRef.current.tabs.get(sessionId);
       if (!tab) return false;
       const endOperation = beginOperation(sessionId, t('app.status.saving'));
       try {
         setWorkspaceError(null);
         setTabError(sessionId, null);
-        const result = await window.api.save(sessionId);
+        const result = await window.api.save(sessionId, { overwrite });
         if (!stateRef.current.tabs.has(sessionId)) return false;
         if (!result.ok) {
           // El backend rechazó pisar un cambio externo que no llegó a detectar:
@@ -584,11 +589,11 @@ export function useWorkspace(): WorkspaceCore {
 
   /** Guardar: `true` si se escribió (para encadenar «guardar y …»). */
   const saveTab = useCallback(
-    async (sessionId: string): Promise<boolean> => {
+    async (sessionId: string, overwrite = false): Promise<boolean> => {
       if (!stateRef.current.tabs.has(sessionId)) return false;
       // Guarda por sesión: si ya hay una operación en esta pestaña se encadena
       // detrás (no se descarta); otras pestañas no se ven afectadas.
-      return sessionOps.run(sessionId, 'save', () => runSave(sessionId));
+      return sessionOps.run(sessionId, 'save', () => runSave(sessionId, overwrite));
     },
     [runSave, sessionOps],
   );
@@ -596,6 +601,11 @@ export function useWorkspace(): WorkspaceCore {
   const save = useCallback((): Promise<boolean> => {
     const sessionId = stateRef.current.activeSessionId;
     return sessionId === null ? Promise.resolve(false) : saveTab(sessionId);
+  }, [saveTab]);
+
+  const overwriteConflict = useCallback((): Promise<boolean> => {
+    const sessionId = stateRef.current.activeSessionId;
+    return sessionId === null ? Promise.resolve(false) : saveTab(sessionId, true);
   }, [saveTab]);
 
   /** Guardar como: pide ruta y la sesión pasa a apuntar ahí (clave del anti-duplicados). */
@@ -1136,10 +1146,10 @@ export function useWorkspace(): WorkspaceCore {
   );
 
   const updateProjection = useCallback(
-    (patch: (projection: ProjectionDto) => ProjectionDto): void => {
-      const sessionId = stateRef.current.activeSessionId;
-      if (sessionId === null) return;
-      setWorkspace((current) => patchTabProjection(current, sessionId, patch));
+    (patch: (projection: ProjectionDto) => ProjectionDto, sessionId?: string): void => {
+      const targetSessionId = sessionId ?? stateRef.current.activeSessionId;
+      if (targetSessionId === null) return;
+      setWorkspace((current) => patchTabProjection(current, targetSessionId, patch));
     },
     [setWorkspace],
   );
@@ -1286,6 +1296,7 @@ export function useWorkspace(): WorkspaceCore {
     openPaths,
     createNew,
     save,
+    overwriteConflict,
     saveAs,
     close,
     closeTab: requestCloseTab,

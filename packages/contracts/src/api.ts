@@ -42,7 +42,7 @@ export interface RdlcApi {
   openFile(path: string): Promise<OpenFileResult>;
   /** Crea un informe nuevo en blanco en `path` y lo abre. */
   createNew(path: string): Promise<OpenFileResult>;
-  save(sessionId: string): Promise<SaveResult>;
+  save(sessionId: string, options?: { overwrite?: boolean }): Promise<SaveResult>;
   /** Guarda copiando a `path` (la sesión pasa a apuntar ahí). */
   saveAs(sessionId: string, path: string): Promise<SaveResult>;
   /** Recarga desde disco descartando los cambios locales (conflicto resuelto). */
