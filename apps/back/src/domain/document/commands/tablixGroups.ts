@@ -11,14 +11,8 @@ import {
   setNodeTextChange,
   type Detached,
 } from './nodeChanges.js';
-import {
-  leafAt,
-  memberAt,
-  memberLeafRange,
-  tablixColumns,
-  tablixHierarchy,
-  tablixRows,
-} from './tablixParts.js';
+import { findMember } from './memberVisibility.js';
+import { leafAt, memberAt, memberLeafRange, tablixColumns, tablixRows } from './tablixParts.js';
 import { findGroupByName } from './scopeNames.js';
 
 export type SetGroupExpressionCommand = Extract<RdlcCommand, { cmd: 'setGroupExpression' }>;
@@ -663,28 +657,9 @@ function findGroup(
   axis: 'row' | 'column',
   path: number[],
 ): Either<DomainError, FoundGroup> {
-  const tablix = ctx.index.get(id);
-  if (!tablix) return left(CommandRejectedError.of('itemMissing', { id }));
-
-  const root = tablixHierarchy(tablix, axis);
-  if (!root) {
-    return left(
-      CommandRejectedError.of(
-        axis === 'row' ? 'tablixHasNoRowHierarchy' : 'tablixHasNoColumnHierarchy',
-        { id },
-      ),
-    );
-  }
-
-  const member = memberAt(root, path);
-  if (!member) {
-    return left(
-      CommandRejectedError.of(axis === 'row' ? 'rowPathMissing' : 'columnPathMissing', {
-        path: path.join('.'),
-        id,
-      }),
-    );
-  }
+  const found = findMember(ctx, id, axis, path);
+  if (found.isLeft()) return left(found.value);
+  const member = found.value;
 
   const group = member.child('Group');
   if (!group) {

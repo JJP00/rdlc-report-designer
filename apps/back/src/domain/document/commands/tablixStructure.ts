@@ -30,6 +30,7 @@ import {
   tablixColumns,
   tablixRows,
   usesSlotCells,
+  type MemberRef,
   type PositionedCell,
 } from './tablixParts.js';
 
@@ -121,6 +122,36 @@ export function applyAddRow(
 }
 
 /**
+ * Contexto común de los comandos sobre una fila agrupada: las partes del
+ * Tablix, el miembro hoja de la fila y el grupo más interno de su cadena (el
+ * propio miembro puede ser grupo hoja). Rechaza si la fila no está en un grupo.
+ */
+function groupedRow(
+  ctx: CommandContext,
+  id: string,
+  row: number,
+): Either<DomainError, { parts: TablixParts; leaf: MemberRef; group: MemberRef }> {
+  const parts = tablixParts(ctx, id);
+  if (parts.isLeft()) return left(parts.value);
+
+  if (row >= parts.value.rows.length) {
+    return left(CommandRejectedError.of('rowOutOfTablix', { id, row }));
+  }
+
+  const chain = memberChainAt(parts.value.hierarchy, row);
+  if (!chain || chain.length === 0) {
+    return left(CommandRejectedError.of('rowHierarchyMemberMissing', { id, row }));
+  }
+
+  const group = [...chain].reverse().find((ref) => ref.member.child('Group'));
+  if (!group) {
+    return left(CommandRejectedError.of('rowNotInAGroup'));
+  }
+
+  return right({ parts: parts.value, leaf: chain[chain.length - 1]!, group });
+}
+
+/**
  * Fila **fuera del grupo** que contiene la fila `row`: se apoya en el grupo más
  * interno de su cadena (si el propio miembro es un grupo hoja, ese mismo) y el
  * nuevo miembro se inserta en el contenedor del padre, antes o después del
@@ -130,31 +161,11 @@ export function applyAddRowOutsideGroup(
   ctx: CommandContext,
   command: AddRowOutsideGroupCommand,
 ): Either<DomainError, CommandOutcome> {
-  const parts = tablixParts(ctx, command.id);
-  if (parts.isLeft()) return left(parts.value);
-  const { rows, hierarchy } = parts.value;
+  const found = groupedRow(ctx, command.id, command.row);
+  if (found.isLeft()) return left(found.value);
+  const { parts, group } = found.value;
 
-  if (command.row >= rows.length) {
-    return left(CommandRejectedError.of('rowOutOfTablix', { id: command.id, row: command.row }));
-  }
-
-  const chain = memberChainAt(hierarchy, command.row);
-  if (!chain || chain.length === 0) {
-    return left(
-      CommandRejectedError.of('rowHierarchyMemberMissing', {
-        id: command.id,
-        row: command.row,
-      }),
-    );
-  }
-
-  // El grupo más interno de la cadena (el propio miembro puede ser grupo hoja).
-  const group = [...chain].reverse().find((ref) => ref.member.child('Group'));
-  if (!group) {
-    return left(CommandRejectedError.of('rowNotInAGroup'));
-  }
-
-  const range = memberLeafRange(hierarchy, group.member);
+  const range = memberLeafRange(parts.hierarchy, group.member);
   if (!range) {
     return left(CommandRejectedError.of('groupLeafRangeMissing'));
   }
@@ -162,7 +173,7 @@ export function applyAddRowOutsideGroup(
   const above = command.where === 'above';
   return performAddRow(
     ctx,
-    parts.value,
+    parts,
     {
       // La fila nace pegada al borde del grupo (encima o debajo de sus hojas).
       row: above ? range.start : range.end + 1,
@@ -182,29 +193,9 @@ export function applyAddRowInsideGroup(
   ctx: CommandContext,
   command: AddRowInsideGroupCommand,
 ): Either<DomainError, CommandOutcome> {
-  const parts = tablixParts(ctx, command.id);
-  if (parts.isLeft()) return left(parts.value);
-  const { rows, hierarchy } = parts.value;
-
-  if (command.row >= rows.length) {
-    return left(CommandRejectedError.of('rowOutOfTablix', { id: command.id, row: command.row }));
-  }
-
-  const chain = memberChainAt(hierarchy, command.row);
-  if (!chain || chain.length === 0) {
-    return left(
-      CommandRejectedError.of('rowHierarchyMemberMissing', {
-        id: command.id,
-        row: command.row,
-      }),
-    );
-  }
-
-  const leaf = chain[chain.length - 1]!;
-  const group = [...chain].reverse().find((ref) => ref.member.child('Group'));
-  if (!group) {
-    return left(CommandRejectedError.of('rowNotInAGroup'));
-  }
+  const found = groupedRow(ctx, command.id, command.row);
+  if (found.isLeft()) return left(found.value);
+  const { parts, leaf, group } = found.value;
 
   const above = command.where === 'above';
   const created: RdlcNode[] = [];
@@ -226,7 +217,7 @@ export function applyAddRowInsideGroup(
 
   const outcome = performAddRow(
     ctx,
-    parts.value,
+    parts,
     { row: above ? command.row : command.row + 1, member },
     command.height,
     above ? 'next' : 'previous',
@@ -262,28 +253,10 @@ export function applyAddTotalRow(
   ctx: CommandContext,
   command: AddTotalRowCommand,
 ): Either<DomainError, CommandOutcome> {
-  const parts = tablixParts(ctx, command.id);
-  if (parts.isLeft()) return left(parts.value);
-  const { rows, hierarchy, columns } = parts.value;
-
-  if (command.row >= rows.length) {
-    return left(CommandRejectedError.of('rowOutOfTablix', { id: command.id, row: command.row }));
-  }
-
-  const chain = memberChainAt(hierarchy, command.row);
-  if (!chain || chain.length === 0) {
-    return left(
-      CommandRejectedError.of('rowHierarchyMemberMissing', {
-        id: command.id,
-        row: command.row,
-      }),
-    );
-  }
-
-  const group = [...chain].reverse().find((ref) => ref.member.child('Group'));
-  if (!group) {
-    return left(CommandRejectedError.of('rowNotInAGroup'));
-  }
+  const found = groupedRow(ctx, command.id, command.row);
+  if (found.isLeft()) return left(found.value);
+  const { parts, group } = found.value;
+  const { rows, hierarchy, columns } = parts;
 
   const range = memberLeafRange(hierarchy, group.member);
   if (!range) {
@@ -295,7 +268,7 @@ export function applyAddTotalRow(
   const above = command.where === 'above';
   return performAddRow(
     ctx,
-    parts.value,
+    parts,
     {
       row: above ? range.start : range.end + 1,
       member: { container: group.container, index: above ? group.index : group.index + 1 },
