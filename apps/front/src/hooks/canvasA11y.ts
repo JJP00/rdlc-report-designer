@@ -120,3 +120,24 @@ export function isTextEditingTarget(
     target.closest('.monaco-editor') !== null
   );
 }
+
+/** `input` sin texto que seleccionar. */
+const TEXTLESS_INPUTS = [
+  'button',
+  'checkbox',
+  'color',
+  'file',
+  'radio',
+  'range',
+  'reset',
+  'submit',
+];
+
+/**
+ * ¿Hay texto propio que Ctrl+A deba seleccionar? Fuera de él, el navegador
+ * seleccionaría los textos de toda la interfaz.
+ */
+export function hasSelectableText(target: HTMLElement | null): boolean {
+  if (!target || !isTextEditingTarget(target) || target.tagName === 'SELECT') return false;
+  return target.tagName !== 'INPUT' || !TEXTLESS_INPUTS.includes((target as HTMLInputElement).type);
+}

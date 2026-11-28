@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent } from 'react';
-import { isTextEditingTarget } from './canvasA11y';
+import { hasSelectableText, isTextEditingTarget } from './canvasA11y';
 import { NUDGE_PT_CM } from './useItemEditing';
 
 /**
@@ -88,6 +88,13 @@ export function useGlobalKeys(options: GlobalKeysOptions): void {
         '[role="dialog"][data-state="open"], [role="menu"][data-state="open"]',
       ),
     );
+
+    // Ctrl+A solo vale dentro de un texto: fuera resaltaría toda la interfaz
+    // (también con un diálogo abierto o sin documento).
+    if (accel && !event.altKey && key === 'a' && !hasSelectableText(target)) {
+      event.preventDefault();
+      return;
+    }
 
     // Ctrl+K: la paleta, también mientras se escribe en un panel (nunca encima
     // de un diálogo, que mantiene el foco y la trampa de Radix).
