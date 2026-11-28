@@ -127,7 +127,10 @@ export function useTextDraft(item: TextboxDto): TextDraft {
         current,
         {
           text: guarded.text,
-          paragraphs: textToParagraphs(guarded.text, current.present.paragraphs),
+          paragraphs: textToParagraphs(guarded.text, current.present.paragraphs, {
+            caret: guarded.caret,
+            known: item.paragraphs,
+          }),
         },
         guarded.changed ? { now } : { key: 'textarea', now },
       ),
@@ -252,7 +255,10 @@ export function useTextDraft(item: TextboxDto): TextDraft {
       text.slice(0, start) + emptyMarker + text.slice(end),
       start + emptyMarker.length,
     );
-    const nextParagraphs = textToParagraphs(guarded.text, paragraphs);
+    const nextParagraphs = textToParagraphs(guarded.text, paragraphs, {
+      caret: guarded.caret,
+      known: item.paragraphs,
+    });
     // Sin clave de ráfaga: insertar una expresión es un paso propio.
     const now = Date.now();
     setHistory((current) =>

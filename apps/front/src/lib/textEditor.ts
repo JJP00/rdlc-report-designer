@@ -198,77 +198,158 @@ export const EXPRESSION_CLOSE = '⟩';
  * con su **etiqueta** cuando la tienen (lo que muestra BC/RB).
  */
 export function paragraphsToText(paragraphs: ParagraphDto[]): string {
-  return paragraphs
-    .map((paragraph) =>
-      paragraph.runs
-        .map((run) => {
-          if (!isExpressionRun(run)) return run.value;
-          const inside = run.label !== undefined && run.label !== '' ? run.label : run.value;
-          return `${EXPRESSION_OPEN}${inside}${EXPRESSION_CLOSE}`;
-        })
-        .join(''),
-    )
-    .join('\n');
+  return paragraphs.map((paragraph) => paragraph.runs.map(runToText).join('')).join('\n');
+}
+
+function runToText(run: TextRunDto): string {
+  if (!isExpressionRun(run)) return run.value;
+  const inside = run.label !== undefined && run.label !== '' ? run.label : run.value;
+  return `${EXPRESSION_OPEN}${inside}${EXPRESSION_CLOSE}`;
+}
+
+export interface TextToParagraphsOptions {
+  /** Cursor tras el cambio: sitúa el cambio cuando el texto repetido lo hace ambiguo. */
+  caret?: number;
+  /** Párrafos del textbox al abrirlo: resuelven un marcador cortado y vuelto a pegar. */
+  known?: ParagraphDto[];
 }
 
 /**
- * Párrafos a partir del texto del textarea. Un marcador puede llevar la
- * **etiqueta** del run (`⟨BTCMyCompanyName⟩`) o su expresión
- * (`⟨=Code.GetData(13, 1)⟩`); al coincidir con un run del párrafo anterior se
- * conservan su expresión, su etiqueta y su formato (por consumo en orden). Un
- * marcador nuevo con `=` nace como expresión; sin `=` y sin coincidencia, como
- * texto. Los runs nuevos heredan el formato del run anterior del párrafo. Cada
- * línea conserva el estilo de su párrafo (`paragraphSources`).
+ * Párrafos a partir del texto del textarea. Lo que no ha cambiado sigue siendo
+ * **su** run, esté en la línea en que esté: se sigue de qué run anterior sale
+ * cada carácter (el textarea cambia un único tramo cada vez). Lo escrito se une
+ * al run que sustituye o al de su izquierda. Un marcador nuevo o movido se busca
+ * por su **etiqueta** (`⟨BTCMyCompanyName⟩`) o su expresión
+ * (`⟨=Code.GetData(13, 1)⟩`); con `=` nace como expresión y sin coincidencia,
+ * como texto. Cada línea conserva el estilo de su párrafo (`paragraphSources`).
  */
-export function textToParagraphs(text: string, previous: ParagraphDto[]): ParagraphDto[] {
+export function textToParagraphs(
+  text: string,
+  previous: ParagraphDto[],
+  options: TextToParagraphsOptions = {},
+): ParagraphDto[] {
+  const before = paragraphsToText(previous);
+  const { prefix, suffix } = editBounds(before, text, options.caret);
+  const beforeRuns = runByCharacter(previous);
+  const typedEnd = text.length - suffix;
+  const isTyped = (at: number): boolean => at >= prefix && at < typedEnd;
+  const originAt = (at: number): TextRunDto | undefined => {
+    if (isTyped(at)) return undefined;
+    return beforeRuns[at < prefix ? at : at - text.length + before.length];
+  };
+  const firstReplaced = prefix < before.length - suffix ? beforeRuns[prefix] : undefined;
+  const replaced = firstReplaced && !isExpressionRun(firstReplaced) ? firstReplaced : undefined;
+  const knownRuns = [...previous, ...(options.known ?? [])].flatMap((paragraph) => paragraph.runs);
+
   const lines = text.split('\n');
-  const sources = paragraphSources(paragraphsToText(previous).split('\n'), lines);
+  const sources = paragraphSources(before.split('\n'), lines);
+  let lineStart = 0;
+
   return lines.map((line, index) => {
-    const available = [...(previous[index]?.runs ?? [])];
+    const source = previous[sources[index] ?? -1];
+    const emptyRun = source?.runs.find((run) => run.value === '');
     const runs: TextRunDto[] = [];
 
     const neighborStyle = (): { style?: TextRunDto['style'] } => {
-      const neighbor = runs[runs.length - 1];
+      const neighbor = runs[runs.length - 1] ?? emptyRun;
       return neighbor?.style ? { style: { ...neighbor.style } } : {};
     };
 
-    const plain = (value: string): TextRunDto => {
-      const at = available.findIndex((run) => !isExpressionRun(run) && run.value === value);
-      const match = at === -1 ? undefined : available.splice(at, 1)[0];
-      if (match) return { ...match, ...(match.style ? { style: { ...match.style } } : {}) };
-      return { value, ...neighborStyle() };
+    const addMarker = (segment: string, at: number): void => {
+      const inside = segment.slice(EXPRESSION_OPEN.length, -EXPRESSION_CLOSE.length);
+      const origin = originAt(at);
+      const match =
+        origin && isExpressionRun(origin) && runToText(origin) === segment
+          ? origin
+          : knownRuns.find(
+              (run) => run.label === inside || (isExpressionRun(run) && run.value === inside),
+            );
+      runs.push(match ? copyRun(match) : { value: inside, ...neighborStyle() });
     };
 
-    const marked = (content: string): TextRunDto => {
-      const at = available.findIndex(
-        (run) => run.label === content || (isExpressionRun(run) && run.value === content),
-      );
-      const match = at === -1 ? undefined : available.splice(at, 1)[0];
-      if (match) return { ...match, ...(match.style ? { style: { ...match.style } } : {}) };
-      // Marcador nuevo: es expresión si empieza por `=` (lo dice su valor); un
-      // `⟨algo⟩` que no es expresión ni etiqueta conocida queda como texto.
-      return { value: content, ...neighborStyle() };
+    const addText = (segment: string, at: number): void => {
+      // Un texto reescrito entero que su párrafo ya tenía (movido): es ese run.
+      const moved =
+        isTyped(at) && isTyped(at + segment.length - 1)
+          ? source?.runs.find((run) => !isExpressionRun(run) && run.value === segment)
+          : undefined;
+      if (moved) {
+        runs.push(copyRun(moved));
+        return;
+      }
+      const owners = Array.from({ length: segment.length }, (_, offset) => {
+        if (isTyped(at + offset)) return replaced;
+        const origin = originAt(at + offset);
+        return origin && !isExpressionRun(origin) ? origin : undefined;
+      });
+      for (let i = 1; i < owners.length; i += 1) owners[i] ??= owners[i - 1];
+      for (let i = owners.length - 2; i >= 0; i -= 1) owners[i] ??= owners[i + 1];
+
+      let from = 0;
+      for (let to = 1; to <= segment.length; to += 1) {
+        if (to < segment.length && owners[to] === owners[from]) continue;
+        const owner = owners[from];
+        const value = segment.slice(from, to);
+        runs.push(owner ? { ...copyRun(owner), value } : { value, ...neighborStyle() });
+        from = to;
+      }
     };
 
-    let cursor = 0;
-    while (cursor < line.length) {
-      const open = line.indexOf(EXPRESSION_OPEN, cursor);
-      if (open === -1) break;
-      const close = line.indexOf(EXPRESSION_CLOSE, open + 1);
-      if (close === -1) break;
-
-      const before = line.slice(cursor, open);
-      if (before !== '') runs.push(plain(before));
-      const inside = line.slice(open + EXPRESSION_OPEN.length, close);
-      if (inside.trim() !== '') runs.push(marked(inside));
-      cursor = close + EXPRESSION_CLOSE.length;
+    let offset = lineStart;
+    for (const segment of splitMarkers(line)) {
+      if (segment.marker) addMarker(segment.text, offset);
+      else if (!isBlankPair(segment.text)) addText(segment.text, offset);
+      offset += segment.text.length;
     }
-    const tail = line.slice(cursor);
-    if (tail !== '' || runs.length === 0) runs.push(plain(tail));
+    if (runs.length === 0) runs.push(emptyRun ? copyRun(emptyRun) : { value: '' });
+    lineStart += line.length + 1;
 
-    const style = previous[sources[index] ?? -1]?.style;
-    return style ? { runs, style: { ...style } } : { runs };
+    return source?.style ? { runs, style: { ...source.style } } : { runs };
   });
+}
+
+function copyRun(run: TextRunDto): TextRunDto {
+  return { ...run, ...(run.style ? { style: { ...run.style } } : {}) };
+}
+
+/** Run al que pertenece cada carácter de `paragraphsToText` (`undefined` = salto de línea). */
+function runByCharacter(paragraphs: ParagraphDto[]): (TextRunDto | undefined)[] {
+  return paragraphs.flatMap((paragraph, index) => [
+    ...(index > 0 ? [undefined] : []),
+    ...paragraph.runs.flatMap((run) =>
+      Array.from({ length: runToText(run).length }, (): TextRunDto | undefined => run),
+    ),
+  ]);
+}
+
+/**
+ * Cuánto del principio y del final no cambia entre `prev` y `next`. El cambio
+ * termina en el caret: lo que hay detrás es el sufijo común. Si no cuadra
+ * (p. ej. arrastrar y soltar), el sufijo común más largo.
+ */
+function editBounds(
+  prev: string,
+  next: string,
+  caretAfter?: number,
+): { prefix: number; suffix: number } {
+  let suffix = caretAfter === undefined ? -1 : next.length - caretAfter;
+  if (
+    suffix < 0 ||
+    suffix > prev.length ||
+    prev.slice(prev.length - suffix) !== next.slice(next.length - suffix)
+  ) {
+    suffix = 0;
+    while (
+      suffix < prev.length &&
+      suffix < next.length &&
+      prev[prev.length - 1 - suffix] === next[next.length - 1 - suffix]
+    )
+      suffix += 1;
+  }
+  let prefix = 0;
+  const maxPrefix = Math.min(prev.length, next.length) - suffix;
+  while (prefix < maxPrefix && prev[prefix] === next[prefix]) prefix += 1;
+  return { prefix, suffix };
 }
 
 /**
@@ -302,6 +383,16 @@ export interface MarkerSegment {
   text: string;
   /** `true` si el tramo es un marcador que `textToParagraphs` convierte en run. */
   marker: boolean;
+}
+
+/** `⟨ ⟩` sin contenido: no es un run. */
+function isBlankPair(segment: string): boolean {
+  return (
+    segment.length >= 2 &&
+    segment.startsWith(EXPRESSION_OPEN) &&
+    segment.endsWith(EXPRESSION_CLOSE) &&
+    segment.slice(EXPRESSION_OPEN.length, -EXPRESSION_CLOSE.length).trim() === ''
+  );
 }
 
 /**
@@ -413,12 +504,7 @@ export function markerRunAt(
   for (const segment of splitMarkers(line)) {
     if (offset === column) return isRun(run) ? { paragraph, run, span } : null;
     // Un `⟨ ⟩` vacío no es run (`textToParagraphs` lo salta).
-    const blankPair =
-      !segment.marker &&
-      segment.text.length >= 2 &&
-      segment.text.startsWith(EXPRESSION_OPEN) &&
-      segment.text.endsWith(EXPRESSION_CLOSE);
-    if (!blankPair) run += 1;
+    if (segment.marker || !isBlankPair(segment.text)) run += 1;
     offset += segment.text.length;
   }
   return null;
@@ -439,25 +525,7 @@ export function protectMarkers(
   const unchanged = { text: next, caret: caretAfter, changed: false };
   if (prev === next) return unchanged;
 
-  // El cambio termina en el caret: lo que hay detrás es el sufijo común. Si no
-  // cuadra (p. ej. arrastrar y soltar), el sufijo común más largo.
-  let suffix = next.length - caretAfter;
-  if (
-    suffix < 0 ||
-    suffix > prev.length ||
-    prev.slice(prev.length - suffix) !== next.slice(next.length - suffix)
-  ) {
-    suffix = 0;
-    while (
-      suffix < prev.length &&
-      suffix < next.length &&
-      prev[prev.length - 1 - suffix] === next[next.length - 1 - suffix]
-    )
-      suffix += 1;
-  }
-  let prefix = 0;
-  const maxPrefix = Math.min(prev.length, next.length) - suffix;
-  while (prefix < maxPrefix && prev[prefix] === next[prefix]) prefix += 1;
+  const { prefix, suffix } = editBounds(prev, next, caretAfter);
 
   const inserted = next.slice(prefix, next.length - suffix);
   let from = prefix;

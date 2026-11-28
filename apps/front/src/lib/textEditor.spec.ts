@@ -331,3 +331,68 @@ describe('textToParagraphs: estilo de párrafo', () => {
     expect(aligns(text)).toEqual(expected);
   });
 });
+
+describe('textToParagraphs: identidad de los runs', () => {
+  const title = { value: 'Title', style: { fontWeight: 'Bold' as const } };
+  const field = { value: '=Fields!Name.Value', label: 'NameLbl', style: { color: '#FF0000' } };
+  const previous = (): ParagraphDto[] => [{ runs: [title] }, { runs: [field] }];
+  const runsOf = (text: string, from = previous(), caret?: number) =>
+    textToParagraphs(text, from, { caret }).map((paragraph) => paragraph.runs);
+
+  it('insertar una línea arriba no toca la expresión ni el formato', () => {
+    expect(runsOf('New line\nTitle\n⟨NameLbl⟩')).toEqual([
+      [{ value: 'New line' }],
+      [title],
+      [field],
+    ]);
+  });
+
+  it('pulsar Intro al principio conserva los runs de las líneas que bajan', () => {
+    expect(runsOf('\nTitle\n⟨NameLbl⟩', previous(), 1)).toEqual([
+      [{ value: '' }],
+      [title],
+      [field],
+    ]);
+  });
+
+  it('borrar la primera línea no le da su formato a la expresión', () => {
+    expect(runsOf('⟨NameLbl⟩')).toEqual([[field]]);
+  });
+
+  it('escribir dentro o al final de un texto en negrita sigue en negrita', () => {
+    expect(runsOf('Titles\n⟨NameLbl⟩')[0]).toEqual([{ ...title, value: 'Titles' }]);
+    expect(runsOf('Tit-le\n⟨NameLbl⟩')[0]).toEqual([{ ...title, value: 'Tit-le' }]);
+    expect(runsOf('ATitle\n⟨NameLbl⟩')[0]).toEqual([{ ...title, value: 'ATitle' }]);
+  });
+
+  it('sustituir un texto usa el formato de lo sustituido', () => {
+    const from: ParagraphDto[] = [{ runs: [{ value: 'a ' }, title] }];
+    expect(runsOf('a Name', from)[0]).toEqual([{ value: 'a ' }, { ...title, value: 'Name' }]);
+  });
+
+  it('dos textos seguidos con formato distinto no se mezclan al editar otra línea', () => {
+    const from: ParagraphDto[] = [{ runs: [title, { value: ' plain' }] }, { runs: [field] }];
+    expect(runsOf('Title plain\n⟨NameLbl⟩!', from)[0]).toEqual([title, { value: ' plain' }]);
+  });
+
+  it('partir y unir líneas conserva cada run', () => {
+    expect(runsOf('Tit\nle\n⟨NameLbl⟩', previous(), 4)).toEqual([
+      [{ ...title, value: 'Tit' }],
+      [{ ...title, value: 'le' }],
+      [field],
+    ]);
+    expect(runsOf('Title⟨NameLbl⟩')).toEqual([[title, field]]);
+  });
+
+  it('dos expresiones con la misma etiqueta no se intercambian', () => {
+    const other = { value: '=Fields!Other.Value', label: 'NameLbl' };
+    const from: ParagraphDto[] = [{ runs: [field] }, { runs: [other] }];
+    expect(runsOf('x\n⟨NameLbl⟩\n⟨NameLbl⟩', from)).toEqual([[{ value: 'x' }], [field], [other]]);
+  });
+
+  it('una expresión cortada y pegada recupera su valor desde el original', () => {
+    const cut = textToParagraphs('Title\n', previous());
+    const pasted = textToParagraphs('Title⟨NameLbl⟩\n', cut, { known: previous() });
+    expect(pasted[0]!.runs).toEqual([title, field]);
+  });
+});
