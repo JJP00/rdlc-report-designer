@@ -12,5 +12,14 @@ export default defineConfig({
       // Necesario para medir memoria retenida con precisión en el test diagnóstico.
       forks: { execArgv: ['--expose-gc'] },
     },
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      // Rutas relativas a la raíz del repo para que SonarQube las resuelva.
+      reporter: [
+        'text-summary',
+        ['lcov', { projectRoot: fileURLToPath(new URL('../..', import.meta.url)) }],
+      ],
+    },
   },
 });

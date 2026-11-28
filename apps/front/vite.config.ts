@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -15,4 +16,15 @@ export default defineConfig({
     },
   },
   server: { port: 5173, strictPort: true },
+  test: {
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      // Rutas relativas a la raíz del repo para que SonarQube las resuelva.
+      reporter: [
+        'text-summary',
+        ['lcov', { projectRoot: fileURLToPath(new URL('../..', import.meta.url)) }],
+      ],
+    },
+  },
 });
