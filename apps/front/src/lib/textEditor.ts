@@ -217,10 +217,13 @@ export function paragraphsToText(paragraphs: ParagraphDto[]): string {
  * (`⟨=Code.GetData(13, 1)⟩`); al coincidir con un run del párrafo anterior se
  * conservan su expresión, su etiqueta y su formato (por consumo en orden). Un
  * marcador nuevo con `=` nace como expresión; sin `=` y sin coincidencia, como
- * texto. Los runs nuevos heredan el formato del run anterior del párrafo.
+ * texto. Los runs nuevos heredan el formato del run anterior del párrafo. Cada
+ * línea conserva el estilo de su párrafo (`paragraphSources`).
  */
 export function textToParagraphs(text: string, previous: ParagraphDto[]): ParagraphDto[] {
-  return text.split('\n').map((line, index) => {
+  const lines = text.split('\n');
+  const sources = paragraphSources(paragraphsToText(previous).split('\n'), lines);
+  return lines.map((line, index) => {
     const available = [...(previous[index]?.runs ?? [])];
     const runs: TextRunDto[] = [];
 
@@ -242,9 +245,8 @@ export function textToParagraphs(text: string, previous: ParagraphDto[]): Paragr
       );
       const match = at === -1 ? undefined : available.splice(at, 1)[0];
       if (match) return { ...match, ...(match.style ? { style: { ...match.style } } : {}) };
-      // Marcador nuevo: expresión si empieza por `=`; si no, texto (un
-      // `⟨algo⟩` que no es expresión ni etiqueta conocida no es un run válido).
-      if (content.trimStart().startsWith('=')) return { value: content, ...neighborStyle() };
+      // Marcador nuevo: es expresión si empieza por `=` (lo dice su valor); un
+      // `⟨algo⟩` que no es expresión ni etiqueta conocida queda como texto.
       return { value: content, ...neighborStyle() };
     };
 
@@ -264,7 +266,34 @@ export function textToParagraphs(text: string, previous: ParagraphDto[]): Paragr
     const tail = line.slice(cursor);
     if (tail !== '' || runs.length === 0) runs.push(plain(tail));
 
-    return { runs };
+    const style = previous[sources[index] ?? -1]?.style;
+    return style ? { runs, style: { ...style } } : { runs };
+  });
+}
+
+/**
+ * De qué párrafo anterior sale cada línea nueva (para su estilo). Las líneas
+ * intactas del principio y del final siguen siendo su párrafo aunque se inserten
+ * o quiten líneas en medio. En el tramo cambiado se va en orden y las líneas que
+ * sobran (un párrafo partido o nuevo) siguen al último de ese tramo o, si no
+ * había ninguno, al anterior.
+ */
+function paragraphSources(before: string[], after: string[]): number[] {
+  const shortest = Math.min(before.length, after.length);
+  let prefix = 0;
+  while (prefix < shortest && before[prefix] === after[prefix]) prefix++;
+  let suffix = 0;
+  while (
+    suffix < shortest - prefix &&
+    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
+  ) {
+    suffix++;
+  }
+  const lastChanged = before.length - suffix - 1;
+  return after.map((_, index) => {
+    if (index < prefix) return index;
+    if (index >= after.length - suffix) return index - after.length + before.length;
+    return Math.max(0, Math.min(index, lastChanged));
   });
 }
 

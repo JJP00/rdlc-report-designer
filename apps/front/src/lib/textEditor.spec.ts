@@ -291,3 +291,43 @@ describe('textEditor · expresiones atómicas', () => {
     expect(protectMarkers('⟨=Fields!T.Value', '⟨=Fields!T.Value⟩', 17).changed).toBe(false);
   });
 });
+
+describe('textToParagraphs: estilo de párrafo', () => {
+  const previous = (): ParagraphDto[] => [
+    { runs: [{ value: 'uno' }], style: { textAlign: 'Left' } },
+    { runs: [{ value: 'dos' }], style: { textAlign: 'Center', listStyle: 'Bulleted' } },
+    { runs: [{ value: 'tres' }], style: { textAlign: 'Right' } },
+  ];
+  const aligns = (text: string) =>
+    textToParagraphs(text, previous()).map((paragraph) => paragraph.style?.textAlign);
+
+  it('lo conserva entero al editar el texto', () => {
+    expect(textToParagraphs('uno\ndos más\ntres', previous()).map((p) => p.style)).toEqual(
+      previous().map((p) => p.style),
+    );
+  });
+
+  it('no comparte la referencia con el párrafo anterior', () => {
+    const from = previous();
+    expect(textToParagraphs('uno\ndos\ntres', from)[0]!.style).not.toBe(from[0]!.style);
+  });
+
+  it('sin estilo no añade la propiedad', () => {
+    expect(textToParagraphs('b', [{ runs: [{ value: 'a' }] }])[0]).not.toHaveProperty('style');
+  });
+
+  it.each<[string, string, string[]]>([
+    ['insertar arriba', 'nueva\nuno\ndos\ntres', ['Left', 'Left', 'Center', 'Right']],
+    ['insertar en medio', 'uno\nnueva\ndos\ntres', ['Left', 'Left', 'Center', 'Right']],
+    ['añadir al final', 'uno\ndos\ntres\n', ['Left', 'Center', 'Right', 'Right']],
+    ['partir uno', 'uno\nd\nos\ntres', ['Left', 'Center', 'Center', 'Right']],
+    ['borrar el primero', 'dos\ntres', ['Center', 'Right']],
+    ['borrar el del medio', 'uno\ntres', ['Left', 'Right']],
+    ['borrar el último', 'uno\ndos', ['Left', 'Center']],
+    ['unir dos', 'unodos\ntres', ['Left', 'Right']],
+    ['cambiarlos todos', 'a\nb\nc', ['Left', 'Center', 'Right']],
+    ['vaciar', '', ['Left']],
+  ])('%s deja cada línea con su alineación', (_, text, expected) => {
+    expect(aligns(text)).toEqual(expected);
+  });
+});
