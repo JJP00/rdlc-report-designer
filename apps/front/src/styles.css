@@ -221,8 +221,8 @@ body,
   }
 }
 
-/* Preferencia del sistema �reducir movimiento�: sin transiciones ni
-   animaciones (incluidas las de tw-animate-css de di�logos y men�s). */
+/* Preferencia del sistema «reducir movimiento»: sin transiciones ni
+   animaciones (incluidas las de tw-animate-css de diálogos y menús). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
