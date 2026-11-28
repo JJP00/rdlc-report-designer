@@ -535,6 +535,14 @@ function snapStep(shift: boolean): number {
   return shift ? 0 : 0.1;
 }
 
+/** `dragBoundFunc` de un asa. Konva la invoca con el nodo arrastrado como `this`. */
+function lockToEdgeAxis(vertical: boolean) {
+  return function (this: Konva.Node, pos: Konva.Vector2d): Konva.Vector2d {
+    const current = this.absolutePosition();
+    return vertical ? { x: pos.x, y: current.y } : { x: current.x, y: pos.y };
+  };
+}
+
 /**
  * Un borde de la página que se arrastra (banda o ancho de sección): una franja
  * invisible a lo largo del borde (`zones`) o su asa visible (`grips`). El
@@ -678,10 +686,7 @@ function PageResizeZone({
         }}
         draggable
         // El asa sigue al puntero solo en el eje del borde.
-        dragBoundFunc={function (this: Konva.Node, pos) {
-          const current = this.absolutePosition();
-          return vertical ? { x: pos.x, y: current.y } : { x: current.x, y: pos.y };
-        }}
+        dragBoundFunc={lockToEdgeAxis(vertical)}
         {...handlers}
       />
     );
