@@ -1,7 +1,6 @@
 import type { Length, ProjectionDto, ScopeRef } from '@rdlc-designer/contracts';
 import type Konva from 'konva';
 import type { RefObject } from 'react';
-import { movingIds } from '@/lib/align';
 import type { DropInfo } from '@/lib/dragTypes';
 import { cm, findItem, findItemScope, scopeInsideItem, toCm } from '@/lib/projection';
 import type { PaperLayout } from './bands';
@@ -25,7 +24,7 @@ export function useMoveEnd({
   selectedId: string | null | undefined;
   extraSelectedIds: string[];
   onMoveTo: ((id: string, top: Length, left: Length, drop?: DropInfo) => void) | undefined;
-  onMoveMany: ((moves: { id: string; top: Length; left: Length }[]) => void) | undefined;
+  onMoveMany: ((ids: string[], dx: Length, dy: Length) => void) | undefined;
   onMoveItemToScope:
     ((id: string, scope: ScopeRef, index: number, top: Length, left: Length) => void) | undefined;
 }): (id: string, top: Length, left: Length, drop?: DropInfo) => void {
@@ -38,18 +37,7 @@ export function useMoveEnd({
         const dTop = toCm(top) - toCm(origin.top);
         const dLeft = toCm(left) - toCm(origin.left);
         if (round4(dTop) === 0 && round4(dLeft) === 0) return;
-        const moves = movingIds(projection, group).flatMap((memberId) => {
-          const member = findItem(projection, memberId);
-          if (!member) return [];
-          return [
-            {
-              id: memberId,
-              top: cm(round4(Math.max(0, toCm(member.top) + dTop))),
-              left: cm(round4(Math.max(0, toCm(member.left) + dLeft))),
-            },
-          ];
-        });
-        onMoveMany(moves);
+        onMoveMany(group, cm(round4(dLeft)), cm(round4(dTop)));
         return;
       }
     }

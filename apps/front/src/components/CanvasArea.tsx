@@ -67,7 +67,7 @@ export interface CanvasAreaProps {
   onZoomChange: (zoom: number) => void;
   onFitZoomChange: (zoom: number) => void;
   onMoveTo: (id: string, top: Length, left: Length) => void;
-  onMoveMany: (moves: { id: string; top: Length; left: Length }[]) => void;
+  onMoveMany: (ids: string[], dx: Length, dy: Length) => void;
   onMoveItemToScope: (
     id: string,
     scope: ScopeRef,

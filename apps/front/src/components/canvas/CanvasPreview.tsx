@@ -41,7 +41,7 @@ export interface CanvasPreviewProps {
   onSelect?: (id: string | null, additive?: boolean) => void;
   onSelectMany?: (ids: string[]) => void;
   onMoveTo?: (id: string, top: Length, left: Length, drop?: DropInfo) => void;
-  onMoveMany?: (moves: { id: string; top: Length; left: Length }[]) => void;
+  onMoveMany?: (ids: string[], dx: Length, dy: Length) => void;
   onMoveItemToScope?: (
     id: string,
     scope: ScopeRef,

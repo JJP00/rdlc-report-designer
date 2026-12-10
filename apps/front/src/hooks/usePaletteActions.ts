@@ -2,7 +2,7 @@ import type { ItemDto, StylePatch } from '@rdlc-designer/contracts';
 import { paletteRunner, type PaletteActionId } from '@/lib/palette';
 import { INITIAL_PANEL_LAYOUT, type PanelKey } from '@/lib/panelLayout';
 import { clampZoom } from '@/lib/zoom';
-import { deleteSelection, pasteIntoSelection, toggleTextFormat } from './editorCommands';
+import { pasteIntoSelection, toggleTextFormat } from './editorCommands';
 import type { PanelLayoutApi } from './usePanelLayout';
 import type { WorkspaceCore } from './useWorkspace';
 import type { ItemEditing } from './useItemEditing';
@@ -70,7 +70,7 @@ export function usePaletteActions(
     cut: items.cutSelected,
     paste: () => pasteIntoSelection(core, items),
     duplicate: items.duplicateSelected,
-    delete: () => deleteSelection(items, options.selectedIds),
+    delete: items.deleteSelected,
     zOrder: (where) => items.zOrder(where),
     selectParent: items.selectParent,
     toggleFormat: (format) => toggleTextFormat(items, format),

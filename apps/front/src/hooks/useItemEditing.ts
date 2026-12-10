@@ -15,7 +15,7 @@ import type {
 import { useT, useTranslator } from '@rdlc-designer/i18n/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { insertDestinationLabel } from '@/hooks/canvasA11y';
-import { movingIds, topLevelIds } from '@/lib/align';
+import { movingIds } from '@/lib/align';
 import { apiErrorMessage } from '@/lib/errors';
 import type { CanvasHit } from '@/lib/hit';
 import { insertSpecAt } from '@/lib/insert';
@@ -75,7 +75,7 @@ export interface ItemEditing {
   flushNudge: () => void;
   nudge: (dxCm: number, dyCm: number) => void;
   moveTo: (id: string, top: Length, left: Length) => void;
-  moveMany: (moves: { id: string; top: Length; left: Length }[]) => void;
+  moveMany: (ids: string[], dx: Length, dy: Length) => void;
   moveItemToScope: (id: string, scope: ScopeRef, index: number, top: Length, left: Length) => void;
   setItemLocation: (top: Length, left: Length) => void;
   setItemSize: (width: Length, height: Length) => void;
@@ -161,6 +161,18 @@ function withLabel(run: TextRunDto, label: string | null): TextRunDto {
   if (label === null || label === '') delete next.label;
   else next.label = label;
   return next;
+}
+
+function shifted(
+  topCm: number,
+  leftCm: number,
+  dxCm: number,
+  dyCm: number,
+): { top: Length; left: Length } {
+  return {
+    top: cm(round4(Math.max(0, topCm + dyCm))),
+    left: cm(round4(Math.max(0, leftCm + dxCm))),
+  };
 }
 
 export function useItemEditing(core: WorkspaceCore): ItemEditing {
@@ -402,7 +414,10 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
 
   interface PendingMove {
     key: string;
+    ids: string[];
     members: { id: string; topCm: number; leftCm: number }[];
+    dxCm: number;
+    dyCm: number;
     sessionId: string;
     timer: number;
     frame: number;
@@ -416,11 +431,11 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     window.cancelAnimationFrame(pending.frame);
     pending.frame = 0;
     if (!doc || doc.sessionId !== pending.sessionId) return;
-    const members = pending.members;
+    const { members, dxCm, dyCm } = pending;
     updateProjection((projection) => {
       let next = projection;
       for (const member of members) {
-        next = patchItem(next, member.id, { top: cm(member.topCm), left: cm(member.leftCm) });
+        next = patchItem(next, member.id, shifted(member.topCm, member.leftCm, dxCm, dyCm));
       }
       return next;
     });
@@ -437,14 +452,13 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     if (!pending) return;
     pendingMove.current = null;
     window.clearTimeout(pending.timer);
-    const commands = pending.members.map((member) => ({
-      cmd: 'setLocation' as const,
-      id: member.id,
-      top: cm(member.topCm),
-      left: cm(member.leftCm),
-    }));
     void sendCommand(
-      commands.length === 1 ? commands[0]! : { cmd: 'batch', commands },
+      {
+        cmd: 'moveItems',
+        ids: pending.ids,
+        dx: cm(round4(pending.dxCm)),
+        dy: cm(round4(pending.dyCm)),
+      },
       pending.sessionId,
     );
   }, [sendCommand]);
@@ -473,7 +487,8 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
         return;
       }
 
-      const key = group.map((item) => item.id).join('|');
+      const ids = selectedIds.length > 1 ? selectedIds : group.map((item) => item.id);
+      const key = ids.join('|');
       const sessionId = doc.sessionId;
       const current = pendingMove.current;
       if (current && (current.key !== key || current.sessionId !== sessionId)) {
@@ -485,31 +500,29 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
           ? previous
           : {
               key,
+              ids,
               sessionId,
               members: group.map((item) => ({
                 id: item.id,
                 topCm: toCm(item.top),
                 leftCm: toCm(item.left),
               })),
+              dxCm: 0,
+              dyCm: 0,
               timer: 0,
               frame: 0,
             };
 
-      const nextMembers = pending.members.map((member) => ({
-        id: member.id,
-        topCm: Math.max(0, member.topCm + dyCm),
-        leftCm: Math.max(0, member.leftCm + dxCm),
-      }));
-      if (
-        nextMembers.every(
-          (member, index) =>
-            round4(member.topCm) === round4(pending.members[index]!.topCm) &&
-            round4(member.leftCm) === round4(pending.members[index]!.leftCm),
-        )
-      ) {
-        return;
-      }
-      pending.members = nextMembers;
+      const nextDx = pending.dxCm + dxCm;
+      const nextDy = pending.dyCm + dyCm;
+      const moves = pending.members.some((member) => {
+        const before = shifted(member.topCm, member.leftCm, pending.dxCm, pending.dyCm);
+        const after = shifted(member.topCm, member.leftCm, nextDx, nextDy);
+        return before.top.value !== after.top.value || before.left.value !== after.left.value;
+      });
+      if (!moves) return;
+      pending.dxCm = nextDx;
+      pending.dyCm = nextDy;
       window.clearTimeout(pending.timer);
       pending.timer = window.setTimeout(() => flushRef.current(), NUDGE_BURST_MS);
       pendingMove.current = pending;
@@ -534,25 +547,19 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
   );
 
   const moveMany = useCallback(
-    (moves: { id: string; top: Length; left: Length }[]): void => {
-      const movable = doc ? moves.filter((move) => !isCellContent(doc.projection, move.id)) : [];
-      if (movable.length === 0) return;
+    (ids: string[], dx: Length, dy: Length): void => {
+      const movers = doc ? movingIds(doc.projection, ids) : [];
+      if (movers.length === 0) return;
       updateProjection((projection) => {
         let next = projection;
-        for (const move of movable) {
-          next = patchItem(next, move.id, { top: move.top, left: move.left });
+        for (const id of movers) {
+          const item = findItem(next, id);
+          if (!item) continue;
+          next = patchItem(next, id, shifted(toCm(item.top), toCm(item.left), toCm(dx), toCm(dy)));
         }
         return next;
       });
-      void sendCommand({
-        cmd: 'batch',
-        commands: movable.map((move) => ({
-          cmd: 'setLocation' as const,
-          id: move.id,
-          top: move.top,
-          left: move.left,
-        })),
-      });
+      void sendCommand({ cmd: 'moveItems', ids, dx, dy });
     },
     [doc, sendCommand, updateProjection],
   );
@@ -938,13 +945,7 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
   const duplicateSelected = useCallback((): void => {
     if (selectedIds.length > 1) {
       flushNudge();
-      void sendCommand({
-        cmd: 'batch',
-        commands: topLevelIds(selectedItems, selectedIds).map((id) => ({
-          cmd: 'duplicateItem' as const,
-          id,
-        })),
-      }).then((result) => {
+      void sendCommand({ cmd: 'duplicateItems', ids: selectedIds }).then((result) => {
         if (result?.ok && result.ids && result.ids.length > 0) setSelectedIds(result.ids);
       });
       return;
@@ -953,34 +954,22 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     void sendCommand({ cmd: 'duplicateItem', id: selectedItem.id }).then((result) => {
       if (result?.ok && result.id) setSelectedId(result.id);
     });
-  }, [
-    flushNudge,
-    selectedIds,
-    selectedItem,
-    selectedItems,
-    sendCommand,
-    setSelectedId,
-    setSelectedIds,
-  ]);
+  }, [flushNudge, selectedIds, selectedItem, sendCommand, setSelectedId, setSelectedIds]);
 
   const deleteSelected = useCallback((): void => {
     if (selectedItems.length === 0) return;
     flushNudge();
-    const ids = topLevelIds(selectedItems, selectedIds);
-    if (ids.length === 0) return;
+    const ids = selectedItems.map((item) => item.id);
     if (ids.length === 1) {
       void sendCommand({ cmd: 'deleteItem', id: ids[0]! }).then((result) => {
         if (result?.ok) setSelectedId(null);
       });
       return;
     }
-    void sendCommand({
-      cmd: 'batch',
-      commands: ids.map((id) => ({ cmd: 'deleteItem' as const, id })),
-    }).then((result) => {
+    void sendCommand({ cmd: 'deleteItems', ids }).then((result) => {
       if (result?.ok) setSelectedIds([]);
     });
-  }, [flushNudge, selectedIds, selectedItems, sendCommand, setSelectedId, setSelectedIds]);
+  }, [flushNudge, selectedItems, sendCommand, setSelectedId, setSelectedIds]);
 
   const copyCells = useCallback(
     (cut: boolean, selection: SelectedCell): void => {
@@ -1034,7 +1023,7 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
       copyCells(false, cellsToCopy);
       return;
     }
-    const ids = topLevelIds(selectedItems, selectedIds);
+    const ids = selectedIds;
     if (!doc || ids.length === 0) return;
     void window.api.copy(doc.sessionId, ids).then((result) => {
       if (!result.ok) {
@@ -1042,31 +1031,21 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
         return;
       }
       markClipboard(doc.sessionId);
+      const roots = result.ids ?? ids;
       setStatus(
-        ids.length === 1
-          ? t('app.status.copied', { name: ids[0]! })
-          : t('app.status.copiedMany', { count: ids.length }),
+        roots.length === 1
+          ? t('app.status.copied', { name: roots[0]! })
+          : t('app.status.copiedMany', { count: roots.length }),
       );
     });
-  }, [
-    cellsToCopy,
-    copyCells,
-    doc,
-    markClipboard,
-    selectedIds,
-    selectedItems,
-    setError,
-    setStatus,
-    t,
-    translator,
-  ]);
+  }, [cellsToCopy, copyCells, doc, markClipboard, selectedIds, setError, setStatus, t, translator]);
 
   const cutSelected = useCallback((): void => {
     if (cellsToCopy) {
       copyCells(true, cellsToCopy);
       return;
     }
-    const ids = topLevelIds(selectedItems, selectedIds);
+    const ids = selectedIds;
     if (!doc || ids.length === 0) return;
     flushNudge();
     void window.api.cut(doc.sessionId, ids).then((result) => {
@@ -1076,10 +1055,11 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
       }
       markClipboard(doc.sessionId);
       setSelectedIds([]);
+      const roots = result.ids ?? ids;
       setStatus(
-        ids.length === 1
-          ? t('app.status.cut', { name: ids[0]! })
-          : t('app.status.cutMany', { count: ids.length }),
+        roots.length === 1
+          ? t('app.status.cut', { name: roots[0]! })
+          : t('app.status.cutMany', { count: roots.length }),
       );
     });
   }, [
@@ -1089,7 +1069,6 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     flushNudge,
     markClipboard,
     selectedIds,
-    selectedItems,
     setError,
     setSelectedIds,
     setStatus,

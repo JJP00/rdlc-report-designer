@@ -30,13 +30,7 @@ import { BorderField } from '@/components/panels/BorderField';
 import { PaddingSection } from '@/components/panels/PaddingSection';
 import { useStylePreview } from '@/hooks/scrubPreviewContext';
 import { useAvailableFonts } from '@/hooks/useAvailableFonts';
-import {
-  alignBoxes,
-  alignCommands,
-  distributeCommands,
-  topLevelIds,
-  type AlignBox,
-} from '@/lib/align';
+import { alignBoxes, alignCommands, distributeCommands, type AlignBox } from '@/lib/align';
 import { effectiveTextStyle, sameStyleValue, toPt } from '@/lib/style';
 
 export interface MultiSelectionPanelProps {
@@ -71,15 +65,6 @@ export function MultiSelectionPanel({
   const t = useT();
   const movable = alignBoxes(items, movableIds);
   const count = items.length;
-  const deletableIds = useMemo(
-    () =>
-      topLevelIds(
-        items,
-        items.map((item) => item.id),
-      ),
-    [items],
-  );
-
   const styledItems = useMemo(() => {
     if (!isCellContentId) return items;
     const styled = new Set(items.map((item) => item.id).filter((id) => !isCellContentId(id)));
@@ -116,7 +101,7 @@ export function MultiSelectionPanel({
         variant="outline"
         size="sm"
         className="text-destructive"
-        onClick={() => onBatchEdit(deletableIds.map((id) => ({ cmd: 'deleteItem', id })))}
+        onClick={() => onBatchEdit([{ cmd: 'deleteItems', ids: items.map((item) => item.id) }])}
       >
         <Trash2 data-icon="inline-start" />
         {t(

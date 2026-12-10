@@ -19,14 +19,6 @@ export function toggleTextFormat(items: ItemEditing, format: TextFormat): void {
   }
 }
 
-export function deleteSelection(items: ItemEditing, selectedIds: string[]): void {
-  if (selectedIds.length > 1) {
-    items.batchEdit(selectedIds.map((id) => ({ cmd: 'deleteItem', id })));
-  } else {
-    items.deleteSelected();
-  }
-}
-
 export function pasteIntoSelection(core: WorkspaceCore, items: ItemEditing): void {
   if (items.selectedCell) {
     items.pasteCells();

@@ -142,7 +142,6 @@ export function App(): ReactNode {
   useEditorKeys({
     core,
     items,
-    selectedIds,
     zoomFitWidth,
     zoomReset,
     onTogglePalette: () => setPaletteOpen((value) => !value),

@@ -1,6 +1,6 @@
 import type { ItemDto, StyleDto } from '@rdlc-designer/contracts';
 import { describe, expect, it, vi } from 'vitest';
-import { deleteSelection, pasteIntoSelection, toggleTextFormat } from './editorCommands';
+import { pasteIntoSelection, toggleTextFormat } from './editorCommands';
 import type { ItemEditing } from './useItemEditing';
 import type { WorkspaceCore } from './useWorkspace';
 
@@ -60,25 +60,6 @@ describe('toggleTextFormat', () => {
     const { items, spies } = editing({ selectedItem: textbox });
     toggleTextFormat(items, 'bold');
     expect(spies.setItemStyle).toHaveBeenCalledWith({ fontWeight: 'Normal' });
-  });
-});
-
-describe('deleteSelection', () => {
-  it('con varios seleccionados borra en un solo lote', () => {
-    const { items, spies } = editing();
-    deleteSelection(items, ['a', 'b']);
-    expect(spies.batchEdit).toHaveBeenCalledExactlyOnceWith([
-      { cmd: 'deleteItem', id: 'a' },
-      { cmd: 'deleteItem', id: 'b' },
-    ]);
-    expect(spies.deleteSelected).not.toHaveBeenCalled();
-  });
-
-  it.each([[[]], [['a']]])('con %o borra la selección actual', (ids: string[]) => {
-    const { items, spies } = editing();
-    deleteSelection(items, ids);
-    expect(spies.deleteSelected).toHaveBeenCalledOnce();
-    expect(spies.batchEdit).not.toHaveBeenCalled();
   });
 });
 

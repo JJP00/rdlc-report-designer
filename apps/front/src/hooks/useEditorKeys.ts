@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { focusActiveTab, shouldLeaveCanvas } from './canvasA11y';
-import { deleteSelection, pasteIntoSelection, toggleTextFormat } from './editorCommands';
+import { pasteIntoSelection, toggleTextFormat } from './editorCommands';
 import { useGlobalKeys } from './useGlobalKeys';
 import type { WorkspaceCore } from './useWorkspace';
 import type { ItemEditing } from './useItemEditing';
@@ -8,7 +8,6 @@ import type { ItemEditing } from './useItemEditing';
 export interface EditorKeysOptions {
   core: WorkspaceCore;
   items: ItemEditing;
-  selectedIds: string[];
   zoomFitWidth: () => void;
   zoomReset: () => void;
   onTogglePalette: () => void;
@@ -18,7 +17,6 @@ export interface EditorKeysOptions {
 export function useEditorKeys({
   core,
   items,
-  selectedIds,
   zoomFitWidth,
   zoomReset,
   onTogglePalette,
@@ -63,7 +61,7 @@ export function useEditorKeys({
     onZoomReset: zoomReset,
     onNudge: items.nudge,
     onFlushNudge: items.flushNudge,
-    onDelete: () => deleteSelection(items, selectedIds),
+    onDelete: items.deleteSelected,
     onDuplicate: items.duplicateSelected,
     onCopy: items.copySelected,
     onCut: items.cutSelected,
