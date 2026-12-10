@@ -5,7 +5,6 @@ export interface FileStat {
   size: number;
 }
 
-/** Puerto de salida: acceso a ficheros (adaptador: NodeFs). */
 export interface FileSystemPort {
   readFile(path: string): Promise<Buffer>;
   writeFile(path: string, content: Buffer): Promise<void>;

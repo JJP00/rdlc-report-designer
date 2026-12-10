@@ -1,10 +1,3 @@
-/**
- * Propiedades del informe: página, código VB y variables (ES).
- *
- * Valores **byte a byte** los que la app mostraba con los textos hardcodeados,
- * salvo los recortes acordados en el barrido de microcopy (`code.note`, guía
- * 0006 §inventario); `region.empty` es un «Keep» y no se recorta.
- */
 export const report = {
   properties: {
     title: 'Propiedades del informe',

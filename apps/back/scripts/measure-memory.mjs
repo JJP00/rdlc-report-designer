@@ -1,33 +1,15 @@
-/**
- * Medición de memoria por proceso sobre el **build de producción**.
- *
- *   pnpm --filter @rdlc-designer/back build
- *   node scripts/measure-memory.mjs                                  # todo, 1 pasada
- *   node scripts/measure-memory.mjs --variants baseline,disable-gpu  # solo esas flags
- *   node scripts/measure-memory.mjs --scenarios idle,report --runs 3
- *   node scripts/measure-memory.mjs --label tras-pixelratio --out medidas.json
- *
- * Cada combinación variante × escenario lanza Electron con un `--user-data-dir`
- * propio (no choca con una instancia abierta) y lee `app.getAppMetrics()`:
- * `privateBytes` es la memoria propia de cada proceso (Browser = main, GPU,
- * Tab = renderer, Utility = red). `report-max` es `report` con la ventana
- * maximizada. El escenario `bench` mide además los fps del
- * drag (mismo benchmark que `scripts/bench.mjs`).
- */
 import { _electron as electron } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Variantes de Chromium: cada una es una lista de flags añadidas a la línea de comandos. */
 const VARIANTS = {
   baseline: [],
   'disable-gpu': ['--disable-gpu'],
   'disable-gpu-compositing': ['--disable-gpu-compositing'],
   'disable-gpu-rasterization': ['--disable-gpu-rasterization'],
   'in-process-gpu': ['--in-process-gpu'],
-  // Escalado de Windows (laptops 125–200 %): el canvas cuesta × dpr².
   'dpr1.5': ['--force-device-scale-factor=1.5'],
   dpr2: ['--force-device-scale-factor=2'],
   'dpr1.5-nogpu': ['--force-device-scale-factor=1.5', '--disable-gpu'],
@@ -39,7 +21,6 @@ const VARIANTS = {
   'gpu-on-no-heap-cap': [],
 };
 
-/** Variantes que se activan por variable de entorno de la app (no por flag). */
 const VARIANT_ENV = {
   'gpu-on': { RDLC_ENABLE_GPU: '1' },
   'gpu-soft-compositing': { RDLC_ENABLE_GPU: '1' },
@@ -99,8 +80,6 @@ async function measure(variant, scenario) {
   mkdirSync(workspace, { recursive: true });
 
   const env = { ...process.env };
-  // Con `ELECTRON_RUN_AS_NODE` (p. ej. heredado de un terminal de VS Code)
-  // Electron arranca como Node y no abre ventana.
   delete env['ELECTRON_RUN_AS_NODE'];
   delete env['RDLC_OPEN'];
   delete env['RDLC_BENCH'];
@@ -126,8 +105,6 @@ async function measure(variant, scenario) {
     let switchMs = null;
     let frameInfo = null;
     if (scenario.startsWith('editor')) {
-      // Abre un editor de expresión (Monaco, carga diferida) como el usuario:
-      // paleta Ctrl+K → Textbox37 → panel con el editor → desplegable de sugerencias.
       await page.waitForSelector('canvas', { timeout: 30_000 });
       if (scenario.endsWith('-max')) {
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.maximize());
@@ -150,8 +127,6 @@ async function measure(variant, scenario) {
       await page.locator('.suggest-widget.visible').first().waitFor({ timeout: 10_000 });
 
       if (scenario.startsWith('editor-switch')) {
-        // Con Monaco ya cargado: cada apertura del diálogo «editor de texto» monta
-        // editores nuevos. Se mide hasta que el del diálogo pinta su texto.
         const times = [];
         const worstFrames = [];
         let slowFrames = 0;
@@ -178,13 +153,13 @@ async function measure(variant, scenario) {
             { timeout: 15_000 },
           );
           const elapsed = Date.now() - clicked;
-          await page.waitForTimeout(500); // acaba la animación del diálogo
+          await page.waitForTimeout(500);
           const frames = await page.evaluate(() => {
             window.__recording = false;
             return window.__frames;
           });
           if (round > 0) {
-            times.push(elapsed); // la 1.ª ronda calienta
+            times.push(elapsed);
             worstFrames.push(Math.round(Math.max(...frames)));
             slowFrames += frames.filter((frame) => frame > 33).length;
             allFrames += frames.length;
@@ -200,14 +175,11 @@ async function measure(variant, scenario) {
     } else if (scenario.startsWith('report')) {
       await page.waitForSelector('canvas', { timeout: 30_000 });
       if (scenario === 'report-max') {
-        // Ventana maximizada (el uso real en un monitor grande): el stage y sus
-        // canvas crecen con la ventana.
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.maximize());
         await page.waitForTimeout(1500);
       }
     } else if (scenario.startsWith('bench')) {
       if (scenario === 'bench-max') {
-        // Maximiza y relanza la medición: el benchmark arranca solo al cargar.
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.maximize());
         await page.waitForTimeout(1500);
         await page.evaluate(() => {
@@ -237,7 +209,6 @@ async function measure(variant, scenario) {
       width: window.innerWidth,
       height: window.innerHeight,
       canvases: document.querySelectorAll('canvas').length,
-      // Σ ancho × alto × 4 bytes de los canvas del DOM (capas de Konva).
       canvasMB:
         Math.round(
           ([...document.querySelectorAll('canvas')].reduce(

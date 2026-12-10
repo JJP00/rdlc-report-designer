@@ -5,7 +5,6 @@ import type { CommandContext, CommandOutcome } from './CommandContext.js';
 
 export type SetTextCommand = Extract<RdlcCommand, { cmd: 'setText' }>;
 
-/** Edita el valor de UN TextRun (texto plano o `=expresión`). */
 export function applySetText(
   ctx: CommandContext,
   command: SetTextCommand,
@@ -22,10 +21,7 @@ export function applySetText(
     );
   }
 
-  const previous = value.text() ?? '';
   value.setText(command.value);
 
-  return right({
-    inverse: { cmd: 'setText', id: command.id, p: command.p, r: command.r, value: previous },
-  });
+  return right({});
 }

@@ -12,12 +12,6 @@ import {
   writeFixture,
 } from '../application/test-utils.js';
 
-/**
- * El servidor MCP de punta a punta: un cliente MCP real contra el servidor por
- * un transporte en memoria, con el dominio, el serializador y el XSD reales
- * (solo el watcher es un fake para no dejar handles abiertos).
- */
-
 interface Reply {
   [key: string]: unknown;
 }
@@ -95,7 +89,6 @@ describe('servidor MCP rdlc', () => {
         'rdlc_undo',
       ]),
     );
-    // El catálogo de comandos NO viaja entero en el esquema de la herramienta.
     const apply = tools.find((tool) => tool.name === 'rdlc_apply_commands');
     expect(JSON.stringify(apply?.inputSchema).length).toBeLessThan(2000);
   });
@@ -122,7 +115,6 @@ describe('servidor MCP rdlc', () => {
     expect(saved.isError).toBe(false);
     expect(await readFile(path, 'utf8')).toContain('=Fields!No.Value');
 
-    // Reabrir desde otra sesión: lo guardado es lo editado.
     expect((await call('rdlc_close', { sessionId })).isError).toBe(false);
     const reopened = await call('rdlc_open', { path });
     const item = await call('rdlc_get_item', { sessionId: reopened['sessionId'], id: 'Title' });
@@ -153,7 +145,6 @@ describe('servidor MCP rdlc', () => {
     expect(labeled.isError).toBe(false);
     expect((await runOf()).label).toBe('OrderDate');
 
-    // `null` la quita; el undo la recupera (journal de la sesión).
     expect(
       (
         await call('rdlc_apply_commands', {
@@ -166,7 +157,6 @@ describe('servidor MCP rdlc', () => {
     expect((await call('rdlc_undo', { sessionId })).isError).toBe(false);
     expect((await runOf()).label).toBe('OrderDate');
 
-    // Guardado: la etiqueta va antes del Value (orden del XSD, valida al guardar).
     expect((await call('rdlc_save', { sessionId })).isError).toBe(false);
     expect(await readFile(path, 'utf8')).toContain(
       '<TextRun><Label>OrderDate</Label><Value>=Fields!No.Value</Value></TextRun>',
@@ -219,7 +209,6 @@ describe('servidor MCP rdlc', () => {
     });
     expect(applied.isError).toBe(false);
 
-    // El eco ya no solo trae geometría: si el estilo no se aplicara, se vería aquí.
     type Entry = { applied?: { id: string; values: { style?: Record<string, unknown> } }[] };
     const [rect, title] = applied['results'] as Entry[];
     expect(rect?.applied?.[0]?.values.style).toHaveProperty('border');
@@ -229,20 +218,17 @@ describe('servidor MCP rdlc', () => {
       verticalAlign: 'Middle',
     });
 
-    // Y está de verdad en el documento (lo que `rdlc_get_item` devuelve al agente).
     const item = await call('rdlc_get_item', { sessionId, id: 'ReportTitle' });
     const json = JSON.stringify(item['item']);
     expect(json).toContain('"fontFamily":"Arial"');
     expect(json).toContain('"fontWeight":"Bold"');
     expect(json).toContain('"verticalAlign":"Middle"');
 
-    // Valida contra el XSD al guardar y el XML lleva la fuente y el borde.
     expect((await call('rdlc_save', { sessionId })).isError).toBe(false);
     const saved = await readFile(path, 'utf8');
     expect(saved).toContain('<FontFamily>Arial</FontFamily>');
     expect(saved).toContain('<TopBorder>');
 
-    // Un solo undo revierte la inserción entera, estilo incluido.
     expect((await call('rdlc_undo', { sessionId })).isError).toBe(false);
     expect((await call('rdlc_get_item', { sessionId, id: 'ReportTitle' })).isError).toBe(true);
   });
@@ -322,7 +308,6 @@ describe('servidor MCP rdlc', () => {
     expect(full).toContain('"end")');
     expect(full).not.toMatch(/…\[\+/);
 
-    // rdlc_get_item siempre trae el texto íntegro.
     const item = await call('rdlc_get_item', { sessionId, id: 'Long' });
     expect(JSON.stringify(item['item'])).toContain('\\"end\\")');
   });
@@ -361,16 +346,13 @@ describe('servidor MCP rdlc', () => {
         'code::line 2',
       ]),
     );
-    // Texto largo: ventana alrededor de la coincidencia, no el texto entero.
     const longHit = hits.find((h) => h.id === 'Long');
     expect(longHit?.text.length).toBeLessThan(long.length);
     expect(longHit?.text).toContain('Carrier');
 
-    // Acotar por región deja fuera el bloque <Code>.
     const bodyOnly = await call('rdlc_find', { sessionId, query: 'carrier', region: 'body' });
     expect((bodyOnly['hits'] as { region: string }[]).some((h) => h.region === 'code')).toBe(false);
 
-    // Distingue mayúsculas bajo demanda y admite regex.
     const cased = await call('rdlc_find', { sessionId, query: 'Carrier', caseSensitive: true });
     expect(cased['total']).toBeLessThan(found['total'] as number);
     const re = await call('rdlc_find', { sessionId, query: '^Invoice\\s+Carr', regex: true });
@@ -406,7 +388,6 @@ describe('servidor MCP rdlc', () => {
     });
     await call('rdlc_save', { sessionId: b.sessionId });
 
-    // El .rdlc «se regenera» en disco por fuera (p. ej. tras compilar el AL).
     await copyFile(b.path, a.path);
     const refreshed = await call('rdlc_open', { path: a.path });
     expect(refreshed['sessionId']).toBe(a.sessionId);
@@ -414,7 +395,6 @@ describe('servidor MCP rdlc', () => {
     const outline = String((await call('rdlc_get_outline', { sessionId: a.sessionId }))['text']);
     expect(outline).toContain('"FromDisk"');
 
-    // Con ediciones sin guardar, no se relee: se avisa.
     await call('rdlc_apply_commands', { sessionId: a.sessionId, commands: [textbox('Mine', 'y')] });
     const kept = await call('rdlc_open', { path: a.path });
     expect(kept['refreshedFromDisk']).toBe(false);
@@ -457,7 +437,6 @@ describe('servidor MCP rdlc', () => {
       sessionId: opened['sessionId'],
       maxLines: 30,
     });
-    // maxLines acota las líneas de contenido; los avisos finales empiezan por «…».
     const content = String(outline['text'])
       .split('\n')
       .filter((line) => !line.startsWith('…'));
@@ -509,6 +488,65 @@ describe('servidor MCP rdlc', () => {
     );
 
     expect((await call('rdlc_list_commands', { names: ['nope'] })).isError).toBe(true);
+  });
+
+  it('moveItems, duplicateItems y deleteItems actúan una vez sobre lo anidado', async () => {
+    const { sessionId } = await createBlank();
+    const box = (value: number) => ({ value, unit: 'cm' });
+    await call('rdlc_apply_commands', {
+      sessionId,
+      commands: [
+        {
+          cmd: 'insertItem',
+          scope: { kind: 'body' },
+          index: 0,
+          item: {
+            kind: 'rectangle',
+            name: 'Box',
+            top: box(0),
+            left: box(1),
+            width: box(8),
+            height: box(1),
+          },
+        },
+        {
+          cmd: 'insertItem',
+          scope: { kind: 'rectangle', id: 'Box' },
+          index: 0,
+          item: {
+            kind: 'textbox',
+            name: 'Inner',
+            top: box(0),
+            left: box(0),
+            width: box(2),
+            height: box(0.5),
+            text: 'x',
+          },
+        },
+      ],
+    });
+    const apply = async (command: Record<string, unknown>) => {
+      const reply = await call('rdlc_apply_commands', { sessionId, commands: [command] });
+      expect(reply.isError).toBe(false);
+      return (reply['results'] as { ids?: string[]; applied?: { id: string }[] }[])[0]!;
+    };
+    const itemOf = async (id: string) =>
+      (await call('rdlc_get_item', { sessionId, id }))['item'] as Record<string, unknown>;
+    const ids = ['Inner', 'Box'];
+    const inner = await itemOf('Inner');
+
+    const moved = await apply({ cmd: 'moveItems', ids, dx: box(1), dy: box(0.5) });
+    expect(moved.applied?.map((entry) => entry.id)).toEqual(['Box']);
+    expect(await itemOf('Box')).toMatchObject({ top: box(0.5), left: box(2) });
+    expect(await itemOf('Inner')).toEqual(inner);
+
+    const duplicated = await apply({ cmd: 'duplicateItems', ids });
+    expect(duplicated.ids).toHaveLength(1);
+
+    await apply({ cmd: 'deleteItems', ids });
+    const outline = (await call('rdlc_get_outline', { sessionId }))['text'] as string;
+    expect(outline).not.toContain('"Box"');
+    expect(outline).not.toContain('"Inner"');
   });
 
   it('rechaza rutas que no son .rdlc/.rdl y no pisa ficheros existentes', async () => {

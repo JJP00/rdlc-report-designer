@@ -9,16 +9,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * F3 · Matrix: grupos de **columna** del Tablix (`TablixColumnHierarchy`).
- * `addColumnGroup`/`addColumnToGroup` son el espejo exacto de los de fila; la
- * rejilla (`TablixBody > TablixColumns`) no cambia y el undo es byte-exacto.
- *
- * Casos reales de `BTCLoadingOrder.rdlc`: `LinesTbl` tiene 6 columnas estáticas
- * y `Tablix2` trae un grupo **hoja** de columna (`BTC_Document_No_`, con
- * expresión, ordenación y visibilidad).
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -68,7 +58,6 @@ function sortExpressions(member: RdlcNode | undefined): (string | undefined)[] {
   );
 }
 
-/** Número de hojas de la jerarquía (cada hoja es una columna del body). */
 function leafCount(hierarchy: RdlcNode | undefined): number {
   const members = hierarchy?.child('TablixMembers');
   if (!members) return 0;
@@ -80,7 +69,6 @@ function leafCount(hierarchy: RdlcNode | undefined): number {
   return members.children('TablixMember').reduce((acc, child) => acc + count(child), 0);
 }
 
-/** Columnas declaradas en la rejilla (`TablixBody > TablixColumns`). */
 function columnCount(tablix: RdlcNode | undefined): number {
   return tablix?.child('TablixBody')?.child('TablixColumns')?.children('TablixColumn').length ?? 0;
 }
@@ -100,14 +88,12 @@ describe('F3 · addColumnGroup', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // La raíz mantiene sus 6 miembros; el tercero es el grupo nuevo.
     const rootMembers = hierarchyOf(index.get('LinesTbl'), 'column')?.child('TablixMembers');
     expect(rootMembers?.children('TablixMember')).toHaveLength(6);
     const group = memberByPath(hierarchyOf(index.get('LinesTbl'), 'column'), [2]);
     expect(groupName(group)).toBe('ItemNo_Item');
     expect(groupExpression(group)).toBe('=Fields!ItemNo_Item.Value');
     expect(sortExpressions(group)).toEqual(['=Fields!ItemNo_Item.Value']);
-    // La columna envuelta pasa a ser la hoja del grupo: la rejilla no cambia.
     expect(leafCount(hierarchyOf(index.get('LinesTbl'), 'column'))).toBe(columnsBefore);
     expect(columnCount(index.get('LinesTbl'))).toBe(columnsBefore);
     expect(group?.child('TablixMembers')?.children('TablixMember')).toHaveLength(1);
@@ -132,7 +118,6 @@ describe('F3 · addColumnGroup', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // El grupo nuevo envuelve al grupo hoja: la columna que se repite no cambia.
     const outer = memberByPath(hierarchy, [1]);
     expect(groupName(outer)).toBe('CompanyName');
     expect(groupExpression(outer)).toBe('=Fields!CompanyName.Value');
@@ -196,13 +181,11 @@ describe('F3 · addColumnToGroup', () => {
     expect(extended.isRight()).toBe(true);
     if (!extended.isRight()) return;
 
-    // La columna 3 pasa a ser la última hoja del grupo: la rejilla no cambia.
     const hierarchy = hierarchyOf(index.get('LinesTbl'), 'column');
     const group = memberByPath(hierarchy, [2]);
     expect(group?.child('TablixMembers')?.children('TablixMember')).toHaveLength(2);
     expect(leafCount(hierarchy)).toBe(6);
     expect(columnCount(index.get('LinesTbl'))).toBe(6);
-    // La raíz pierde el miembro de la columna 3: quedan 5.
     expect(hierarchy?.child('TablixMembers')?.children('TablixMember')).toHaveLength(5);
 
     const problems = validator.validate(adapter.serialize(doc)).problems;
@@ -227,7 +210,6 @@ describe('F3 · addColumnToGroup', () => {
     });
     expect(created.isRight()).toBe(true);
 
-    // No contigua: la columna 5 no toca el rango (2) del grupo [2].
     const nonContiguous = applyCommand(ctx, {
       cmd: 'addColumnToGroup',
       id: 'LinesTbl',
@@ -236,7 +218,6 @@ describe('F3 · addColumnToGroup', () => {
     });
     expect(nonContiguous.isLeft()).toBe(true);
     if (nonContiguous.isLeft()) expect(nonContiguous.value.reason).toBe('onlyContiguousColumns');
-    // Ya está dentro del grupo.
     const inside = applyCommand(ctx, {
       cmd: 'addColumnToGroup',
       id: 'LinesTbl',
@@ -245,7 +226,6 @@ describe('F3 · addColumnToGroup', () => {
     });
     expect(inside.isLeft()).toBe(true);
     if (inside.isLeft()) expect(inside.value.reason).toBe('columnAlreadyInGroup');
-    // Grupo hoja (Tablix2 · BTC_Document_No_): añadirle columnas lo haría contenedor.
     const leafGroup = applyCommand(ctx, {
       cmd: 'addColumnToGroup',
       id: 'Tablix2',
@@ -278,7 +258,6 @@ describe('F3 · setGroupExpression (eje columna)', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // El grupo sigue siendo hoja (una columna) y su orden espeja la expresión.
     expect(groupExpression(memberByPath(hierarchy, [1]))).toBe('=Fields!DocumentNo.Value');
     expect(sortExpressions(memberByPath(hierarchy, [1]))).toEqual(['=Fields!DocumentNo.Value']);
     expect(leafCount(hierarchy)).toBe(2);

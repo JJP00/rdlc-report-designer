@@ -6,8 +6,6 @@ import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueF
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/** F1 — comandos de página y de informe (Configurar página / Código VB). */
-
 const adapter = new TrueFormatXmlAdapter();
 
 function open(name: string): {
@@ -69,6 +67,40 @@ describe('F1 · setPageSize', () => {
     expect(projection.page.width.value).toBeCloseTo(21, 3);
     expect(projection.page.height.value).toBeCloseTo(29.7, 3);
   });
+
+  it('la inversa recupera el tamaño anterior aunque no sea A4', () => {
+    const landscape = corpusByName('SalesInvoiceESP.rdlc')
+      .xml.replace(/<PageWidth>[^<]*<\/PageWidth>/, '<PageWidth>35cm</PageWidth>')
+      .replace(/<PageHeight>[^<]*<\/PageHeight>/, '<PageHeight>14cm</PageHeight>');
+    const doc = adapter.parse(landscape);
+    const ctx = { root: doc.root, index: DocumentIndex.build(doc.root) };
+
+    const applied = applyCommand(ctx, {
+      cmd: 'setPageSize',
+      width: { value: 21, unit: 'cm' },
+      height: { value: 29.7, unit: 'cm' },
+    });
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+    expect(adapter.serialize(doc)).toContain('<PageWidth>21cm</PageWidth>');
+
+    expect(undoAll(ctx, applied.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(landscape);
+  });
+
+  it('el undo no deja un tamaño que el informe no declaraba', () => {
+    const { xml, doc, index } = open('PalletOutput.rdlc');
+    const applied = applyCommand(
+      { root: doc.root, index },
+      { cmd: 'setPageSize', width: { value: 30, unit: 'cm' }, height: { value: 20, unit: 'cm' } },
+    );
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    expect(undoAll({ root: doc.root, index }, applied.value).isRight()).toBe(true);
+
+    expect(adapter.serialize(doc)).toBe(xml);
+  });
 });
 
 describe('F1 · setPageMargins', () => {
@@ -94,6 +126,29 @@ describe('F1 · setPageMargins', () => {
 
     const undone = undoAll({ root: doc.root, index }, applied.value);
     expect(undone.isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(xml);
+  });
+
+  it('el undo no deja márgenes que el informe no declaraba', () => {
+    const xml =
+      '<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">' +
+      '<ReportSections><ReportSection><Body><Height>5cm</Height></Body><Width>15cm</Width>' +
+      '<Page><PageHeight>20cm</PageHeight></Page></ReportSection></ReportSections></Report>';
+    const doc = adapter.parse(xml);
+    const ctx = { root: doc.root, index: DocumentIndex.build(doc.root) };
+    const one = { value: 1, unit: 'cm' } as const;
+    const applied = applyCommand(ctx, {
+      cmd: 'setPageMargins',
+      top: one,
+      bottom: one,
+      left: one,
+      right: one,
+    });
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    expect(undoAll(ctx, applied.value).isRight()).toBe(true);
+
     expect(adapter.serialize(doc)).toBe(xml);
   });
 });
@@ -145,7 +200,6 @@ describe('F1 · setReportCode', () => {
   });
 
   it('en un informe sin <Code>, vaciar no crea un bloque vacío', () => {
-    // Informe mínimo sin bloque de código (los del corpus lo traen todos).
     const minimal =
       '<Report xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">' +
       '<ReportSections><ReportSection><Body><ReportItems /></Body></ReportSection></ReportSections>' +
@@ -160,7 +214,6 @@ describe('F1 · setReportCode', () => {
   });
 
   it('crear el bloque desde cero: el undo no deja un <Code> vacío', () => {
-    // Informe mínimo sin bloque de código.
     const minimal =
       '<Report xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">' +
       '<ReportSections><ReportSection><Body><ReportItems /></Body></ReportSection></ReportSections>' +

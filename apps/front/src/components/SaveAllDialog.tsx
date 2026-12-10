@@ -13,20 +13,11 @@ import type { ClosingTab, PendingResolution } from '@/lib/windowClose';
 import { fileBasename } from '@/lib/windowTitle';
 
 export interface SaveAllDialogProps {
-  /** Pestañas sucias pendientes de resolver; `null` = diálogo cerrado. */
   tabs: readonly ClosingTab[] | null;
-  /** `window`: salir de la aplicación; `tabs`: cerrar varias pestañas (menú contextual). */
   scope?: 'window' | 'tabs';
   onResolve: (resolution: PendingResolution) => void;
 }
 
-/**
- * Guarda del cierre de ventana con **varias** pestañas sucias (bloque C):
- * «Guardar todas» las guarda en orden y, al primer fallo, cancela el cierre y
- * deja activa la pestaña que falló con su error visible; «Descartar todas» sale
- * sin guardar; «Cancelar» aborta el cierre. La lista de ficheros permite ver de
- * un vistazo qué trabajo está en juego.
- */
 export function SaveAllDialog({
   tabs,
   scope = 'window',
@@ -38,7 +29,6 @@ export function SaveAllDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        // Esc / clic fuera = cancelar (no se pierde nada).
         if (!open) onResolve('cancel');
       }}
     >

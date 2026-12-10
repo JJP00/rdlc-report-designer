@@ -12,6 +12,7 @@ import {
   pasteRequestSchema,
   pickSavePathRequestSchema,
   saveAsRequestSchema,
+  saveRequestSchema,
   sessionRequestSchema,
   setLocaleRequestSchema,
   type CloseResult,
@@ -57,24 +58,14 @@ import type { RecentFilesPort } from '../../application/ports/out/RecentFilesPor
 import { RECENT_FILES_PORT } from '../../application/ports/out/RecentFilesPort.js';
 import { left, right, type Either } from '../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../shared/domainError.js';
-import { LocaleRuntime } from '../../infrastructure/locale/LocaleRuntime.js';
+import { LocaleRuntime } from '../../application/services/LocaleRuntime.js';
 import { PendingOpenQueue } from './PendingOpenQueue.js';
 import { toIpcError, unexpectedToIpcError } from './ipcErrorMapper.js';
 
-/**
- * Adaptador de entrada del hexágono: `ipcMain.handle` → zod → caso de uso →
- * DTO. Fino a propósito: validar, llamar, mapear, mapear errores.
- */
 @Injectable()
 export class IpcController {
   private getWindow: () => BrowserWindow | null = () => null;
   private readonly pendingOpens = new PendingOpenQueue();
-  /**
-   * Rutas que el usuario eligió explícitamente: diálogos nativos, fichero de
-   * arranque (CLI) o un fichero soltado sobre la ventana. `openFile`,
-   * `createNew` y `saveAs` solo aceptan rutas de aquí (o recientes, al abrir):
-   * un renderer comprometido no puede leer/escribir en cualquier ruta (BUG-50).
-   */
   private readonly trustedPaths = new Set<string>();
 
   constructor(
@@ -82,22 +73,14 @@ export class IpcController {
     @Inject(COMMAND_SERVICE) private readonly commands: ICommandService,
     @Inject(AVAILABLE_FONTS_PORT) private readonly fonts: AvailableFontsPort,
     @Inject(RECENT_FILES_PORT) private readonly recents: RecentFilesPort,
-    // `@Inject` explícito: el build (esbuild) no emite `design:paramtypes` y
-    // una inyección solo por tipo llegaría `undefined` (como el resto).
     @Inject(LocaleRuntime) private readonly locale: LocaleRuntime,
   ) {}
 
-  /** Fichero inicial (argumento de CLI) que el front consume al montar. */
   setPendingOpen(path: string | null): void {
     this.pendingOpens.setStartup(path);
     if (path) this.trustPath(path);
   }
 
-  /**
-   * Abre una ruta pedida **desde fuera** con la app ya abierta (2.ª instancia
-   * de la asociación de ficheros): se autoriza como el fichero inicial y se
-   * entrega al renderer en vivo (o se encola si aún no ha montado).
-   */
   requestOpen(path: string): void {
     this.trustPath(path);
     if (this.pendingOpens.requestExternal(path)) {
@@ -119,22 +102,15 @@ export class IpcController {
       ),
     );
 
-    // Consumo único (BUG-29): una recarga del renderer (HMR, reload) no debe
-    // volver a recibir el fichero de arranque y reabrirlo. Las aperturas
-    // externas llegadas antes del montaje viajan con la entrega inicial.
     ipcMain.handle(IPC_CHANNELS.pendingOpen, (): PendingOpenResult => {
       return { ok: true, ...this.pendingOpens.consume() };
     });
 
-    // Sesiones vivas del backend: el front las re-adopta tras recargar la
-    // interfaz (recuperación del ErrorBoundary, P0.1/BUG-51).
     ipcMain.handle(IPC_CHANNELS.listSessions, (): ListedSessionsResult => ({
       ok: true,
       sessions: this.sessions.listSessions(),
     }));
 
-    // Idioma: el renderer lo pide **antes del primer render** (sin parpadeo) y
-    // lo cambia desde Fichero → Idioma; el main persiste y aplica en caliente.
     ipcMain.handle(IPC_CHANNELS.getLocale, (): LocaleResult => this.locale.snapshot());
 
     ipcMain.handle(IPC_CHANNELS.setLocale, (_event, payload) =>
@@ -147,8 +123,6 @@ export class IpcController {
       ),
     );
 
-    // Drop de ficheros: lo llama el preload con la ruta real del `File`
-    // (`webUtils.getPathForFile`); el renderer no puede invocar este canal.
     ipcMain.handle(IPC_CHANNELS.registerDroppedFile, (_event, payload) =>
       this.handle(
         droppedFileRequestSchema,
@@ -213,9 +187,9 @@ export class IpcController {
 
     ipcMain.handle(IPC_CHANNELS.save, (_event, payload) =>
       this.handle(
-        sessionRequestSchema,
+        saveRequestSchema,
         payload,
-        (req) => this.sessions.save(req.sessionId),
+        (req) => this.sessions.save(req.sessionId, { overwrite: req.overwrite }),
         (value: SaveSessionResult): SaveResult => ({
           ok: true,
           path: value.path,
@@ -260,8 +234,6 @@ export class IpcController {
       ),
     );
 
-    // Proyección vigente sin recargar del disco: el front deshace con ella el
-    // optimismo de un comando rechazado (BUG-31).
     ipcMain.handle(IPC_CHANNELS.readProjection, (_event, payload) =>
       this.handle(
         sessionRequestSchema,
@@ -271,7 +243,6 @@ export class IpcController {
       ),
     );
 
-    // Lint de BC del documento vigente: solo lectura, avisa y nunca bloquea.
     ipcMain.handle(IPC_CHANNELS.lint, (_event, payload) =>
       this.handle(
         sessionRequestSchema,
@@ -373,22 +344,14 @@ export class IpcController {
     );
   }
 
-  /* ------------------------------ helpers ------------------------------- */
-
-  /** Autoriza una ruta para operaciones de fichero (diálogo, CLI, drop). */
   private trustPath(path: string): void {
     this.trustedPaths.add(resolve(path));
   }
 
-  /** Ruta para leer/escribir que salió de un diálogo nativo de esta ventana. */
   private isTrustedWritePath(path: string): boolean {
     return this.trustedPaths.has(resolve(path));
   }
 
-  /**
-   * Para abrir también valen los recientes: son rutas que ya se abrieron con
-   * diálogo y las sirve el backend, no el renderer.
-   */
   private async isTrustedReadPath(path: string): Promise<boolean> {
     if (this.isTrustedWritePath(path)) return true;
     const wanted = resolve(path);
@@ -421,7 +384,6 @@ export class IpcController {
     }
   }
 
-  /** Aviso de guardado traducido con el idioma vigente del main (BUG-56). */
   private warningOf(reason: SaveWarningReason | undefined): { warning?: string } {
     if (!reason) return {};
     const text = this.locale.translator.tUnsafe(`native.saveWarnings.${reason}`);
@@ -455,7 +417,6 @@ export class IpcController {
     const result = window
       ? await dialog.showSaveDialog(window, options)
       : await dialog.showSaveDialog(options);
-    // La ruta que devuelve el diálogo queda autorizada para `createNew`/`saveAs`.
     const path = result.canceled ? null : (result.filePath ?? null);
     if (path) this.trustPath(path);
     return { ok: true, path };

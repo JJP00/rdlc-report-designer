@@ -2,14 +2,6 @@ import type { UpdateState, UpdateStateResult, UpdateStatus } from '@rdlc-designe
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { UpdaterController } from '@/hooks/updaterContext';
 
-/**
- * Estado de las actualizaciones en el renderer. El main hace todo el trabajo
- * (red, descarga, instalación) y publica `updateStateChanged`; aquí solo se
- * refleja ese estado y se decide cuándo se abre el diálogo:
- *
- * - una oferta nueva (comprobación automática del arranque) lo abre sola;
- * - «Más tarde» lo cierra y la oferta sigue en Fichero hasta instalarla.
- */
 export function useUpdater(): UpdaterController {
   const [state, setState] = useState<UpdateState | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -33,7 +25,6 @@ export function useUpdater(): UpdaterController {
       .catch(() => undefined);
 
     const unsubscribe = api.onUpdateStateChanged((next) => {
-      // Oferta nueva (no una actualización de progreso de la misma): se muestra.
       if (next.status === 'available' && lastStatus.current !== 'available') setDialogOpen(true);
       apply(next);
     });
@@ -49,9 +40,7 @@ export function useUpdater(): UpdaterController {
       try {
         const result = await call();
         if (result.ok) apply(result.state);
-      } catch {
-        // El main publica sus errores por estado; un fallo de IPC no debe romper la UI.
-      }
+      } catch {}
     },
     [apply],
   );
@@ -64,7 +53,6 @@ export function useUpdater(): UpdaterController {
   const download = useCallback((): Promise<void> => run(() => window.api.downloadUpdate()), [run]);
 
   const install = useCallback(async (): Promise<void> => {
-    // El diálogo se cierra antes: la guarda de cambios sin guardar es la que debe verse.
     setDialogOpen(false);
     await run(() => window.api.installUpdate());
   }, [run]);
@@ -77,9 +65,7 @@ export function useUpdater(): UpdaterController {
   const openReleasePage = useCallback(async (): Promise<void> => {
     try {
       await window.api.openReleasePage();
-    } catch {
-      // Sin navegador por defecto no hay nada más que hacer.
-    }
+    } catch {}
   }, []);
 
   const openDialog = useCallback((): void => setDialogOpen(true), []);

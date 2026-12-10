@@ -1,7 +1,3 @@
-/**
- * Problemas (lint de BC): indicador del pie, panel inferior y mensajes por regla (ES).
- * Una regla sin clave aquí se muestra por su código (`rule`), nunca rompe el panel.
- */
 export const lint = {
   title: 'Problemas',
   empty: 'Sin problemas',

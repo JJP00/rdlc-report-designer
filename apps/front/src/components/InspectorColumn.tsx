@@ -5,7 +5,8 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { InspectorPanel } from '@/components/InspectorPanel';
 import { ReportPropertiesPanel } from '@/components/panels/ReportPropertiesPanel';
 import { Button } from '@/components/ui/button';
-import { PanelResizer, canvasRoom } from '@/components/ui/panel-resizer';
+import { PanelResizer } from '@/components/ui/panel-resizer';
+import { canvasRoom } from '@/lib/canvasRoom';
 import type { BatchSelection } from '@/hooks/useBatchSelection';
 import type { ItemEditing } from '@/hooks/useItemEditing';
 import type { PanelLayoutApi } from '@/hooks/usePanelLayout';
@@ -13,12 +14,9 @@ import { CANVAS_MIN_PX, PANEL_LIMITS } from '@/lib/panelLayout';
 import type { SelectedCell } from '@/lib/tablix';
 
 export interface InspectorColumnProps {
-  /** Tablix del que muestra la estructura (el seleccionado o su contenedor). */
   tablix: TablixDto | undefined;
   selectedCell: SelectedCell | null;
-  /** Edición de items (callbacks): se pasa el hook compuesto tal cual. */
   items: ItemEditing;
-  /** Lote de la multiselección (items o celdas). */
   batchSelection: BatchSelection;
   projection: ProjectionDto | null;
   onOpenGroupProperties: (
@@ -28,18 +26,9 @@ export interface InspectorColumnProps {
   ) => void;
   onOpenTablixFilters: (tablixId: string) => void;
   onEditText: (id: string) => void;
-  /** Ancho y plegado del panel (lo comparte la app). */
   panels: PanelLayoutApi;
 }
 
-/**
- * Columna derecha: estructura del Tablix + propiedades del item seleccionado.
- * Extraída de `App` para que el shell no crezca con el cableado del panel.
- *
- * El ancho se ajusta desde su borde izquierdo y el panel se **pliega** a una
- * tira con su nombre (botón de la cabecera o de la barra); la tira lo vuelve a
- * abrir. El foco pasa del botón que pliega al que despliega y al revés.
- */
 export function InspectorColumn({
   tablix,
   selectedCell,
@@ -55,7 +44,6 @@ export function InspectorColumn({
   const { sizes, inspectorCollapsed } = panels.layout;
   const collapseRef = useRef<HTMLButtonElement | null>(null);
   const expandRef = useRef<HTMLButtonElement | null>(null);
-  /** Botón que toma el foco tras plegar/desplegar desde el propio panel. */
   const focusNextRef = useRef<'collapse' | 'expand' | null>(null);
 
   useEffect(() => {
@@ -65,8 +53,6 @@ export function InspectorColumn({
     if (next === 'collapse') collapseRef.current?.focus();
   }, [inspectorCollapsed]);
 
-  // Sin nada seleccionado el inspector muestra las propiedades del informe,
-  // igual que la ventana de propiedades de Report Builder.
   const reportProperties =
     projection !== null && items.selectedItem === undefined && selectedCell === null ? (
       <ReportPropertiesPanel

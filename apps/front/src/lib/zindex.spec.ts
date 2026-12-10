@@ -2,8 +2,6 @@ import type { TextboxDto } from '@rdlc-designer/contracts';
 import { describe, expect, it } from 'vitest';
 import { sortByZIndex } from './projection';
 
-/** Orden de pintado/hit-test: `ZIndex` manda y, a igualdad, el orden del XML. */
-
 function box(id: string, zIndex?: number): TextboxDto {
   return {
     kind: 'textbox',

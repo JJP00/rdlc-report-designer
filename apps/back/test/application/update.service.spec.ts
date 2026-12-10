@@ -8,7 +8,6 @@ import { UpdateService } from '../../src/application/services/UpdateService.js';
 class FakeUpdater implements UpdaterPort {
   currentVersion = '0.8.0';
   canInstall = true;
-  /** Resultado de `check()`: versión nueva, `null` (al día) o un error. */
   found: { version: string } | null | Error = { version: '0.9.0' };
   notes: string | null | Error = '## Changes\n- something';
   downloadError: Error | null = null;
@@ -91,7 +90,6 @@ describe('actualizaciones · comprobación', () => {
       version: '0.9.0',
       notes: '## Changes\n- something',
     });
-    // La comprobación automática no pasa por «checking» (sin parpadeo en la UI).
     expect(published.map((s) => s.status)).toEqual(['available']);
   });
 

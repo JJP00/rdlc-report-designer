@@ -7,7 +7,7 @@ A modern alternative to Report Builder: edit the layout with your mouse and get 
 
 **RDLC Report Designer MCP server:** let an AI agent (Claude Code, Claude Desktop, Cursor…) create and edit reports without opening the app — [setup](#mcp-server--edit-reports-from-an-agent).
 
-![Version](https://img.shields.io/badge/version-0.8.4-blue)
+![Version](https://img.shields.io/badge/version-0.8.5-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 
@@ -165,6 +165,7 @@ args = ["-y", "@jjp00/rdlc-designer-mcp"]
 | `rdlc_get_outline`           | Layout map (`region`, `id`, `maxLines` to bound it)                                        |
 | `rdlc_get_item`              | Full JSON of one item                                                                      |
 | `rdlc_find`                  | Find text/expressions/ids (and the `<Code>` block): item `id` + exact spot, replaces grep  |
+| `rdlc_lint`                  | Same checks as the Problems panel, filtered by `severity`; never blocks a save             |
 | `rdlc_list_commands`         | Signatures of all commands, or the exact JSON Schema of the named ones (`names`)           |
 | `rdlc_apply_commands`        | Apply a list of commands in order (`atomic`)                                               |
 | `rdlc_undo` / `rdlc_redo`    | Session journal                                                                            |
@@ -207,18 +208,22 @@ pnpm --filter @rdlc-designer/back dev     # Electron in dev mode (renderer HMR)
 | `pnpm dist`                               | Windows installers (NSIS + MSI) in `apps/back/release/`               |
 | `pnpm dist:dir`                           | Unpacked app, for a smoke test without an installer                   |
 
+The E2E windows are kept off screen. To watch them, set `RDLC_E2E_VISIBLE=1` (PowerShell: `$env:RDLC_E2E_VISIBLE='1'; pnpm e2e`).
+
 ### Architecture
 
 ```
-apps/back/            Electron main + NestJS (hexagon: domain / application / presentation / infrastructure)
-apps/front/           React 19 — Tailwind v4 + shadcn/ui (radix-nova) + Konva
+apps/back/            Electron main + NestJS for DI (hexagon: domain / application / presentation / infrastructure)
+                      and the headless MCP server (src/mcp)
+apps/front/           React 19 — Tailwind v4 + shadcn/ui (radix-nova) + Konva + Monaco
 packages/contracts/   zod: shared commands, projection and IPC
-packages/rdlc-mcp/    MCP server package (@jjp00/rdlc-designer-mcp)
+packages/i18n/        English and Spanish ICU catalogs with typed keys, used by main and renderer
+packages/rdlc-mcp/    npm package for the MCP server (@jjp00/rdlc-designer-mcp)
 fixtures/corpus/      10 real reports for the golden tests
 docs/                 ADRs, performance, packaging, UX, bugs and feature designs
 ```
 
-The renderer never touches the XML: it sends typed **commands** to the backend, which applies them to the _lossless_ tree (with their inverse for undo) and returns a **projection** to paint. More in the [architecture documentation](./RDLC%20Report%20Designer%20-%20arquitectura.md) and the ADRs: [lossless XML parser](./docs/adr/0001-parser-xml-lossless.md) · [NestJS in the main process](./docs/adr/0002-nest-en-electron-main.md).
+The renderer never touches the XML: it sends typed **commands** to the backend, which applies each one to the _lossless_ tree as a transaction (recorded for undo) and returns a **projection** to paint. More in the [architecture documentation](./RDLC%20Report%20Designer%20-%20arquitectura.md) and the ADRs: [lossless XML parser](./docs/adr/0001-parser-xml-lossless.md) · [NestJS in the main process](./docs/adr/0002-nest-en-electron-main.md).
 
 <details>
 <summary><b>Troubleshooting</b></summary>

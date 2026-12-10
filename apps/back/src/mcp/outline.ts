@@ -7,12 +7,6 @@ import type {
   TablixMemberDto,
 } from '@rdlc-designer/contracts';
 
-/**
- * Vistas compactas de la proyección para el agente. El JSON completo de un
- * informe real son decenas de miles de tokens; el agente casi siempre necesita
- * el **mapa** (qué hay, dónde, cómo se llama) y solo a veces un item entero.
- */
-
 export type RegionName = 'pageHeader' | 'body' | 'pageFooter';
 
 const fmt = (length: Length): string => `${Number(length.value.toFixed(4))}${length.unit}`;
@@ -28,13 +22,11 @@ function regionOf(projection: ProjectionDto, region: RegionName): RegionDto {
       : projection.page.body;
 }
 
-/** Texto del Textbox: runs de cada párrafo unidos, párrafos separados por « ¶ ». */
 function textOf(item: ItemDto): string {
   if (item.kind !== 'textbox') return '';
   return item.paragraphs.map((p) => p.runs.map((r) => r.value).join('')).join(' ¶ ');
 }
 
-/** Todos los items del subárbol (rectángulos y celdas de tablix incluidas). */
 export function* walkItems(items: readonly (ItemDto | null)[]): Generator<ItemDto> {
   for (const item of items) {
     if (!item) continue;
@@ -63,32 +55,24 @@ export function findItem(projection: ProjectionDto, id: string): ItemDto | undef
   return undefined;
 }
 
-/* -------------------------------- Búsqueda -------------------------------- */
-
 export interface FindOptions {
   region?: RegionName;
   maxResults: number;
 }
 
 export interface FindHit {
-  /** Región donde está el item, o `code` para el bloque `<Code>` del informe. */
   region: RegionName | 'code';
-  /** Item (o Tablix, para sus grupos y filtros); ausente en `code`. */
   id?: string;
   kind?: ItemDto['kind'];
-  /** Dónde está el texto: `id`, `text p0.r1`, `label p0.r1`, `hidden`, `rowGroup[0].expression`… */
   where: string;
-  /** El texto entero si es corto; si no, una ventana alrededor de la coincidencia. */
   text: string;
 }
 
 export interface FindResult {
   hits: FindHit[];
-  /** Coincidencias totales (puede superar `hits.length` si se recortó). */
   total: number;
 }
 
-/** Construye el buscador; `regex` inválida lanza `SyntaxError`. */
 export function buildMatcher(
   query: string,
   options: { regex?: boolean; caseSensitive?: boolean },
@@ -100,7 +84,6 @@ export function buildMatcher(
 const SNIPPET_WHOLE = 200;
 const SNIPPET_AROUND = 80;
 
-/** Texto aplanado: entero si es corto; si no, la ventana alrededor de la coincidencia. */
 function snippet(value: string, matcher: RegExp): string {
   const flat = value.replace(/\s+/g, ' ').trim();
   if (flat.length <= SNIPPET_WHOLE) return flat;
@@ -127,7 +110,6 @@ function* membersOf(
   }
 }
 
-/** Todo el texto buscable de un item: pares (dónde, valor). */
 function* searchableOf(item: ItemDto): Generator<{ where: string; value: string }> {
   yield { where: 'id', value: item.id };
   if (typeof item.hidden === 'string') yield { where: 'hidden', value: item.hidden };
@@ -156,12 +138,6 @@ function* searchableOf(item: ItemDto): Generator<{ where: string; value: string 
   }
 }
 
-/**
- * Busca `matcher` en ids, textos y etiquetas de los runs, expresiones de
- * visibilidad, imágenes, grupos/filtros/ordenaciones de los Tablix y en el
- * bloque `<Code>`. Es el sustituto de `grep` sobre el XML: devuelve el `id` y el
- * sitio exacto para usarlos directamente en los comandos.
- */
 export function findInReport(
   projection: ProjectionDto,
   matcher: RegExp,
@@ -197,7 +173,6 @@ export function findInReport(
   return { hits, total };
 }
 
-/** Datos de cabecera del informe: página, regiones, conteo de items y metadatos. */
 export function describeReport(projection: ProjectionDto): Record<string, unknown> {
   const counts = (region: RegionDto): Record<string, number> => {
     const byKind: Record<string, number> = {};
@@ -243,12 +218,9 @@ export function describeReport(projection: ProjectionDto): Record<string, unknow
   };
 }
 
-/* ------------------------------- Outline ---------------------------------- */
-
 class Lines {
   readonly out: string[] = [];
   truncated = false;
-  /** Textos/expresiones recortados: el agente debe saberlo, no inferirlo de un «…». */
   clipped = 0;
 
   constructor(
@@ -256,7 +228,6 @@ class Lines {
     private readonly fullText: boolean,
   ) {}
 
-  /** Una línea de texto: aplana espacios y, salvo `fullText`, recorta marcando cuánto falta. */
   clip(text: string, max = 60): string {
     const flat = text.replace(/\s+/g, ' ').trim();
     if (this.fullText || flat.length <= max) return flat;
@@ -376,12 +347,9 @@ function outlineItem(lines: Lines, depth: number, item: ItemDto, prefix = ''): v
 }
 
 export interface OutlineOptions {
-  /** Limitar a una región; por defecto las tres. */
   region?: RegionName;
-  /** Esquema de un solo item (y su subárbol) en vez de las regiones. */
   id?: string;
   maxLines: number;
-  /** No recortar textos ni expresiones largas. */
   fullText?: boolean;
 }
 

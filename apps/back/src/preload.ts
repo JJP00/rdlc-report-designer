@@ -31,10 +31,6 @@ import {
   type UpdateStateResult,
 } from '@rdlc-designer/contracts';
 
-/**
- * Puente tipado: el renderer solo ve `window.api` (nada de `ipcRenderer` ni
- * Node). Los tipos del contrato son la única superficie compartida.
- */
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
   const listener = (_event: unknown, payload: T): void => callback(payload);
   ipcRenderer.on(channel, listener);
@@ -60,8 +56,8 @@ const api: RdlcApi = {
   createNew: (path: string): Promise<OpenFileResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.createNew, { path }),
 
-  save: (sessionId: string): Promise<SaveResult> =>
-    ipcRenderer.invoke(IPC_CHANNELS.save, { sessionId }),
+  save: (sessionId: string, options?: { overwrite?: boolean }): Promise<SaveResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.save, { sessionId, ...options }),
 
   saveAs: (sessionId: string, path: string): Promise<SaveResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.saveAs, { sessionId, path }),
@@ -136,10 +132,6 @@ const api: RdlcApi = {
 
   pathForFile: (file: File): string => {
     const path = webUtils.getPathForFile(file);
-    // Un fichero soltado es una elección del usuario como la del diálogo: main
-    // autoriza la ruta para que `openFile` la acepte (BUG-50). Solo un `File`
-    // real tiene ruta (uno sintético devuelve ''), y este canal no está en
-    // `window.api`: el renderer no puede registrarse rutas a sí mismo.
     if (path) {
       void ipcRenderer.invoke(IPC_CHANNELS.registerDroppedFile, { path }).catch(() => undefined);
     }

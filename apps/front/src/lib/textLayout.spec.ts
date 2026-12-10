@@ -2,12 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { StyleDto, TextboxDto } from '@rdlc-designer/contracts';
 import { layoutTextbox, textFrame, type TextLayoutContext } from './textLayout';
 
-/**
- * Layout del texto del lienzo: la alineación del párrafo (donde la pone BC) y la
- * precedencia `run > párrafo > item` tienen que verse en el canvas.
- */
-
-/** Medidor falso: 1 px por carácter. */
 const ctx: TextLayoutContext = {
   toPx: (length) => (length.unit === 'pt' ? length.value * (96 / 72) : length.value),
   measure: (text) => text.length,
@@ -30,9 +24,9 @@ describe('layoutTextbox', () => {
   it('alinea cada párrafo con su `TextAlign` (izquierda/centro/derecha)', () => {
     const item = textbox({
       paragraphs: [
-        { style: { textAlign: 'Center' }, runs: [{ value: 'abcd' }] }, // 4 px de ancho
-        { style: { textAlign: 'Right' }, runs: [{ value: 'ab' }] }, // 2 px
-        { runs: [{ value: 'abcd' }] }, // 4 px, sin align → izquierda
+        { style: { textAlign: 'Center' }, runs: [{ value: 'abcd' }] },
+        { style: { textAlign: 'Right' }, runs: [{ value: 'ab' }] },
+        { runs: [{ value: 'abcd' }] },
       ],
     });
     const layout = layoutTextbox(item, { width: 20, height: 20 }, undefined, ctx);
@@ -46,7 +40,7 @@ describe('layoutTextbox', () => {
   it('el `<TextAlign>` del item no alinea (BC no lo lee): el párrafo sin align queda a la izquierda', () => {
     const item = textbox({
       style: { textAlign: 'Right' },
-      paragraphs: [{ runs: [{ value: 'abcd' }] }], // 4 px de ancho
+      paragraphs: [{ runs: [{ value: 'abcd' }] }],
     });
     const layout = layoutTextbox(item, { width: 20, height: 20 }, item.style, ctx);
     expect(layout.runs.map((run) => run.x)).toEqual([0]);
@@ -66,7 +60,6 @@ describe('layoutTextbox', () => {
       ],
     });
     const layout = layoutTextbox(item, { width: 20, height: 20 }, item.style, ctx);
-    // 12pt = 16 px, 10pt = 13.33 px, 8pt = 10.66 px
     expect(layout.runs[0]!.fontSize).toBeCloseTo(13.33, 1);
     expect(layout.runs[0]!.fill).toBe('#111111');
     expect(layout.runs[1]!.fontSize).toBeCloseTo(10.66, 1);
@@ -78,8 +71,8 @@ describe('layoutTextbox', () => {
       paragraphs: [
         {
           runs: [
-            { value: 'ab', style: { fontWeight: 'Bold' } }, // 2 px
-            { value: 'cde', style: { fontStyle: 'Italic' } }, // 3 px
+            { value: 'ab', style: { fontWeight: 'Bold' } },
+            { value: 'cde', style: { fontStyle: 'Italic' } },
           ],
         },
       ],
@@ -105,7 +98,6 @@ describe('layoutTextbox', () => {
     });
     const layout = layoutTextbox(item, { width: 40, height: 20 }, undefined, ctx);
     expect(layout.runs.map((run) => run.text)).toEqual(['[X]', 'Sum(Y)', '[exp]', 'Total']);
-    // Las posiciones acumulan el ancho del texto de diseño, no de la expresión.
     expect(layout.runs.map((run) => run.x)).toEqual([0, 3, 9, 14]);
   });
 

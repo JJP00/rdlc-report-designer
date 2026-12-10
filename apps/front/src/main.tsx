@@ -8,27 +8,18 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { limitKonvaPixelRatio } from './lib/canvasPixelRatio';
 import './styles.css';
 
-// Antes de crear ningún canvas: Konva lee `Konva.pixelRatio` al instanciarlos.
 limitKonvaPixelRatio();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('No se encontró #root en index.html');
 
-// `?bench=972` → página de benchmark (solo dev).
 const benchCount = new URLSearchParams(window.location.search).get('bench');
 
-/**
- * Idioma de arranque: lo resuelve el main (preferencia → SO → EN) y se pide
- * **antes del primer render** para que no haya parpadeo de idioma. Sin puente
- * (renderer suelto en el navegador) se arranca en inglés.
- */
 async function loadLocale(): Promise<{ locale: string; preference: Locale }> {
   try {
     const result = await window.api?.getLocale();
     if (result?.ok) return { locale: result.locale, preference: result.preferred };
-  } catch {
-    // Sin puente o main caído: fallback neutro.
-  }
+  } catch {}
   return { locale: 'en', preference: 'en' };
 }
 

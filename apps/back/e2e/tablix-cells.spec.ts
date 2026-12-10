@@ -11,15 +11,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/**
- * E2E de las celdas de Tablix: formato heredado al insertar filas/columnas,
- * items insertados que ocupan su celda, pegar dentro de un rectángulo y
- * copiar/pegar de celdas. Se lanza el build de `out/` con una **copia**
- * temporal del informe (el corpus no se toca) y se interactúa con ratón y
- * teclado reales sobre el lienzo Konva; se verifica por la proyección viva
- * (`window.__rdlcProjection`) y el pie de estado.
- */
-
 const here = fileURLToPath(new URL('.', import.meta.url));
 const mainEntry = join(here, '..', 'out', 'main', 'main.js');
 const fixture = join(here, '..', '..', '..', 'fixtures', 'corpus', 'SalesCreditMemoESP.rdlc');
@@ -27,7 +18,6 @@ const fixture = join(here, '..', '..', '..', 'fixtures', 'corpus', 'SalesCreditM
 let app: ElectronApplication;
 let page: Page;
 let workspace = '';
-/** Huella del informe recién abierto (la proyección sin su `version`). */
 let initialFingerprint = '';
 
 test.beforeAll(async () => {
@@ -52,7 +42,6 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (!app) return;
-  // El cierre pide confirmación si el test dejó cambios: se descartan.
   const closing = app.close().catch(() => undefined);
   await page
     .getByTestId('unsaved-changes-dialog')
@@ -62,12 +51,8 @@ test.afterAll(async () => {
   await closing;
   try {
     rmSync(workspace, { recursive: true, force: true });
-  } catch {
-    // Windows puede retener el handle un instante: el temporal se queda.
-  }
+  } catch {}
 });
-
-/* ------------------------------- tipos ---------------------------------- */
 
 interface Len {
   value: number;
@@ -119,18 +104,12 @@ interface KonvaLike {
   };
 }
 
-/* ------------------------------- helpers -------------------------------- */
-
 async function projection(): Promise<Projection> {
   return page.evaluate(
     () => (window as never as Record<string, unknown>)['__rdlcProjection'] as Projection,
   );
 }
 
-/**
- * Huella del documento: la proyección **sin** `version` (que sube a cada
- * mutación). Al deshacer todo vuelve a ser la del informe recién abierto.
- */
 async function projectionFingerprint(): Promise<string> {
   return page.evaluate(() => {
     const projection = (window as never as Record<string, unknown>)['__rdlcProjection'] as
@@ -142,11 +121,6 @@ async function projectionFingerprint(): Promise<string> {
   });
 }
 
-/**
- * Deja el documento como al abrir: cierra menús y deshace todo lo pendiente
- * hasta que la huella coincide con la inicial y se queda quieta (ventana de
- * calma para los commits diferidos). Así cada test parte del mismo estado.
- */
 async function resetDocument(): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
   await page.keyboard.press('Escape');
@@ -193,7 +167,6 @@ test.afterEach(async () => {
   await resetDocument();
 });
 
-/** Busca un item en regiones, rectángulos y celdas de Tablix (recursivo). */
 function findItem(items: ItemLike[], id: string): ItemLike | undefined {
   for (const item of items) {
     const found = findItemDeep(item, id);
@@ -218,7 +191,6 @@ function findItemDeep(item: ItemLike, id: string): ItemLike | undefined {
   return undefined;
 }
 
-/** Todos los ids de item de la proyección (para detectar los recién creados). */
 function allIds(proj: Projection): Set<string> {
   const ids = new Set<string>();
   const walk = (item: ItemLike): void => {
@@ -253,7 +225,6 @@ function toCm(length: Len): number {
   return length.value;
 }
 
-/** Celda (row, col) de la rejilla, contando los espacios de las anteriores. */
 function cellAt(tablix: ItemLike | undefined, row: number, col: number): CellLike | undefined {
   const cells = tablix?.body?.rows[row]?.cells ?? [];
   let current = 0;
@@ -272,12 +243,10 @@ async function cellContentAt(
   return cellAt(await item(tablixId), row, col)?.content ?? undefined;
 }
 
-/** Texto (valor del primer run) de un textbox. */
 function textOf(content: ItemLike | undefined): string | undefined {
   return content?.paragraphs?.[0]?.runs[0]?.value;
 }
 
-/** Formato visual de un textbox: su `Style`, el del primer párrafo y el del primer run. */
 function formatOf(content: ItemLike | undefined): {
   style: StyleLike | undefined;
   paragraph: StyleLike | undefined;
@@ -313,12 +282,10 @@ async function selectionIds(): Promise<string[]> {
   );
 }
 
-/** Texto del pie de estado (mensaje de la última acción). */
 async function statusText(): Promise<string> {
   return (await page.getByRole('status').first().textContent()) ?? '';
 }
 
-/** Punto de pantalla de un nodo Konva por id (su centro, o la fracción `fx`/`fy`). */
 async function nodeCenter(
   id: string,
   fx = 0.5,
@@ -365,7 +332,6 @@ async function waitCanvasScrollSettled(): Promise<void> {
   }
 }
 
-/** Centra el nodo en el hueco visible del lienzo (scroll directo, sin animación). */
 async function scrollNodeIntoView(id: string): Promise<void> {
   await page.evaluate((nodeId) => {
     const stage = (window as never as Record<string, unknown>)['__rdlcStage'] as {
@@ -402,7 +368,6 @@ async function pointInCanvasViewport(point: { x: number; y: number }): Promise<b
   }, point);
 }
 
-/** Punto de pantalla del nodo, ya centrado en el hueco visible y quieto. */
 async function settledPoint(id: string, fx = 0.5, fy = 0.5): Promise<{ x: number; y: number }> {
   for (let attempt = 0; attempt < 6; attempt += 1) {
     await scrollNodeIntoView(id);
@@ -418,7 +383,6 @@ async function settledPoint(id: string, fx = 0.5, fy = 0.5): Promise<{ x: number
   throw new Error(`el nodo ${id} no se asienta en el hueco visible`);
 }
 
-/** Selecciona un item pinchándolo en el lienzo (reintenta si el clic cae en vacío). */
 async function clickItem(id: string, fx = 0.5, fy = 0.5): Promise<void> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const point = await settledPoint(id, fx, fy);
@@ -429,10 +393,6 @@ async function clickItem(id: string, fx = 0.5, fy = 0.5): Promise<void> {
   await expect.poll(selectedId, { message: `${id} debe quedar seleccionado` }).toBe(id);
 }
 
-/**
- * Ctrl/Shift+click sobre el contenido de una celda: dentro de un Tablix manda la
- * selección de **celdas** (Ctrl añade, Shift amplía el rango), no la de items.
- */
 async function modClickItem(id: string, key: 'Control' | 'Shift'): Promise<void> {
   const point = await settledPoint(id);
   await page.keyboard.down(key);
@@ -440,7 +400,6 @@ async function modClickItem(id: string, key: 'Control' | 'Shift'): Promise<void>
   await page.keyboard.up(key);
 }
 
-/** Celda (o rango) seleccionada en el lienzo (según `__rdlcCell`). */
 async function selectedCell(): Promise<{
   id: string;
   row: number;
@@ -458,7 +417,6 @@ async function selectedCell(): Promise<{
   );
 }
 
-/** Selecciona un elemento del informe por nombre desde la paleta (Ctrl+K). */
 async function selectItemViaPalette(id: string): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
   await page.keyboard.press('Control+k');
@@ -470,13 +428,7 @@ async function selectItemViaPalette(id: string): Promise<void> {
   await waitCanvasScrollSettled();
 }
 
-/**
- * Deselecciona pinchando la esquina del papel (dentro del margen, sin items).
- * No sirve con una tabla seleccionada: su selección tapa el clic y el lienzo la
- * conserva; en esos casos se usa un item que no sea una tabla.
- */
 async function clearSelection(): Promise<void> {
-  // La esquina del papel debe estar a la vista: se vuelve arriba del todo.
   await page.evaluate(() => {
     const scroller = document.querySelector('canvas')?.closest('.overflow-auto');
     if (scroller instanceof HTMLElement) {
@@ -500,8 +452,6 @@ async function clearSelection(): Promise<void> {
     };
   });
   await page.mouse.click(point.x, point.y);
-  // Sin selección el panel lateral pasa a las propiedades del informe (el hook
-  // `__rdlcSelection` conserva el último valor, no sirve de prueba).
   await expect(page.getByRole('heading', { name: 'Propiedades del informe' })).toBeVisible();
 }
 
@@ -511,19 +461,16 @@ async function clickMenuItem(name: string): Promise<void> {
   await menuItem.dispatchEvent('click');
 }
 
-/** Click derecho sobre el contenido de una celda y submenú «Insertar fila o columna». */
 async function insertRowOrColumn(contentId: string, option: string): Promise<void> {
   const point = await settledPoint(contentId);
   await page.mouse.click(point.x, point.y, { button: 'right' });
   await page.getByRole('menuitem', { name: 'Insertar fila o columna' }).click();
   await clickMenuItem(option);
-  // El menú se cierra con animación: hasta que desaparece, Radix bloquea el puntero.
   await expect(page.getByRole('menuitem', { name: option, exact: true })).toBeHidden();
 }
 
 const TABLE = 'LinesTable2';
 
-/** Deshace un paso y comprueba que el documento vuelve a ser el recién abierto. */
 async function undoToInitial(): Promise<void> {
   await page.keyboard.press('Control+z');
   await expect
@@ -531,20 +478,15 @@ async function undoToInitial(): Promise<void> {
     .toBe(initialFingerprint);
 }
 
-/** Contenidos de la fila `row` de la tabla, por posición de rejilla (columnas 0..3). */
 function rowContents(tablix: ItemLike | undefined, row: number): (ItemLike | undefined)[] {
   return [0, 1, 2, 3].map((col) => cellAt(tablix, row, col)?.content);
 }
-
-/* ------------------- 1. filas y columnas heredan formato ------------------ */
 
 test('menú de celda · Fila debajo: la fila nueva copia alto y formato de la fila pinchada', async () => {
   const before = await projection();
   const idsBefore = allIds(before);
   const tablix = findInProjection(before, TABLE);
   const heights = await rowHeights(TABLE);
-  // Fila 1 (índice 1): 0,6 cm y cabecera gris; la de debajo (índice 3 tras la
-  // fila de celda combinada) mide 0,388 cm y tiene otro formato.
   const reference = rowContents(tablix, 1);
   const opposite = rowContents(tablix, 3);
   expect(heights).toEqual([0.6, 0.6, 0.38806, 0.38806, 0.6]);
@@ -554,7 +496,6 @@ test('menú de celda · Fila debajo: la fila nueva copia alto y formato de la fi
 
   await expect.poll(() => rowHeights(TABLE)).toHaveLength(heights.length + 1);
   const grown = findInProjection(await projection(), TABLE);
-  // Alto de la fila nueva (índice 2) = alto de la fila pinchada, no de la siguiente.
   const afterHeights = await rowHeights(TABLE);
   expect(afterHeights[2]).toBeCloseTo(heights[1]!, 5);
   expect(afterHeights[3]).toBeCloseTo(heights[2]!, 5);
@@ -567,7 +508,6 @@ test('menú de celda · Fila debajo: la fila nueva copia alto y formato de la fi
     expect(textOf(cell), `texto de (2,${col})`).toBe('');
     expect(formatOf(cell), `formato de (2,${col})`).toEqual(formatOf(reference[col]));
   }
-  // La fila pinchada sigue donde estaba y sin tocar.
   expect(rowContents(grown, 1).map((cell) => cell?.id)).toEqual(reference.map((cell) => cell?.id));
 
   await undoToInitial();
@@ -578,7 +518,6 @@ test('menú de celda · Fila encima: la fila nueva copia alto y formato de la fi
   const idsBefore = allIds(before);
   const tablix = findInProjection(before, TABLE);
   const heights = await rowHeights(TABLE);
-  // Fila 4 (índice 4): 0,6 cm; la de encima (índice 3) mide 0,388 cm y otro formato.
   const reference = rowContents(tablix, 4);
   const opposite = rowContents(tablix, 3);
   expect(heights).toEqual([0.6, 0.6, 0.38806, 0.38806, 0.6]);
@@ -601,17 +540,11 @@ test('menú de celda · Fila encima: la fila nueva copia alto y formato de la fi
     expect(textOf(cell), `texto de (4,${col})`).toBe('');
     expect(formatOf(cell), `formato de (4,${col})`).toEqual(formatOf(reference[col]));
   }
-  // La fila pinchada se corrió a abajo, intacta.
   expect(rowContents(grown, 5).map((cell) => cell?.id)).toEqual(reference.map((cell) => cell?.id));
 
   await undoToInitial();
 });
 
-/**
- * Compara la columna nueva con la de referencia, fila a fila. Las filas cuyo
- * hueco de referencia lo cubre una celda combinada no tienen celda propia y se
- * saltan; se exige que al menos `minRows` filas sean comparables.
- */
 function expectNewColumnFormat(
   before: ItemLike | undefined,
   after: ItemLike | undefined,
@@ -644,12 +577,10 @@ test('menú de celda · Columna a la izquierda: la columna nueva copia ancho y f
 
   await expect.poll(() => columnWidths(TABLE)).toHaveLength(widths.length + 1);
   const afterWidths = await columnWidths(TABLE);
-  // Ancho de la nueva (índice 1) = el de la pinchada (2,42552), no el de la de su izquierda.
   expect(afterWidths[0]).toBeCloseTo(widths[0]!, 5);
   expect(afterWidths[1]).toBeCloseTo(widths[1]!, 5);
   expect(afterWidths[2]).toBeCloseTo(widths[1]!, 5);
 
-  // Filas 0, 1, 3 y 4 (la 2 es una celda combinada que solo se ensancha).
   expectNewColumnFormat(tablix, findInProjection(await projection(), TABLE), idsBefore, 1, 1, 4);
 
   await undoToInitial();
@@ -665,7 +596,6 @@ test('menú de celda · Columna a la derecha: la columna nueva copia ancho y for
 
   await expect.poll(() => columnWidths(TABLE)).toHaveLength(widths.length + 1);
   const afterWidths = await columnWidths(TABLE);
-  // Ancho de la nueva (índice 3) = el de la pinchada (2,2973), no el de la de su derecha (2,70953).
   expect(afterWidths[2]).toBeCloseTo(widths[2]!, 5);
   expect(afterWidths[3]).toBeCloseTo(widths[2]!, 5);
   expect(afterWidths[4]).toBeCloseTo(widths[3]!, 5);
@@ -675,12 +605,6 @@ test('menú de celda · Columna a la derecha: la columna nueva copia ancho y for
   await undoToInitial();
 });
 
-/* ------------- 2. rectángulo insertado en una celda vacía ----------------- */
-
-/**
- * Vacía la celda (4,0) de la tabla (borra `Textbox170`) y le inserta un
- * rectángulo con el menú contextual de la celda vacía. Devuelve su id.
- */
 async function insertRectangleInEmptiedCell(): Promise<string> {
   const idsBefore = allIds(await projection());
   await clickItem('Textbox170');
@@ -707,20 +631,15 @@ test('Insertar > Rectángulo en una celda vacía nace en 0,0 con el tamaño exac
 
   expect(toCm(rectangle.top!)).toBeCloseTo(0, 4);
   expect(toCm(rectangle.left!)).toBeCloseTo(0, 4);
-  // Celda (4,0) = columna 0 × fila 4.
   expect(toCm(rectangle.width!)).toBeCloseTo(widths[0]!, 4);
   expect(toCm(rectangle.height!)).toBeCloseTo(heights[4]!, 4);
-  // La rejilla no cambió de tamaño.
   expect(await columnWidths(TABLE)).toEqual(widths);
   expect(await rowHeights(TABLE)).toEqual(heights);
 
-  // Un undo quita el rectángulo; otro devuelve el textbox borrado.
   await page.keyboard.press('Control+z');
   await expect.poll(() => cellContentAt(TABLE, 4, 0)).toBeUndefined();
   await undoToInitial();
 });
-
-/* -------------- 3. reproducción: pegar dentro de un rectángulo ------------ */
 
 test('pegar con un rectángulo seleccionado mete el item dentro y moverlo no agranda el rectángulo', async () => {
   const rectangleId = await insertRectangleInEmptiedCell();
@@ -728,7 +647,6 @@ test('pegar con un rectángulo seleccionado mete el item dentro y moverlo no agr
   const widthBefore = toCm(rectangleBefore.width!);
   const heightBefore = toCm(rectangleBefore.height!);
   const sourceBefore = (await item('BTC_Header_Carrier'))!;
-  // El original vive fuera de la celda (Top 6,7 cm / Left 11,6 cm de Rectangle3).
   expect(toCm(sourceBefore.top!)).toBeGreaterThan(heightBefore);
   expect(toCm(sourceBefore.left!)).toBeGreaterThan(widthBefore);
 
@@ -759,14 +677,10 @@ test('pegar con un rectángulo seleccionado mete el item dentro y moverlo no agr
   expect(box.top).toBeGreaterThanOrEqual(-1e-6);
   expect(box.right).toBeLessThanOrEqual(widthBefore + 1e-6);
   expect(box.bottom).toBeLessThanOrEqual(heightBefore + 1e-6);
-  // El rectángulo contenedor no cambió de tamaño al pegar.
   const afterPaste = (await item(rectangleId))!;
   expect(toCm(afterPaste.width!)).toBeCloseTo(widthBefore, 4);
   expect(toCm(afterPaste.height!)).toBeCloseTo(heightBefore, 4);
 
-  // Mover el clon unos pasos con las flechas hacia dentro (el bug: el padre
-  // crecía hasta contener la posición heredada de 6,7 × 11,6 cm). El clon se
-  // coloca con el desplazamiento mínimo, o sea pegado al borde derecho/inferior.
   await expect.poll(selectionIds).toEqual([pasted.id]);
   const leftBefore = box.left;
   for (let step = 0; step < 3; step += 1) await page.keyboard.press('ArrowLeft');
@@ -774,7 +688,6 @@ test('pegar con un rectángulo seleccionado mete el item dentro y moverlo no agr
     .poll(async () => (await inside()).left, { message: 'el clon debe moverse' })
     .toBeLessThan(leftBefore);
   for (let step = 0; step < 3; step += 1) await page.keyboard.press('ArrowUp');
-  // Deja pasar el commit diferido de las flechas antes de medir el padre.
   await page.waitForTimeout(600);
   box = await inside();
   expect(box.left).toBeGreaterThanOrEqual(-1e-6);
@@ -783,11 +696,8 @@ test('pegar con un rectángulo seleccionado mete el item dentro y moverlo no agr
   const afterMove = (await item(rectangleId))!;
   expect(toCm(afterMove.width!)).toBeCloseTo(widthBefore, 4);
   expect(toCm(afterMove.height!)).toBeCloseTo(heightBefore, 4);
-  // Y el original no se movió.
   expect(await item('BTC_Header_Carrier')).toEqual(sourceBefore);
 });
-
-/* ------------------ 4. copiar y pegar celdas de Tablix -------------------- */
 
 const SOURCE_EXPR = '=Fields!BTCQuantity.Value';
 
@@ -817,10 +727,6 @@ test('copiar el textbox de una celda y pegarlo sobre otra sustituye su contenido
   await undoToInitial();
 });
 
-/**
- * Selecciona el rango de celdas (3,0)-(3,1) —Ctrl+click en la primera y
- * Shift+click en la segunda— y las copia.
- */
 async function copyTwoCells(): Promise<void> {
   await modClickItem('Description_Line_3', 'Control');
   await expect.poll(selectedCell).toEqual({ id: TABLE, row: 3, col: 0 });
@@ -837,7 +743,6 @@ test('copiar 2 celdas contiguas y pegar: ocupan las celdas consecutivas desde la
   const rowBefore = rowContents(tablix, 4);
 
   await copyTwoCells();
-  // Ancla (4,1): el bloque cae en (4,1) y (4,2); (4,0) y (4,3) no se tocan.
   await clickItem('Textbox187');
   await page.keyboard.press('Control+v');
 
@@ -852,7 +757,6 @@ test('copiar 2 celdas contiguas y pegar: ocupan las celdas consecutivas desde la
     expect(textOf(pasted)).toBe(textOf(sources[index]));
     expect(formatOf(pasted)).toEqual(formatOf(sources[index]));
   }
-  // Los orígenes siguen en su sitio.
   expect(cellAt(after, 3, 0)!.content).toEqual(sources[0]);
   expect(cellAt(after, 3, 1)!.content).toEqual(sources[1]);
   await expect.poll(statusText).toContain('Pegadas 2 celdas');
@@ -867,7 +771,6 @@ test('pegar celdas junto al borde recorta lo que no cabe y lo avisa', async () =
   const columns = (await columnWidths(TABLE)).length;
 
   await copyTwoCells();
-  // Ancla en la última columna: solo cabe la primera de las 2 celdas.
   await clickItem('Textbox192');
   await page.keyboard.press('Control+v');
 
@@ -887,11 +790,9 @@ test('pegar celdas junto al borde recorta lo que no cabe y lo avisa', async () =
 
 test('con celdas en el portapapeles, pegar sin una celda seleccionada avisa y no cambia nada', async () => {
   const message = 'El portapapeles contiene celdas de tabla: selecciona una celda para pegarlas';
-  // (Monaco monta también regiones role=alert vacías: se filtra por el texto.)
   const banner = page.getByRole('alert').filter({ hasText: message });
   await copyTwoCells();
 
-  // 1) Con un item que no es una celda (un textbox del encabezado).
   await selectItemViaPalette('Textbox4');
   await page.keyboard.press('Control+v');
   await expect(banner).toBeVisible();
@@ -899,7 +800,6 @@ test('con celdas en el portapapeles, pegar sin una celda seleccionada avisa y no
   await page.getByRole('button', { name: 'Cerrar el aviso' }).click();
   await expect(banner).toHaveCount(0);
 
-  // 2) Sin nada seleccionado (clic en el papel vacío).
   await clearSelection();
   await page.keyboard.press('Control+v');
   await expect(banner).toBeVisible();

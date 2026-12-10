@@ -13,33 +13,21 @@ import { TextPanel } from '@/components/panels/TextPanel';
 
 export interface ItemPanelsProps {
   item: ItemDto | undefined;
-  /** El item es contenido directo de una celda (posiciones/tamaño los fija la celda). */
   cellContent?: boolean;
   onSetLocation: (top: Length, left: Length) => void;
   onSetSize: (width: Length, height: Length) => void;
   onSetStyle: (patch: StylePatch) => void;
-  /** Renombra el elemento (lo valida el dominio). */
   onSetName: (name: string) => void;
-  /** `null` = quitar la visibilidad declarada. */
   onSetVisibility: (hidden: boolean | string | null) => void;
-  /** `CanGrow`/`KeepTogether` (solo Textbox). */
   onSetItemOptions: (options: ItemOptionsPatch) => void;
-  /** Salto de página del item (Rectangle/Tablix). */
   onSetPageBreak: (breakLocation: 'None' | 'Start' | 'End' | 'Between') => void;
   onSetText: (p: number, r: number, value: string) => void;
-  /** Etiqueta de diseñador del run (`<Label>`); `null` la quita. */
   onSetLabel: (p: number, r: number, label: string | null) => void;
   onSetImageOptions: (patch: ImageOptionsPatch) => void;
-  /** Catálogo `<EmbeddedImages>` del informe (panel de imagen). */
   embeddedImages?: EmbeddedImageDto[];
-  /** Abre el editor de texto del textbox (párrafos → runs). */
   onEditText: (id: string) => void;
 }
 
-/**
- * Columna derecha: propiedades del item seleccionado más el panel específico de
- * su tipo (texto/expresión o imagen).
- */
 export function ItemPanels({
   item,
   cellContent,

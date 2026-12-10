@@ -33,7 +33,6 @@ import {
   type WorkspaceState,
 } from './workspace';
 
-/** Proyección mínima: el workspace solo la transporta y compara versiones. */
 function projection(version: number): ProjectionDto {
   return { version } as unknown as ProjectionDto;
 }
@@ -90,7 +89,6 @@ describe('openTab', () => {
 
   it('sin case-insensitive (plataformas sensibles) las dos rutas conviven', () => {
     const state = withTabs(tab('s1', 'C:\\a\\Uno.rdlc'));
-    // `openTab` usa el detector de plataforma; se comprueba aquí el helper.
     expect(findTabByPath(state, 'c:\\A\\uno.rdlc', true)).toBe('s1');
     expect(findTabByPath(state, 'c:\\A\\uno.rdlc', false)).toBeUndefined();
   });
@@ -254,7 +252,6 @@ describe('enrutado de eventos por sessionId', () => {
     expect(applyDirtyChanged(undone, { sessionId: 's1', dirty: true }).tabs.get('s1')?.status).toBe(
       'Deshecho',
     );
-    // Quedar limpio (dirty=false) no toca el mensaje.
     expect(applyDirtyChanged(saved, { sessionId: 's1', dirty: false }).tabs.get('s1')?.status).toBe(
       'Guardado: C:\\a\\Uno.rdlc',
     );
@@ -512,9 +509,6 @@ describe('resolveTabUiPatch (parches funcionales del ui)', () => {
   });
 
   it('dos parches funcionales en cola se aplican sin pisarse', () => {
-    // El store resuelve cada función contra el ui **más reciente**: alternar la
-    // selección de dos items seguidos no pierde el primero (a diferencia de una
-    // instantánea capturada al renderizar).
     let state = withTabs(tab('s1', 'C:\\a\\Uno.rdlc'));
     const toggle = (id: string) => (ui: { selectedIds: string[] }) => ({
       selectedIds: ui.selectedIds.includes(id)

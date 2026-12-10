@@ -8,7 +8,6 @@ import {
   WINDOW_STEP_PX,
 } from './window';
 
-/** A4 en px de papel (96 dpi / 2.54). */
 const SHEET = { sheetWidth: (21 * 96) / 2.54, sheetHeight: (29.7 * 96) / 2.54 };
 const VIEWPORT = { viewportWidth: 1400, viewportHeight: 900 };
 
@@ -23,7 +22,6 @@ describe('canvasWindow', () => {
       for (let left = 0; left <= SHEET.sheetWidth; left += 37) {
         for (let top = 0; top <= SHEET.sheetHeight; top += 41) {
           const rect = window(left, top, zoom);
-          // Lo visible recortado al papel (fuera del papel no hay nada que pintar).
           const right = Math.min(left + visibleWidth, SHEET.sheetWidth);
           const bottom = Math.min(top + visibleHeight, SHEET.sheetHeight);
           expect(rect.x).toBeLessThanOrEqual(Math.min(left, SHEET.sheetWidth));
@@ -36,15 +34,10 @@ describe('canvasWindow', () => {
   });
 
   it('cuantiza los dos bordes a pasos (el stage no se redimensiona a cada píxel)', () => {
-    // Papel grande (100 cm) para que a zoom 1 el hueco no cubra la página: con
-    // zoom 1 los px de papel y de pantalla coinciden y los pasos caen en
-    // múltiplos de `WINDOW_STEP_PX`.
     const big = { sheetWidth: (100 * 96) / 2.54, sheetHeight: (100 * 96) / 2.54 };
     const at = (left: number, top: number) =>
       canvasWindow({ ...big, ...VIEWPORT, left, top, zoom: 1 });
 
-    // Dentro de un paso, como mucho un cambio de ventana (los dos bordes se
-    // cuantizan por separado).
     const seen = new Set<string>();
     for (let left = 1200; left < 1200 + WINDOW_STEP_PX; left += 1) {
       const rect = at(left, 1500);
@@ -52,8 +45,6 @@ describe('canvasWindow', () => {
     }
     expect(seen.size).toBeLessThanOrEqual(2);
 
-    // Desplazar el scroll un paso mueve la ventana exactamente un paso (lejos
-    // de los bordes del papel, donde la ventana se recorta).
     const limit = big.sheetWidth - VIEWPORT.viewportWidth - 2 * WINDOW_MARGIN_PX - WINDOW_STEP_PX;
     for (let left = 1000; left <= limit; left += 137) {
       const from = at(left, 1500);
@@ -77,8 +68,6 @@ describe('canvasWindow', () => {
   });
 
   it('acota el coste de memoria (el caso del zoom cercano)', () => {
-    // A4 a 400 %: el stage completo serían 3176×4492 px; la ventana, el hueco
-    // visible + márgenes.
     const rect = window(1000, 1000, 4);
     const full = SHEET.sheetWidth * 4 * (SHEET.sheetHeight * 4);
     const windowed = rect.width * 4 * (rect.height * 4);
@@ -117,7 +106,6 @@ describe('sameWindow', () => {
 
 describe('fallbackWindow', () => {
   it('acota el canvas de la primera pasada en px de pantalla', () => {
-    // A 400 % un A4 serían 3176×4492 px: la ventana provisional es pequeña.
     const rect = fallbackWindow({ ...SHEET, zoom: 4 });
     expect(rect.x).toBe(0);
     expect(rect.y).toBe(0);
@@ -126,7 +114,6 @@ describe('fallbackWindow', () => {
   });
 
   it('no agranda el papel', () => {
-    // Papel pequeño (10 cm): la ventana provisional no lo infla.
     const small = { sheetWidth: (10 * 96) / 2.54, sheetHeight: (10 * 96) / 2.54 };
     expect(fallbackWindow({ ...small, zoom: 1 })).toEqual({
       x: 0,

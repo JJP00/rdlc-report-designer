@@ -1,8 +1,3 @@
-// Empaqueta el servidor MCP de `apps/back/src/mcp` como paquete npm:
-//   dist/server.mjs               bundle (código del monorepo + contratos)
-//   resources/rdl2016/*.xsd       esquema oficial, junto al bundle
-// Las dependencias de terceros NO se incluyen: npm las instala (`dependencies`),
-// así `libxml2-wasm` carga su .wasm desde `node_modules` sin trucos.
 import { cp, mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +17,6 @@ await build({
   platform: 'node',
   format: 'esm',
   target: 'node22',
-  // El tsconfig del back activa los decoradores que usan los servicios.
   tsconfig: join(back, 'tsconfig.json'),
   external: Object.keys(pkg.dependencies),
   define: { __RDLC_MCP_VERSION__: JSON.stringify(pkg.version) },

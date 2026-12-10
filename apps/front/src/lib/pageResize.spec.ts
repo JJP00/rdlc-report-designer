@@ -13,15 +13,7 @@ import {
   snapCm,
 } from './pageResize';
 
-/** El módulo es puro: los textos llegan por el traductor (aquí, ES). */
 const es = createTranslator('es').t;
-
-/**
- * U10 · matemática del redimensionado de página: alto de bandas (encabezado,
- * cuerpo y pie), ancho de sección y márgenes, con imán de 0,1 cm y los límites
- * del dominio (bandas ≥ 0, sección ≥ el contenido y ≥ 1 cm, contenido ≥ 1 cm
- * entre márgenes).
- */
 
 describe('U10 · pageResize', () => {
   it('snapCm imanta a 0,1 y con paso 0 solo redondea (Shift)', () => {
@@ -33,16 +25,12 @@ describe('U10 · pageResize', () => {
   it('bandHeightFrom arrastra el alto con imán y lo deja colapsar a 0', () => {
     expect(bandHeightFrom(2.5, 1.04)).toBe(3.5);
     expect(bandHeightFrom(2.5, -1)).toBe(1.5);
-    // Nunca negativo: la banda puede quedarse a 0.
     expect(bandHeightFrom(0.4, -1)).toBe(0);
-    // Shift (sin imán) conserva el valor exacto redondeado.
     expect(bandHeightFrom(2.5, 0.07, 0, 0)).toBe(2.57);
   });
 
   it('bandHeightFrom no baja del contenido de la banda', () => {
-    // El contenido del encabezado llega a 6.7: pedir 1 deja 6.7.
     expect(bandHeightFrom(8.44, -7, 6.7)).toBe(6.7);
-    // Hacia arriba no cambia nada.
     expect(bandHeightFrom(8.44, 1, 6.7)).toBe(9.4);
   });
 
@@ -75,9 +63,7 @@ describe('U10 · pageResize', () => {
   });
 
   it('sectionWidthFrom no encoge por debajo del contenido (mínimo)', () => {
-    // El contenido llega a 18.94: pedir 10 deja la sección en 18.94.
     expect(sectionWidthFrom(19, -9, 21, 18.94)).toBe(18.94);
-    // Hacia la derecha no cambia nada.
     expect(sectionWidthFrom(19, 0.5, 21, 18.94)).toBe(19.5);
   });
 
@@ -101,15 +87,12 @@ describe('U10 · pageResize', () => {
   });
 
   it('marginFromPointer mide desde el borde que se arrastra', () => {
-    // Lado inicial (izquierda/arriba): el margen es la posición del puntero.
     expect(marginFromPointer('start', 2.54, 21)).toBe(2.5);
-    // Lado final (derecha/abajo): el margen es lo que queda hasta el borde.
     expect(marginFromPointer('end', 18.5, 21)).toBe(2.5);
   });
 
   it('clampMargin deja el contenido mínimo entre lados opuestos', () => {
     expect(clampMargin(2.5, 1.27, 21)).toBe(2.5);
-    // 21 - 1.27 - 1 = 18.73 como máximo.
     expect(clampMargin(25, 1.27, 21)).toBe(18.73);
     expect(clampMargin(-1, 1.27, 21)).toBe(0);
   });
@@ -129,7 +112,6 @@ describe('U10 · tramos de la regla', () => {
 
   const cm = (value: number): LooseLength => ({ value, unit: 'cm' });
 
-  /** Página en mm (21×29,7) con márgenes y bandas en cm. */
   function page(
     headerCm = 3,
     footerCm = 2,

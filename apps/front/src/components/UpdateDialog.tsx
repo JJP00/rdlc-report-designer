@@ -12,13 +12,6 @@ import {
 } from '@/components/ui/dialog';
 import { useUpdaterContext, type UpdaterController } from '@/hooks/updaterContext';
 
-/**
- * Diálogo de actualización (Fichero → Buscar actualizaciones… o aviso del
- * arranque). Muestra la versión ofrecida con las notas de la release y deja
- * elegir: actualizar ahora, más tarde (la oferta sigue en el menú Fichero) u
- * omitir esa versión. En instalaciones que no se actualizan en sitio
- * (portable/MSI/zip) solo enlaza a la página de descargas.
- */
 export function UpdateDialog(): ReactNode {
   const t = useT();
   const updater = useUpdaterContext();
@@ -49,7 +42,6 @@ export function UpdateDialog(): ReactNode {
   );
 }
 
-/** Botones del pie según el estado de la actualización (el primero toma el foco). */
 function UpdateActions({
   state,
   updater,
@@ -176,10 +168,6 @@ function Progress({ percent }: { percent: number }): ReactNode {
   );
 }
 
-/**
- * Notas de la release de GitHub como **texto plano**: nunca HTML ni Markdown
- * interpretado (el contenido viene de la red).
- */
 function ReleaseNotes({ notes }: { notes: string | null | undefined }): ReactNode {
   const t = useT();
   return (

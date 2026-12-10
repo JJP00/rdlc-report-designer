@@ -3,11 +3,6 @@ import type { ProjectionDto, TextboxDto } from '@rdlc-designer/contracts';
 import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueFormatProjectionAdapter.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 
-/**
- * `ListStyle` (viñetas/numeración) es un **hijo directo de `<Paragraph>`** en
- * RDL 2016, no una propiedad de `<Style>` (donde el XSD lo rechaza).
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 

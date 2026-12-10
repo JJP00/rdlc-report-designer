@@ -3,12 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueFormatProjectionAdapter.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 
-/**
- * G13 · imágenes embebidas: el catálogo `<EmbeddedImages>` se proyecta (solo
- * nombre y MIME; el `ImageData` base64 no viaja) y una imagen con
- * `Source=Embedded` apunta a una entrada por su `<Value>`.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 

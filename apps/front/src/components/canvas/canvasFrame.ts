@@ -20,7 +20,6 @@ import { PX_PER_CM } from './geometry';
 import type { SelectionFrameProps } from './SelectionFrame';
 import { tablixChromeAt } from './tablixChrome';
 
-/** Marco de selección: caja del item y rejilla si es un Tablix. */
 export interface SelectedFrame {
   box?: BoxCm;
   bounds?: { width: number; height: number };
@@ -29,7 +28,6 @@ export interface SelectedFrame {
     rows: Length[];
     rowCount: number;
     columnCount: number;
-    /** Desplazamiento de la rejilla por las cabeceras de grupo (px de papel). */
     offset?: { x: number; y: number };
   };
 }
@@ -40,15 +38,12 @@ export function computeSelectedFrame(
   frameId: string | null,
 ): SelectedFrame | undefined {
   if (!frameId) return undefined;
-  // El contenido directo de una celda no se redimensiona: manda la celda.
   if (isCellContent(projection, frameId)) return {};
 
   for (const band of layout.bands) {
     const item = findItemInList(band.region.items, frameId);
     if (!item) continue;
     const isDirectChild = band.region.items.some((candidate) => candidate.id === frameId);
-    // Límite del contenedor: la banda si es hijo directo; si no, el rectángulo
-    // padre (para que los tiradores tampoco lo saquen de la caja).
     let bounds = isDirectChild
       ? { width: toCm(band.region.width), height: toCm(band.region.height) }
       : undefined;
@@ -64,10 +59,6 @@ export function computeSelectedFrame(
     if (item.kind === 'tablix') {
       const columns = item.body.columns.reduce((acc, column) => acc + toCm(column), 0);
       const rows = item.body.rows.reduce((acc, row) => acc + toCm(row.height), 0);
-      // La `box` es la rejilla del cuerpo (lo que espera `resizeTable`), pero
-      // las cabeceras de grupo desplazan las columnas/filas: el marco medido
-      // (el borde del Tablix) las incluye y las tiras deben sumar el offset
-      // (el layout lo da en cm; las tiras trabajan en px de papel).
       const { offset } = tablixLayout(item);
       return {
         box: {
@@ -100,13 +91,6 @@ export function computeSelectedFrame(
   return undefined;
 }
 
-/**
- * Click derecho sobre el «chrome» del marco de un Tablix (cabeceras de
- * fila/columna o esquina, lo que dibuja `TablixHeaders`): manda la **tabla**
- * —el mismo destino que su borde— en vez del item que queda debajo (o de su
- * celda). Solo existe mientras el marco está visible (tabla o celda de ella
- * seleccionada), como el propio chrome.
- */
 export function tablixChromeHitAt({
   stage,
   projection,
@@ -145,7 +129,6 @@ export interface FramePropsOptions {
   selectedId?: string | null;
   selectedFrame: SelectedFrame | undefined;
   selection: SelectedCell | null;
-  /** Multiselección redimensionable: caja envolvente (cm) y miembros. */
   group?: { members: GroupResizeMember[]; box: BoxCm } | null;
   onResizeColumn?: (id: string, column: number, width: Length) => void;
   onResizeRow?: (id: string, row: number, height: Length) => void;
@@ -157,14 +140,9 @@ export interface FramePropsOptions {
   onSelectCell?: (cell: SelectedCell, extend?: boolean, toggle?: boolean) => void;
 }
 
-/** Arma las props de `SelectionFrame` (tiradores, cabeceras y separadores). */
 export function selectionFrameProps(options: FramePropsOptions): SelectionFrameProps {
   const { rect, zoom, frameId, selectedFrame, selection, group } = options;
 
-  // Multiselección (U3): el marco y los tiradores envuelven el bloque y el
-  // arrastre escala todos los miembros (un `batch` = un paso de undo). Sin
-  // rejilla de Tablix ni límites de región: los miembros pueden vivir en
-  // contenedores distintos.
   if (group && options.onResizeMany) {
     const resizeMany = options.onResizeMany;
     return {

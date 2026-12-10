@@ -1,11 +1,3 @@
-/**
- * Diálogos del documento y del workspace: cambios sin guardar, conflicto,
- * guardar todos, cerrar pestañas y diálogos de fichero
- * (barrido i18n: módulo «shell»).
- *
- * Los botones destructivos conservan todo su contexto (guía de microcopy §6:
- * texto protegido): nombran exactamente qué se pierde.
- */
 export const dialogs = {
   unsavedChanges: {
     title: 'Unsaved changes',
@@ -16,7 +8,6 @@ export const dialogs = {
   },
   conflict: {
     title: 'The file changed on disk',
-    /** Continúa la frase tras la ruta (el nombre del fichero va aparte, en mono). */
     description:
       'was modified outside the app (another app or a sync) and you have unsaved changes. Nothing is lost yet: choose which version to keep.',
     saveAs: 'Save as…',

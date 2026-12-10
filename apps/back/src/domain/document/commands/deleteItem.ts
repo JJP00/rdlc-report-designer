@@ -2,13 +2,10 @@ import type { RdlcCommand } from '@rdlc-designer/contracts';
 import { left, right, type Either } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
+import { pruneEmptyReportItems } from './nodeChanges.js';
 
 export type DeleteItemCommand = Extract<RdlcCommand, { cmd: 'deleteItem' }>;
 
-/**
- * Elimina el elemento. El inverso (`restoreNode`, interno) reinserta el mismo
- * subárbol en su sitio: no hace falta serializar nada.
- */
 export function applyDeleteItem(
   ctx: CommandContext,
   command: DeleteItemCommand,
@@ -21,10 +18,8 @@ export function applyDeleteItem(
     return left(CommandRejectedError.of('itemHasNoContainer', { id: command.id }));
   }
 
-  const index = container.children().findIndex((sibling) => sibling.equals(node));
   node.remove();
+  pruneEmptyReportItems(container);
 
-  return right({
-    inverse: [{ cmd: 'restoreNode', node, container, index, name: command.id }],
-  });
+  return right({});
 }

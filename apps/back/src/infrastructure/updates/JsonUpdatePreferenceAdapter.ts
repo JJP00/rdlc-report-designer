@@ -1,11 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import type { UpdatePreferencePort } from '../../application/ports/out/UpdatePreferencePort.js';
 
-/**
- * Preferencias de actualización en un JSON (en la app, bajo `userData`).
- * Formato: `{ "skippedVersion": "0.9.1" }`. Sin fichero o JSON corrupto: se
- * empieza sin versión omitida.
- */
 export class JsonUpdatePreferenceAdapter implements UpdatePreferencePort {
   constructor(private readonly filePath: string) {}
 
@@ -25,8 +20,6 @@ export class JsonUpdatePreferenceAdapter implements UpdatePreferencePort {
   async writeSkippedVersion(version: string): Promise<void> {
     try {
       await writeFile(this.filePath, JSON.stringify({ skippedVersion: version }, null, 2), 'utf8');
-    } catch {
-      // Omitir una versión es una comodidad: un fallo de disco no rompe.
-    }
+    } catch {}
   }
 }

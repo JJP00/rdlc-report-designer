@@ -1,14 +1,3 @@
-/**
- * Paridad EN ↔ ES e integridad ICU de los catálogos.
- *
- * Estas comprobaciones son la red de seguridad del barrido por módulos:
- * - toda clave del catálogo fuente existe en ES (además del `satisfies` de
- *   `es/index.ts`) y no hay claves sobrantes ni valores vacíos;
- * - **toda interpolación se sustituye de verdad**: un `'{id}'` sin escapar
- *   (comilla simple en ICU) renderizaría `{id}` literal y aquí falla;
- * - las comillas simples de los literales se escriben `''` (paridad de
- *   apóstrofos), la convención del paquete.
- */
 import { describe, expect, it } from 'vitest';
 import { parse, TYPE, type MessageFormatElement } from '@formatjs/icu-messageformat-parser';
 import { lookup, walkKeys, type CatalogShape } from './catalog.js';
@@ -53,7 +42,6 @@ function collectArguments(
   }
 }
 
-/** Valor de prueba distintivo por argumento (para verificar sustitución). */
 function dummyParams(specs: Map<string, ArgumentSpec>): MessageParams {
   const params: MessageParams = {};
   for (const spec of specs.values()) {

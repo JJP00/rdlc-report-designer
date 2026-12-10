@@ -1,10 +1,3 @@
-/**
- * Panel de imagen (barrido i18n: módulo «panels-image-report»).
- *
- * Los valores del XSD (`Database`/`External`/`Embedded`), los MIME y las
- * expresiones (`=Fields!Picture.Value`) no se traducen: las etiquetas de origen
- * combinan el valor con su pista.
- */
 export const image = {
   title: 'Image',
   noSource: 'No source',

@@ -1,23 +1,12 @@
-/**
- * Texto y expresiones: panel simple, editor de texto mixto, runs y Monaco
- * (barrido i18n: módulo «panels-text»).
- *
- * Contextos: `panel` (panel de texto), `document` (resumen del textbox que
- * comparten panel y editor), `editor` (editor de texto mixto), `run` (fragmento
- * de texto, en el panel y en el editor) y `expression` (diálogo de expresión).
- */
 export const text = {
   panel: {
     title: 'Text and expression',
-    /** Línea del resumen de un párrafo en el caso mixto. */
     paragraph: 'Paragraph {index}:',
     formatLabel: 'Format',
     formatAria: 'Textbox format',
     openEditor: 'Open text editor',
-    /** Una línea: el editor de Monaco se autocompleta solo. */
     hint: 'Text or expression (e.g. =Fields!Campo.Value).',
   },
-  /** Resumen del documento (párrafos · fragmentos) del textbox. */
   document: {
     mixedBadge:
       '{paragraphs, plural, one {# paragraph} other {# paragraphs}} · {runs, plural, one {# run} other {# runs}}',
@@ -43,7 +32,6 @@ export const text = {
     moveParagraphDownAria: 'Move paragraph {index} down',
     removeParagraph: 'Delete paragraph',
     removeParagraphAria: 'Delete paragraph {index}',
-    /** Etiqueta visible del textarea (el nombre accesible sigue siendo `textareaAria`). */
     textLabel: 'Text',
     textareaAria: 'Textbox text',
     addText: 'Add text',
@@ -54,17 +42,14 @@ export const text = {
     applyTitle: 'Apply (Ctrl+Enter)',
     applyHint: 'Ctrl+Enter to apply',
   },
-  /** TextRun: valor (texto o expresión), etiqueta de BC y formato. */
   run: {
     labelPlaceholder: 'label (Label)',
-    /** Editor de texto: la etiqueta ya tiene rótulo visible. */
     labelCaption: 'Label',
     labelNone: '(no label)',
     labelTitle: 'BC label (<Label>): shown instead of the expression',
     labelAria: 'Label for run {index}',
     kindExpression: 'expression',
     kindText: 'text',
-    /** Selector Texto | Expresión del editor de texto. */
     kindAria: 'Kind of run {index}',
     asText: 'Text',
     asExpression: 'Expression',
@@ -95,13 +80,11 @@ export const text = {
     formatAria: 'Format for run {index}',
     formatPlaceholder: '(inherited)',
   },
-  /** Diálogo de expresión RDL (`ExpressionDialog`). */
   expression: {
     description:
       'RDL expression with highlighting and autocompletion. Ctrl+Enter or Apply to confirm.',
     editorAria: 'Editor of {title}',
   },
-  /** Acciones compartidas por los diálogos del módulo. */
   dialog: {
     apply: 'Apply',
   },

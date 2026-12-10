@@ -6,8 +6,6 @@ import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueF
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/** `WritingMode` del `<Style>` del item: proyección de lectura (round trip del comando). */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 

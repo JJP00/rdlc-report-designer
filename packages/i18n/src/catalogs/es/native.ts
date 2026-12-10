@@ -1,8 +1,3 @@
-/**
- * Proceso main: diálogos nativos y avisos que el main compone para el front.
- * Los textos son byte a byte los actuales salvo los detalles de los diálogos
- * de ciclo de vida, recortados por la guía de microcopy (§6).
- */
 export const native = {
   notResponding: 'La interfaz no responde.',
   renderGone: 'La interfaz se ha cerrado de forma inesperada.',

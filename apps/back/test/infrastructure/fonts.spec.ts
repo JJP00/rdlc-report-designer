@@ -2,11 +2,6 @@ import { BUSINESS_CENTRAL_FONT_FAMILIES } from '@rdlc-designer/contracts';
 import { describe, expect, it } from 'vitest';
 import { BusinessCentralFontsAdapter } from '../../src/infrastructure/fonts/BusinessCentralFontsAdapter.js';
 
-/**
- * Fuentes disponibles en Business Central: la lista oficial es la única que la
- * UI ofrece (el entorno no admite fuentes propias).
- */
-
 describe('BusinessCentralFontsAdapter', () => {
   it('sirve la lista oficial: ordenada, sin duplicados ni entradas vacías', async () => {
     const fonts = await new BusinessCentralFontsAdapter().list();

@@ -10,31 +10,12 @@ import {
   type TablixLayout,
 } from './tablix';
 
-/**
- * Hit-test del lienzo en coordenadas de la proyección (cm, relativas a la
- * banda). No usa Konva: trabaja sobre el JSON de renderizado, así que sirve
- * igual para el menú contextual y para soltar un item arrastrado.
- *
- * Devuelve:
- * - `item`: el item de más arriba bajo el punto (para cortar/copiar/duplicar/…).
- * - `scope`/`index`: dónde insertar (el rectángulo o **celda de Tablix** más
- *   interna que contiene el punto, o la banda) y en qué posición (al final: el
- *   nuevo item se pinta encima).
- */
-
 export interface PointCm {
   x: number;
   y: number;
 }
 
-/** Opciones del hit-test para gestos que necesitan el **chrome** del Tablix. */
 export interface HitOptions {
-  /**
-   * El **borde** de un Tablix (anillo de 4 px de papel por fuera y 1 por
-   * dentro — el mismo del `hitFunc` de `ItemView.tablixBorderHit`) gana el hit
-   * por delante de cabeceras y celdas: el click derecho sobre el borde ofrece
-   * las acciones de la tabla, igual que el click izquierdo la selecciona.
-   */
   tablixBorder?: boolean;
 }
 
@@ -42,22 +23,11 @@ export interface CanvasHit {
   item?: ItemDto;
   scope: ScopeRef;
   index: number;
-  /** Punto (cm) relativo al origen del `scope`: dónde soltar/menuar el item. */
   point: PointCm;
-  /**
-   * Celdas de Tablix atravesadas por el punto, **de la más externa a la más
-   * interna** (hay tablixes anidados): la usa el click derecho para no perder
-   * una selección de celdas activa.
-   */
   cells?: CellRef[];
-  /**
-   * Caja (cm) de un hueco de cabecera/esquina: al insertar ahí, el item nace
-   * con ese tamaño y en su origen (como en una celda).
-   */
   slot?: { width: number; height: number };
 }
 
-/** Anillo de hit del borde del Tablix (cm): 4 px de papel por fuera, 1 dentro. */
 const TABLIX_BORDER_OUTSIDE_CM = 4 / (96 / 2.54);
 const TABLIX_BORDER_INSIDE_CM = 1 / (96 / 2.54);
 
@@ -67,7 +37,6 @@ export function hitTestItems(
   fallback: ScopeRef,
   options?: HitOptions,
 ): CanvasHit {
-  // De arriba abajo: manda el ZIndex (a igualdad, el último hermano).
   const ordered = sortByZIndex(items);
   for (let index = ordered.length - 1; index >= 0; index -= 1) {
     const candidate = ordered[index];
@@ -76,16 +45,10 @@ export function hitTestItems(
     const relX = point.x - toCm(candidate.left);
     const relY = point.y - toCm(candidate.top);
 
-    // Un Tablix se resuelve por celdas: el contenido de la celda manda. Las
-    // cabeceras (fuera de la rejilla) van antes: su contenido es un item normal
-    // y su **scope es la propia cabecera/esquina** (permite insertar/pegar en
-    // los huecos vacíos y pegar en los ocupados se rechaza en el dominio).
     if (candidate.kind === 'tablix') {
       const layout = tablixLayout(candidate);
       const onBorder = options?.tablixBorder === true && withinTablixBorder(layout, relX, relY);
       if (!onBorder && !contains(candidate, point, layout)) continue;
-      // Borde: manda la **tabla** (su borde también la selecciona al hacer
-      // click izquierdo en Konva); el punto se queda en su contenedor.
       if (onBorder) return { item: candidate, scope: fallback, index: items.length, point };
 
       const header = tablixHeaderItems(candidate).find((entry) =>
@@ -105,7 +68,6 @@ export function hitTestItems(
         return { item: header, scope: fallback, index: items.length, point };
       }
 
-      // Huecos vacíos de cabecera/esquina: destinos de inserción (G8).
       const empty = emptySlotAt(candidate, relX, relY);
       if (empty) {
         return {
@@ -117,8 +79,6 @@ export function hitTestItems(
       }
 
       const cell = findCellAt(candidate, relX, relY);
-      // Fuera de la rejilla (borde, cabeceras sin slot): manda el **Tablix**,
-      // así el click derecho ofrece sus acciones (eliminar/duplicar…).
       if (!cell) return { item: candidate, scope: fallback, index: items.length, point };
       const cellRef: CellRef = { id: candidate.id, row: cell.row, col: cell.col };
       const scope: ScopeRef = {
@@ -132,14 +92,12 @@ export function hitTestItems(
         return { scope, index: 0, point: local, cells: [cellRef] };
       }
       const inner = hitTestItems([cell.content], local, scope, options);
-      // La cadena va de fuera a dentro (un Tablix puede estar dentro de otro).
       return { ...inner, cells: [cellRef, ...(inner.cells ?? [])] };
     }
 
     if (!contains(candidate, point)) continue;
 
     if (candidate.kind !== 'rectangle') {
-      // El item tapa el punto, pero se inserta en el contenedor actual.
       return { item: candidate, scope: fallback, index: items.length, point };
     }
 
@@ -158,13 +116,11 @@ export function hitTestItems(
     };
   }
 
-  // Vacío: se inserta al final de este contenedor.
   return { scope: fallback, index: items.length, point };
 }
 
 type AnySlot = TablixHeaderSlotBox | TablixCornerSlotBox;
 
-/** Hueco de cabecera/esquina que contiene ese item. */
 function slotOfContent(
   tablix: Extract<ItemDto, { kind: 'tablix' }>,
   id: string,
@@ -173,7 +129,6 @@ function slotOfContent(
   return [...headers, ...corners].find((slot) => slot.content?.id === id);
 }
 
-/** Primer hueco **vacío** (cabecera o esquina) bajo el punto. */
 function emptySlotAt(
   tablix: Extract<ItemDto, { kind: 'tablix' }>,
   x: number,
@@ -197,7 +152,6 @@ function slotScope(id: string, slot: AnySlot): ScopeRef {
 function contains(item: ItemDto, point: PointCm, layout?: TablixLayout): boolean {
   const left = toCm(item.left);
   const top = toCm(item.top);
-  // En un Tablix manda la rejilla: los ficheros de BC no siempre declaran su Width/Height.
   const size = layout ?? { width: toCm(item.width), height: toCm(item.height) };
   return (
     point.x >= left &&
@@ -207,11 +161,6 @@ function contains(item: ItemDto, point: PointCm, layout?: TablixLayout): boolean
   );
 }
 
-/**
- * ¿El punto (cm, relativo al origen del Tablix) cae en el anillo de su borde?
- * (4 px de papel por fuera del rectángulo de la rejilla y 1 px por dentro, como
- * el `hitFunc` del borde en `ItemView`.)
- */
 function withinTablixBorder(layout: TablixLayout, x: number, y: number): boolean {
   if (
     x < -TABLIX_BORDER_OUTSIDE_CM ||

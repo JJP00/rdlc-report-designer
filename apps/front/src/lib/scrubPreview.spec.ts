@@ -78,7 +78,6 @@ describe('lib/scrubPreview', () => {
   it('solo restaura las claves tocadas: un cambio ajeno durante el arrastre se conserva', () => {
     const preview = createProjectionPreview();
     let current = preview.apply(makeProjection(), itemPreview('A', { left: cm(3) }));
-    // Una respuesta del backend reconcilia otro campo mientras se arrastra.
     current = patchItem(current, 'A', { top: cm(9) });
     const reverted = preview.revert(current);
     expect(findItem(reverted, 'A')?.left).toEqual(cm(1));
@@ -88,7 +87,6 @@ describe('lib/scrubPreview', () => {
   it('el commit real sustituye la vista previa: revertir después no pisa el commit', () => {
     const preview = createProjectionPreview();
     let current = preview.apply(makeProjection(), itemPreview('A', { left: cm(3) }));
-    // Commit optimista de `moveTo`: objeto nuevo en la misma clave.
     current = patchItem(current, 'A', { left: cm(3) });
     expect(preview.revert(current)).toBe(current);
   });
@@ -96,7 +94,7 @@ describe('lib/scrubPreview', () => {
   it('tras un commit el siguiente arrastre parte de sus propios originales', () => {
     const preview = createProjectionPreview();
     let current = preview.apply(makeProjection(), itemPreview('A', { left: cm(3) }));
-    current = patchItem(current, 'A', { left: cm(3) }); // commit del primer arrastre
+    current = patchItem(current, 'A', { left: cm(3) });
 
     current = preview.apply(current, itemPreview('A', { left: cm(7) }));
     expect(findItem(preview.revert(current), 'A')?.left).toEqual(cm(3));

@@ -20,13 +20,9 @@ export interface TabEntryProps {
   index: number;
   tabCount: number;
   active: boolean;
-  /** Esta pestaña es la que está en vuelo (arrastre). */
   dragging: boolean;
-  /** Indicador de la ranura de destino: línea en el borde izquierdo o derecho. */
   dropMark: 'before' | 'after' | undefined;
-  /** Hay alguna pestaña sin cambios (habilita «Cerrar las guardadas»). */
   hasSaved: boolean;
-  /** Registra/borra el elemento para el roving tabindex, el foco y el scroll. */
   registerElement: (sessionId: string, element: HTMLDivElement | null) => void;
   onActivate: (sessionId: string) => void;
   onClose: (sessionId: string) => void;
@@ -38,11 +34,6 @@ export interface TabEntryProps {
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>, index: number) => void;
 }
 
-/**
- * Una pestaña de la tira con su menú contextual de cierre. El estado compartido
- * (arrastre, foco, anuncios) vive en `TabStrip`; aquí solo se pinta y se
- * delegan los eventos.
- */
 export function TabEntry({
   tab,
   index,
@@ -68,24 +59,10 @@ export function TabEntry({
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <div
-          ref={(element) => registerElement(tab.sessionId, element)}
-          role="tab"
-          id={`tab-${tab.sessionId}`}
-          aria-controls={active ? `panel-${tab.sessionId}` : undefined}
-          aria-selected={active}
-          aria-label={tabAriaLabel(name, tab.dirty, tab.conflict !== null, t)}
-          tabIndex={active ? 0 : -1}
-          data-testid="tab-item"
+          role="presentation"
           draggable
-          data-dragging={dragging ? 'true' : 'false'}
-          data-drop={dropMark}
-          data-session-id={tab.sessionId}
-          data-path={tab.path}
-          data-dirty={tab.dirty ? 'true' : 'false'}
-          data-conflict={tab.conflict ? 'true' : 'false'}
-          title={tab.path}
           className={cn(
-            'group flex h-7 max-w-56 shrink-0 cursor-default items-center gap-1.5 rounded-t-md border border-b-0 px-2 text-xs select-none',
+            'group flex h-7 max-w-56 shrink-0 cursor-default items-center rounded-t-md border border-b-0 pr-2 text-xs select-none',
             dragging && 'opacity-50',
             dropMark === 'before' && 'shadow-[inset_2px_0_0_0_var(--color-primary,#2563eb)]',
             dropMark === 'after' && 'shadow-[inset_-2px_0_0_0_var(--color-primary,#2563eb)]',
@@ -93,34 +70,47 @@ export function TabEntry({
               ? 'border-border border-t-2 border-t-primary bg-background font-medium text-foreground'
               : 'border-transparent text-muted-foreground hover:bg-background/60 hover:text-foreground',
           )}
-          onClick={() => onActivate(tab.sessionId)}
           onDragStart={(event) => onDragStart(event, tab.sessionId)}
           onDragOver={(event) => onDragOver(event, index)}
           onDrop={onDrop}
           onDragEnd={onDragEnd}
-          onKeyDown={(event) => onKeyDown(event, index)}
         >
-          {tab.conflict ? (
-            <span role="img" aria-label={t('app.tabs.stateConflict')} className="shrink-0">
-              <AlertTriangle className="size-3 text-amber-700 dark:text-amber-400" aria-hidden />
+          <div
+            ref={(element) => registerElement(tab.sessionId, element)}
+            role="tab"
+            id={`tab-${tab.sessionId}`}
+            aria-controls={active ? `panel-${tab.sessionId}` : undefined}
+            aria-selected={active}
+            aria-label={tabAriaLabel(name, tab.dirty, tab.conflict !== null, t)}
+            tabIndex={active ? 0 : -1}
+            data-testid="tab-item"
+            data-dragging={dragging ? 'true' : 'false'}
+            data-drop={dropMark}
+            data-session-id={tab.sessionId}
+            data-path={tab.path}
+            data-dirty={tab.dirty ? 'true' : 'false'}
+            data-conflict={tab.conflict ? 'true' : 'false'}
+            title={tab.path}
+            className="flex h-full min-w-0 items-center gap-1.5 pr-1.5 pl-2"
+            onClick={() => onActivate(tab.sessionId)}
+            onKeyDown={(event) => onKeyDown(event, index)}
+          >
+            {tab.conflict ? (
+              <span role="img" aria-label={t('app.tabs.stateConflict')} className="shrink-0">
+                <AlertTriangle className="size-3 text-amber-700 dark:text-amber-400" aria-hidden />
+              </span>
+            ) : null}
+            <span className="min-w-0 truncate text-left [direction:rtl]">
+              <span dir="ltr">
+                {name}
+                {tab.dirty ? (
+                  <span className="text-amber-700 dark:text-amber-400" aria-hidden>
+                    {' *'}
+                  </span>
+                ) : null}
+              </span>
             </span>
-          ) : null}
-          {/*
-           * Nombre truncado por la izquierda (`direction: rtl`): si no cabe,
-           * se recorta el principio y se conservan la extensión y el `*`
-           * (hallazgo 24). El texto interior va en LTR para que la puntuación
-           * del nombre no se reordene.
-           */}
-          <span className="min-w-0 truncate text-left [direction:rtl]">
-            <span dir="ltr">
-              {name}
-              {tab.dirty ? (
-                <span className="text-amber-700 dark:text-amber-400" aria-hidden>
-                  {' *'}
-                </span>
-              ) : null}
-            </span>
-          </span>
+          </div>
           <button
             type="button"
             data-testid="tab-close"
@@ -128,10 +118,7 @@ export function TabEntry({
             aria-label={t('app.tabs.closeTab', { name })}
             title={t('app.tabs.closeTab', { name })}
             className="-my-1 ml-0.5 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground opacity-70 transition-colors hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100"
-            onClick={(event) => {
-              event.stopPropagation();
-              onClose(tab.sessionId);
-            }}
+            onClick={() => onClose(tab.sessionId)}
           >
             <X className="size-3" aria-hidden />
           </button>

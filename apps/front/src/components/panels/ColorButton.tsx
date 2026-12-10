@@ -3,15 +3,6 @@ import { useDeferredColor } from '@/hooks/useDeferredColor';
 import { contrastColor } from '@/lib/style';
 import { cn } from '@/lib/utils';
 
-/**
- * Selector de color de **texto** y de **resaltado** (barra de formato y editor
- * de runs). La letra «A» de color de texto va en el color del tema (siempre
- * legible, también en modo oscuro) y el color elegido se ve en la **barra**
- * inferior; el resaltado pinta la «A» **dentro de una tesela** del color, con
- * la letra en el color de contraste. El `<input type="color">` real cubre el
- * botón en invisible (toda el área es zona de acierto) y el commit es diferido
- * (arrastrar la paleta no lanza un comando por paso).
- */
 export function ColorButton({
   title,
   value,
@@ -22,14 +13,10 @@ export function ColorButton({
   onChange,
 }: {
   title: string;
-  /** Color declarado (hex, expresión o vacío: se resuelve con `fallback`). */
   value?: string;
   fallback: string;
-  /** Resaltado: la «A» sobre una tesela del color (y no la barra inferior). */
   highlight?: boolean;
-  /** `md` = barra de formato (28 px); `sm` = editor de runs (24 px). */
   size?: 'sm' | 'md';
-  /** Etiqueta accesible propia (p. ej. «Color del run 1»); por defecto, `title`. */
   ariaLabel?: string;
   onChange: (color: string) => void;
 }): ReactNode {

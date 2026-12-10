@@ -14,7 +14,6 @@ import { BorderField } from './BorderField';
 import { PaddingSection } from './PaddingSection';
 import { VisibilityField } from './VisibilityField';
 
-/** Kinds cuyo borde se pinta en el lienzo (donde la UI no engaña). */
 const BORDER_KINDS = new Set(['textbox', 'rectangle', 'image']);
 
 const WRITING_MODES = [
@@ -24,10 +23,11 @@ const WRITING_MODES = [
   'Rotate270',
 ] as const satisfies readonly WritingMode[];
 
-/** Kinds que admiten `PageBreak` en el XSD (y que el editor soporta). */
 const PAGE_BREAK_KINDS = new Set(['rectangle', 'tablix']);
 
-/** Opciones del item que no son estilo (`CanGrow`/`KeepTogether`, cabeceras y `NoRowsMessage` del Tablix). */
+const SELECT_CLASS =
+  'h-7 rounded-md border border-input bg-background px-1 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring';
+
 export interface ItemOptionsPatch {
   canGrow?: boolean;
   keepTogether?: boolean;
@@ -38,22 +38,16 @@ export interface ItemOptionsPatch {
 
 interface PropertiesPanelProps {
   item: ItemDto;
-  /** El item es contenido directo de una celda: la celda fija posición y tamaño. */
   cellContent?: boolean;
   onSetLocation: (top: Length, left: Length) => void;
   onSetSize: (width: Length, height: Length) => void;
   onSetStyle: (patch: StylePatch) => void;
-  /** Renombra el elemento (el dominio valida el nombre único). */
   onSetName: (name: string) => void;
-  /** `null` = quitar la visibilidad declarada. */
   onSetVisibility: (hidden: boolean | string | null) => void;
-  /** `CanGrow`/`KeepTogether` (solo Textbox). */
   onSetItemOptions: (options: ItemOptionsPatch) => void;
-  /** Salto de página del item (Rectangle/Tablix). */
   onSetPageBreak: (breakLocation: 'None' | 'Start' | 'End' | 'Between') => void;
 }
 
-/** Panel de propiedades: geometría, nombre, fondo y visibilidad. */
 export function PropertiesPanel({
   item,
   cellContent,
@@ -66,8 +60,6 @@ export function PropertiesPanel({
   onSetPageBreak,
 }: PropertiesPanelProps): ReactNode {
   const t = useT();
-  // Vista previa en el lienzo al arrastrar un valor (sin comando ni undo).
-  const previewItem = useItemPreview(item.id);
   const previewStyle = useStylePreview([item.id]);
   return (
     <div className="flex flex-col gap-3 p-3">
@@ -80,12 +72,70 @@ export function PropertiesPanel({
 
       <Separator />
 
+      <GeometrySection
+        item={item}
+        cellContent={cellContent}
+        onSetLocation={onSetLocation}
+        onSetSize={onSetSize}
+      />
+
+      {item.zIndex !== undefined ? (
+        <div className="text-xs text-muted-foreground">
+          {t('panels.properties.zIndex', { index: item.zIndex })}
+        </div>
+      ) : null}
+
+      {PAGE_BREAK_KINDS.has(item.kind) ? (
+        <PageBreakSection value={item.pageBreak} onChange={onSetPageBreak} />
+      ) : null}
+
+      <ItemOptionsSection item={item} onSetItemOptions={onSetItemOptions} />
+
+      <Separator />
+      <div className="text-xs font-medium text-muted-foreground">
+        {t('panels.properties.appearance')}
+      </div>
+      <BackgroundField key={`${item.id}-background`} item={item} onSetStyle={onSetStyle} />
+      {item.kind === 'textbox' ? (
+        <WritingModeField value={item.style?.writingMode} onSetStyle={onSetStyle} />
+      ) : null}
+      <PaddingSection
+        padding={item.style?.padding}
+        onSetStyle={onSetStyle}
+        onPreviewStyle={previewStyle}
+      />
+      {BORDER_KINDS.has(item.kind) ? (
+        <BorderField
+          key={`${item.id}-border`}
+          border={item.style?.border}
+          onSetStyle={onSetStyle}
+          onPreviewStyle={previewStyle}
+        />
+      ) : null}
+      <VisibilityField
+        key={`${item.id}-visibility`}
+        hidden={item.hidden ?? undefined}
+        onChange={onSetVisibility}
+      />
+    </div>
+  );
+}
+
+function GeometrySection({
+  item,
+  cellContent,
+  onSetLocation,
+  onSetSize,
+}: Pick<PropertiesPanelProps, 'item' | 'cellContent' | 'onSetLocation' | 'onSetSize'>): ReactNode {
+  const t = useT();
+  const previewItem = useItemPreview(item.id);
+  return (
+    <>
       <div className="text-xs font-medium text-muted-foreground">
         {t('panels.properties.positionAndSize')}
       </div>
       {cellContent ? (
         <p className="rounded-md border bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground">
-          {/* Barrido de microcopy (guía 0006): trim — sobraba el paréntesis «igual que en Report Builder». */}
           {t('panels.properties.cellNote')}
         </p>
       ) : null}
@@ -129,133 +179,136 @@ export function PropertiesPanel({
           onPreview={(value) => previewItem(value === null ? null : { height: cm(value) })}
         />
       </div>
+    </>
+  );
+}
 
-      {item.zIndex !== undefined ? (
-        <div className="text-xs text-muted-foreground">
-          {t('panels.properties.zIndex', { index: item.zIndex })}
-        </div>
-      ) : null}
+function PageBreakSection({
+  value,
+  onChange,
+}: {
+  value: ItemDto['pageBreak'];
+  onChange: PropertiesPanelProps['onSetPageBreak'];
+}): ReactNode {
+  const t = useT();
+  return (
+    <>
+      <Separator />
+      <div className="grid gap-1">
+        <Label className="text-[11px] text-muted-foreground">
+          {t('panels.properties.pageBreak')}
+        </Label>
+        <select
+          className={SELECT_CLASS}
+          aria-label={t('panels.properties.pageBreak')}
+          value={value ?? 'None'}
+          onChange={(event) => onChange(event.target.value as 'Start' | 'End' | 'Between' | 'None')}
+        >
+          <option value="None">{t('panels.properties.pageBreakNone')}</option>
+          <option value="Start">{t('panels.properties.pageBreakStart')}</option>
+          <option value="End">{t('panels.properties.pageBreakEnd')}</option>
+          <option value="Between">{t('panels.properties.pageBreakBetween')}</option>
+        </select>
+      </div>
+    </>
+  );
+}
 
-      {PAGE_BREAK_KINDS.has(item.kind) ? (
-        <>
-          <Separator />
-          <div className="grid gap-1">
-            <Label className="text-[11px] text-muted-foreground">
-              {t('panels.properties.pageBreak')}
-            </Label>
-            <select
-              className="h-7 rounded-md border border-input bg-background px-1 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
-              aria-label={t('panels.properties.pageBreak')}
-              value={item.pageBreak ?? 'None'}
-              onChange={(event) =>
-                onSetPageBreak(event.target.value as 'Start' | 'End' | 'Between' | 'None')
-              }
-            >
-              <option value="None">{t('panels.properties.pageBreakNone')}</option>
-              <option value="Start">{t('panels.properties.pageBreakStart')}</option>
-              <option value="End">{t('panels.properties.pageBreakEnd')}</option>
-              <option value="Between">{t('panels.properties.pageBreakBetween')}</option>
-            </select>
-          </div>
-        </>
-      ) : null}
-
-      {item.kind === 'textbox' || item.kind === 'rectangle' || item.kind === 'tablix' ? (
-        <>
-          <Separator />
-          <div className="text-xs font-medium text-muted-foreground">
-            {t('panels.properties.options')}
-          </div>
-          {item.kind === 'textbox' ? (
-            <OptionField
-              id="can-grow"
-              label={t('panels.properties.canGrow')}
-              checked={item.canGrow ?? false}
-              onChange={(canGrow) => onSetItemOptions({ canGrow })}
-            />
-          ) : null}
-          <OptionField
-            id="keep-together"
-            label={t('panels.properties.keepTogether')}
-            checked={item.keepTogether ?? false}
-            onChange={(keepTogether) => onSetItemOptions({ keepTogether })}
-          />
-          {item.kind === 'tablix' ? (
-            <>
-              <OptionField
-                id="repeat-column-headers"
-                label={t('panels.properties.repeatColumnHeaders')}
-                checked={item.repeatColumnHeaders ?? false}
-                onChange={(repeatColumnHeaders) => onSetItemOptions({ repeatColumnHeaders })}
-              />
-              <OptionField
-                id="repeat-row-headers"
-                label={t('panels.properties.repeatRowHeaders')}
-                checked={item.repeatRowHeaders ?? false}
-                onChange={(repeatRowHeaders) => onSetItemOptions({ repeatRowHeaders })}
-              />
-              <TextOptionField
-                key={`${item.id}-no-rows-message`}
-                id="no-rows-message"
-                label={t('panels.properties.noRowsMessage')}
-                value={item.noRowsMessage ?? ''}
-                onCommit={(noRowsMessage) => onSetItemOptions({ noRowsMessage })}
-              />
-            </>
-          ) : null}
-        </>
-      ) : null}
-
+function ItemOptionsSection({
+  item,
+  onSetItemOptions,
+}: Pick<PropertiesPanelProps, 'item' | 'onSetItemOptions'>): ReactNode {
+  const t = useT();
+  if (item.kind !== 'textbox' && item.kind !== 'rectangle' && item.kind !== 'tablix') return null;
+  return (
+    <>
       <Separator />
       <div className="text-xs font-medium text-muted-foreground">
-        {t('panels.properties.appearance')}
+        {t('panels.properties.options')}
       </div>
-      {/* `key` por item: al cambiar de selección el borrador diferido de color
-          se entrega al item anterior (flush del desmontaje) en vez de pintar
-          el nuevo (BUG-38). */}
-      <BackgroundField key={`${item.id}-background`} item={item} onSetStyle={onSetStyle} />
       {item.kind === 'textbox' ? (
-        <div className="grid gap-1">
-          <Label className="text-[11px] text-muted-foreground">
-            {t('panels.properties.writingMode')}
-          </Label>
-          <select
-            className="h-7 rounded-md border border-input bg-background px-1 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring"
-            aria-label={t('panels.properties.writingMode')}
-            value={item.style?.writingMode ?? 'Default'}
-            onChange={(event) => onSetStyle({ writingMode: event.target.value as WritingMode })}
-          >
-            {WRITING_MODES.map((mode) => (
-              <option key={mode} value={mode}>
-                {t(`panels.properties.writingMode${mode}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : null}
-      <PaddingSection
-        padding={item.style?.padding}
-        onSetStyle={onSetStyle}
-        onPreviewStyle={previewStyle}
-      />
-      {BORDER_KINDS.has(item.kind) ? (
-        <BorderField
-          key={`${item.id}-border`}
-          border={item.style?.border}
-          onSetStyle={onSetStyle}
-          onPreviewStyle={previewStyle}
+        <OptionField
+          id="can-grow"
+          label={t('panels.properties.canGrow')}
+          checked={item.canGrow ?? false}
+          onChange={(canGrow) => onSetItemOptions({ canGrow })}
         />
       ) : null}
-      <VisibilityField
-        key={`${item.id}-visibility`}
-        hidden={item.hidden ?? undefined}
-        onChange={onSetVisibility}
+      <OptionField
+        id="keep-together"
+        label={t('panels.properties.keepTogether')}
+        checked={item.keepTogether ?? false}
+        onChange={(keepTogether) => onSetItemOptions({ keepTogether })}
       />
+      {item.kind === 'tablix' ? (
+        <TablixOptions item={item} onSetItemOptions={onSetItemOptions} />
+      ) : null}
+    </>
+  );
+}
+
+function TablixOptions({
+  item,
+  onSetItemOptions,
+}: {
+  item: Extract<ItemDto, { kind: 'tablix' }>;
+  onSetItemOptions: PropertiesPanelProps['onSetItemOptions'];
+}): ReactNode {
+  const t = useT();
+  return (
+    <>
+      <OptionField
+        id="repeat-column-headers"
+        label={t('panels.properties.repeatColumnHeaders')}
+        checked={item.repeatColumnHeaders ?? false}
+        onChange={(repeatColumnHeaders) => onSetItemOptions({ repeatColumnHeaders })}
+      />
+      <OptionField
+        id="repeat-row-headers"
+        label={t('panels.properties.repeatRowHeaders')}
+        checked={item.repeatRowHeaders ?? false}
+        onChange={(repeatRowHeaders) => onSetItemOptions({ repeatRowHeaders })}
+      />
+      <TextOptionField
+        key={`${item.id}-no-rows-message`}
+        id="no-rows-message"
+        label={t('panels.properties.noRowsMessage')}
+        value={item.noRowsMessage ?? ''}
+        onCommit={(noRowsMessage) => onSetItemOptions({ noRowsMessage })}
+      />
+    </>
+  );
+}
+
+function WritingModeField({
+  value,
+  onSetStyle,
+}: {
+  value: WritingMode | undefined;
+  onSetStyle: PropertiesPanelProps['onSetStyle'];
+}): ReactNode {
+  const t = useT();
+  return (
+    <div className="grid gap-1">
+      <Label className="text-[11px] text-muted-foreground">
+        {t('panels.properties.writingMode')}
+      </Label>
+      <select
+        className={SELECT_CLASS}
+        aria-label={t('panels.properties.writingMode')}
+        value={value ?? 'Default'}
+        onChange={(event) => onSetStyle({ writingMode: event.target.value as WritingMode })}
+      >
+        {WRITING_MODES.map((mode) => (
+          <option key={mode} value={mode}>
+            {t(`panels.properties.writingMode${mode}`)}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }
 
-/** Checkbox de una opción booleana del item (`false` = etiqueta ausente). */
 function OptionField({
   id,
   label,
@@ -275,7 +328,6 @@ function OptionField({
   );
 }
 
-/** Campo de texto de una opción del item: commit al confirmar (Enter o blur). */
 function TextOptionField({
   id,
   label,
@@ -287,7 +339,6 @@ function TextOptionField({
   value: string;
   onCommit: (value: string) => void;
 }): ReactNode {
-  // Borrador mientras se teclea; el resto del tiempo manda la proyección.
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? value;
 
@@ -316,7 +367,6 @@ function TextOptionField({
   );
 }
 
-/** Nombre del elemento: editable con commit al confirmar (Enter o blur). */
 function NameField({
   name,
   onCommit,
@@ -325,7 +375,6 @@ function NameField({
   onCommit: (name: string) => void;
 }): ReactNode {
   const t = useT();
-  // Borrador mientras se teclea; el resto del tiempo manda la proyección.
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? name;
 
@@ -351,11 +400,6 @@ function NameField({
   );
 }
 
-/**
- * Campo de geometría con el `NumberInput` estándar (teclear, flechas y
- * arrastre). Mientras se escribe manda el borrador: el resto del tiempo pinta
- * la proyección (arrastrar el item actualiza estos campos sin pisar lo tecleado).
- */
 function LengthField({
   label,
   value,
@@ -371,7 +415,6 @@ function LengthField({
   axis: 'x' | 'y';
   invert?: boolean;
   onCommit: (valueCm: number) => void;
-  /** Vista previa en el lienzo mientras se arrastra (`null` = revertir). */
   onPreview?: (valueCm: number | null) => void;
 }): ReactNode {
   return (

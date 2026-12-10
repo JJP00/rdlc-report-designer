@@ -1,10 +1,3 @@
-/**
- * Lienzo (Konva): etiquetas accesibles, anuncios aria-live y reglas (ES).
- *
- * Los valores son **byte a byte** los que la app mostraba con los textos
- * hardcodeados (fase 1 de `docs/features/0005-i18n.md`): `pageLabel` pasa a
- * plural ICU real sin cambiar lo que se lee (1 elemento / N elementos).
- */
 export const canvas = {
   a11y: {
     selection: '{id}, x {x}, y {y}',
@@ -16,7 +9,6 @@ export const canvas = {
   ruler: {
     dragHint: '{label} (arrastra en la regla)',
   },
-  /** Bordes de página que se arrastran en el lienzo (asa + pista al pasar por encima). */
   pageResize: {
     header: 'Alto del encabezado',
     body: 'Alto del cuerpo',

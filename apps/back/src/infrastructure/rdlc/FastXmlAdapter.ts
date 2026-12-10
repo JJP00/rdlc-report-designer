@@ -1,13 +1,5 @@
 import { XMLBuilder, XMLParser } from 'fast-xml-parser';
 
-/**
- * Comparador de round-trip (Fase 0) basado en `fast-xml-parser`.
- *
- * Configurado al máximo de fidelidad (`preserveOrder`, `trimValues: false`,
- * `ignoreAttributes: false`), pero por diseño no promete preservar formato.
- * Solo existe para la evidencia del ADR 0001; NO es un adaptador de producción
- * ni implementa los puertos del dominio.
- */
 export class FastXmlAdapter {
   readonly name = 'fast-xml-parser';
 

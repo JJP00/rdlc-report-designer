@@ -5,12 +5,6 @@ import { Label } from '@/components/ui/label';
 import { NumberInput } from '@/components/ui/number-input';
 import { toPt } from '@/lib/style';
 
-/**
- * Padding del item (`Style/PaddingTop…`), en puntos como la barra de RB. Se
- * edita por lado con el `NumberInput` estándar (teclear, flechas ↑/↓ y
- * arrastre); el lienzo y BC ya aplican la precedencia run > párrafo > item.
- */
-
 const PADDING_SIDES = [
   { key: 'top', labelKey: 'common.top', axis: 'y' },
   { key: 'left', labelKey: 'common.left', axis: 'x' },
@@ -25,7 +19,6 @@ export function PaddingSection({
 }: {
   padding?: Padding;
   onSetStyle: (patch: StylePatch) => void;
-  /** Vista previa en el lienzo al arrastrar un valor (`null` = revertir). */
   onPreviewStyle?: (patch: StylePatch | null) => void;
 }): ReactNode {
   const t = useT();

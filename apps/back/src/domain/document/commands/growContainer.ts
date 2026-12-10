@@ -1,24 +1,9 @@
-import type { RdlcCommand } from '@rdlc-designer/contracts';
 import type { AppliedEntry } from './CommandContext.js';
 import { readLength, writeLength } from '../geometry/geometry.js';
 import { fromCm, toCm, type Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
 
-/**
- * Crece el contenedor (rectángulo) para envolver a sus hijos cuando uno se
- * sale de él — como hace el diseñador al arrastrar dentro de una caja.
- *
- * Solo aplica a contenedores con **tamaño explícito**: BC emite rectángulos
- * 0×0 dentro de celdas de Tablix (el tamaño lo pone la celda) y esos no deben
- * crecer, o cambiaríamos el layout que renderiza BC.
- */
-
-export interface ContainerGrowth {
-  applied: AppliedEntry;
-  inverse: RdlcCommand;
-}
-
-export function growContainerToFit(child: RdlcNode): ContainerGrowth | undefined {
+export function growContainerToFit(child: RdlcNode): AppliedEntry | undefined {
   const container = findRectangleAncestor(child);
   if (!container) return undefined;
 
@@ -28,7 +13,7 @@ export function growContainerToFit(child: RdlcNode): ContainerGrowth | undefined
   const currentWidth = readLength(container, 'Width');
   const currentHeight = readLength(container, 'Height');
   if (!currentWidth || !currentHeight || toCm(currentWidth) <= 0 || toCm(currentHeight) <= 0) {
-    return undefined; // contenedor implícito (0×0): manda la celda
+    return undefined;
   }
 
   const children = container.child('ReportItems')?.children() ?? [];
@@ -48,13 +33,10 @@ export function growContainerToFit(child: RdlcNode): ContainerGrowth | undefined
   const nextHeight = maxBottom > toCm(currentHeight) ? fromCm(maxBottom) : currentHeight;
   if (nextWidth === currentWidth && nextHeight === currentHeight) return undefined;
 
-  writeLength(container, 'Width', nextWidth);
-  writeLength(container, 'Height', nextHeight);
+  if (nextWidth !== currentWidth) writeLength(container, 'Width', nextWidth);
+  if (nextHeight !== currentHeight) writeLength(container, 'Height', nextHeight);
 
-  return {
-    applied: { id: containerId, values: { width: nextWidth, height: nextHeight } },
-    inverse: { cmd: 'setSize', id: containerId, width: currentWidth, height: currentHeight },
-  };
+  return { id: containerId, values: { width: nextWidth, height: nextHeight } };
 }
 
 function findRectangleAncestor(node: RdlcNode): RdlcNode | undefined {

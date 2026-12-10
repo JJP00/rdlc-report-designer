@@ -1,4 +1,3 @@
-/** Captura principal: tres pestañas, Jerarquía y una factura; en claro y en oscuro. */
 import { THREE_TABS, nodeRect, shot } from '../lib.mjs';
 
 export const files = THREE_TABS;

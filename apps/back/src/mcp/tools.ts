@@ -12,19 +12,12 @@ import type { HeadlessContext } from './headlessContext.js';
 import { buildMatcher, describeReport, findInReport, findItem, outlineOf } from './outline.js';
 import type { LintFinding, LintSeverity } from '../domain/lint/types.js';
 
-/**
- * Herramientas MCP sobre los casos de uso de la app. Capa fina, como el
- * `IpcController`: validar → llamar al servicio → mapear el resultado/error.
- * No contiene lógica de edición: todo cambio pasa por el catálogo de comandos
- * del dominio (con su undo, su normalización y su validación de esquema).
- */
-
 export const SERVER_INSTRUCTIONS = [
   'Edits Business Central RDLC / RDL (2016) report layouts through the same engine as the RDLC Report Designer app.',
   'Workflow: rdlc_open (or rdlc_create) → rdlc_get_outline / rdlc_get_item / rdlc_find to inspect → rdlc_apply_commands to edit → rdlc_save.',
   'Prefer these tools over reading, grepping or hand-editing the .rdlc XML: they validate, keep undo and never write an invalid report. To locate a text, expression, group or id use rdlc_find (not grep); to change anything a command covers use rdlc_apply_commands (not Edit on the XML).',
   'Before deciding something cannot be done here, check rdlc_list_commands. Only if NO command or tool covers the action may you edit the file directly; then say so, and afterwards call rdlc_open on the same path again (or rdlc_reload) so the session sees the change.',
-  'Which command for what: text/expression of a textbox → setText (id, p, r, value); the designer label of a run → setRunLabel; paragraphs as a whole → setParagraphs; Hidden/visibility of an item (literal or expression) → setVisibility; of a tablix group → setMemberVisibility / setMemberToggleItem; position/size → setLocation / setSize / setBounds; style (font, colour, alignment, borders) → setStyle; the report <Code> VB block → setReportCode (read it with rdlc_get_report includeCode); page, margins, header/footer → setPageSize / setPageMargins / setRegionHeight / setRegionPresent; add/remove items → insertItem / deleteItem / duplicateItem; tablix rows, columns, groups, filters and sorting → the addRow/addColumn/…/setGroupExpression/setTablixFilters/setGroupSorting family; group page breaks / reset page number → setGroupPageBreaks; group page name → setGroupPageName.',
+  'Which command for what: text/expression of a textbox → setText (id, p, r, value); the designer label of a run → setRunLabel; paragraphs as a whole → setParagraphs; Hidden/visibility of an item (literal or expression) → setVisibility; of a tablix group → setMemberVisibility / setMemberToggleItem; position/size → setLocation / setSize / setBounds; style (font, colour, alignment, borders) → setStyle; the report <Code> VB block → setReportCode (read it with rdlc_get_report includeCode); page, margins, header/footer → setPageSize / setPageMargins / setRegionHeight / setRegionPresent; add/remove items → insertItem / deleteItem / duplicateItem; act on several items at once → moveItems (ids, dx, dy) / deleteItems / duplicateItems, which already skip items nested inside another listed item; tablix rows, columns, groups, filters and sorting → the addRow/addColumn/…/setGroupExpression/setTablixFilters/setGroupSorting family; group page breaks / reset page number → setGroupPageBreaks; group page name → setGroupPageName.',
   'rdlc_lint runs the read-only Business Central lint on the report in memory (errors, warnings, hints). It only reports: it never blocks rdlc_save.',
   'Edits live in memory until rdlc_save; unsaved sessions are lost when the server stops.',
   'Items are addressed by their RDL `Name` (the `id`). Lengths are {"value": number, "unit": "cm"|"mm"|"in"|"pt"}.',
@@ -41,8 +34,6 @@ const DEFAULT_OUTLINE_LINES = 400;
 const DEFAULT_FIND_RESULTS = 50;
 const REPORT_EXTENSION = /\.(rdlc|rdl)$/i;
 
-/* ----------------------------- Respuestas -------------------------------- */
-
 interface ToolReply {
   [key: string]: unknown;
   content: { type: 'text'; text: string }[];
@@ -58,11 +49,6 @@ function toolError(code: string, message: string, extra: Record<string, unknown>
   return text(JSON.stringify({ ok: false, code, message, ...extra }), true);
 }
 
-/**
- * El MCP mantiene **inglés estable** para agentes (decisión de
- * `docs/features/0005-i18n.md`): los avisos del dominio se componen con el
- * catálogo EN, nunca con el idioma del usuario.
- */
 const tEn = createTranslator('en');
 
 function warningText(reason: string): string | undefined {
@@ -77,16 +63,8 @@ function domainError(error: DomainError): ToolReply {
   );
 }
 
-/* ------------------------------ Lint de BC -------------------------------- */
-
-/** Menor número = más grave: `severity` filtra ese nivel y los más graves. */
 const SEVERITY_RANK: Record<LintSeverity, number> = { error: 0, warning: 1, hint: 2 };
 
-/**
- * Frase en inglés de un hallazgo. Las reglas se traducen por código; los
- * parámetros se leen con tolerancia (si falta alguno, la frase sale más corta).
- * Una regla desconocida devuelve su código.
- */
 function lintMessage(finding: LintFinding): string {
   const p = finding.params ?? {};
   const where = finding.location ? ` of ${finding.location}` : '';
@@ -102,12 +80,9 @@ function lintMessage(finding: LintFinding): string {
   }
 }
 
-/* --------------------- Catálogo de comandos (JSON Schema) ---------------- */
-
 interface CommandEntry {
   name: string;
   schema: Record<string, unknown>;
-  /** `setText(id, p, r, value)`: campos obligatorios y [opcionales]. */
   signature: string;
 }
 
@@ -132,12 +107,9 @@ function loadCommandCatalog(): CommandEntry[] {
   return commandCatalog;
 }
 
-/* ------------------------------ Registro --------------------------------- */
-
 export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void {
   const { sessions, commands, events } = ctx;
 
-  /** Rutas abiertas → sesión, para no abrir dos veces el mismo fichero. */
   const openPaths = new Map<string, string>();
   const pathKey = (path: string): string =>
     process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path);
@@ -146,13 +118,11 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
     events.forget(sessionId);
   };
 
-  /** Cierra el paso: respuesta de éxito con los avisos pendientes de la sesión. */
   const reply = (data: Record<string, unknown>, sessionId?: string): ToolReply => {
     const notices = sessionId ? events.drain(sessionId) : [];
     return text(JSON.stringify(notices.length > 0 ? { ...data, notices } : data));
   };
 
-  /** Ninguna excepción cruza al cliente sin forma de error (como `IpcController.handle`). */
   const guard =
     <Args>(run: (args: Args) => Promise<ToolReply> | ToolReply) =>
     async (args: Args): Promise<ToolReply> => {
@@ -173,8 +143,6 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
 
   const sessionId = z.string().min(1).describe('Session id returned by rdlc_open / rdlc_create');
 
-  /* ---------------------------- Ciclo de vida ----------------------------- */
-
   server.registerTool(
     'rdlc_open',
     {
@@ -191,9 +159,6 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
 
       const existing = openPaths.get(pathKey(path));
       if (existing) {
-        // Abrir de nuevo es la forma natural de pedir «el estado actual del disco»
-        // (p. ej. tras recompilar el AL, que regenera el .rdlc): sin ediciones
-        // sin guardar es seguro releerlo; con ellas no se pisa nada.
         const dirty = sessions.listSessions().find((s) => s.sessionId === existing)?.dirty ?? true;
         let refreshed = false;
         if (!dirty) {
@@ -222,7 +187,7 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
             existing,
           );
         }
-        openPaths.delete(pathKey(path)); // sesión huérfana: se vuelve a abrir
+        openPaths.delete(pathKey(path));
       }
 
       const opened = unwrap(await sessions.open(resolve(path)));
@@ -306,8 +271,15 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
       title: 'Save the report',
       description:
         'Writes the session to its file. Validates against the RDL 2016 schema first and refuses an invalid report (E_VALIDATION, with the problems). ' +
-        'Fails with E_CONFLICT if the file changed on disk since it was opened; then use rdlc_reload or rdlc_save_as.',
-      inputSchema: { sessionId },
+        'Fails with E_CONFLICT if the file changed on disk since it was opened; saving again keeps failing. ' +
+        'Then use rdlc_reload or rdlc_save_as. Pass `overwrite: true` only when the user asked to replace that external change.',
+      inputSchema: {
+        sessionId,
+        overwrite: z
+          .boolean()
+          .optional()
+          .describe('Replace the external change reported by the previous E_CONFLICT'),
+      },
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -315,8 +287,8 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
         openWorldHint: false,
       },
     },
-    guard(async ({ sessionId: id }) => {
-      const saved = unwrap(await sessions.save(id));
+    guard(async ({ sessionId: id, overwrite }) => {
+      const saved = unwrap(await sessions.save(id, { overwrite }));
       if ('reply' in saved) return saved.reply;
       return reply(
         {
@@ -421,8 +393,6 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
       return reply({ ok: true });
     }),
   );
-
-  /* ------------------------------- Lectura -------------------------------- */
 
   server.registerTool(
     'rdlc_get_report',
@@ -590,8 +560,6 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
     }),
   );
 
-  /* ------------------------------- Edición -------------------------------- */
-
   server.registerTool(
     'rdlc_list_commands',
     {
@@ -646,7 +614,6 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     guard(({ sessionId: id, commands: raw, atomic }) => {
-      // 1) Validar todo antes de tocar nada.
       const parsed: RdlcCommand[] = [];
       for (const [index, candidate] of raw.entries()) {
         const result = commandSchema.safeParse(candidate);
@@ -665,7 +632,6 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
         parsed.push(result.data);
       }
 
-      // 2) Aplicar en orden (síncrono: ningún otro comando se intercala).
       const results: Record<string, unknown>[] = [];
       let version: number | undefined;
       for (const [index, command] of parsed.entries()) {
@@ -696,7 +662,6 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
     }),
   );
 
-  /** Deshace los `count` comandos ya aplicados (modo atómico). */
   const rollBack = (id: string, count: number): boolean => {
     for (let i = 0; i < count; i += 1) {
       const undone = commands.undo(id);
@@ -734,8 +699,6 @@ export function registerRdlcTools(server: McpServer, ctx: HeadlessContext): void
         if (!outcome.value.ok) {
           return toolError(outcome.value.code, outcome.value.message ?? 'Nothing to do');
         }
-        // Con el journal vacío el dominio devuelve OK sin hacer nada: el agente
-        // debe saber que no se deshizo/rehízo nada (la versión no se movió).
         const changed = outcome.value.version !== versionBefore;
         return reply({ ok: true, changed, version: outcome.value.version }, id);
       }),

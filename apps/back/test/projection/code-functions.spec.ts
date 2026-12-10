@@ -3,12 +3,6 @@ import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueF
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * Meta del informe: el bloque `<Code>` VB alimenta la lista de variables y el
- * autocompletado de Monaco, así que las firmas deben salir limpias (`ByVal
- * Value As String` → `Value`).
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 
@@ -37,6 +31,21 @@ describe('proyección · funciones del bloque <Code>', () => {
       }
     }
   });
+
+  it('un bloque con miles de líneas en blanco se analiza sin bloquear', () => {
+    const { xml } = corpusByName('PalletOutput.rdlc');
+    const padded = xml.replace('<Code>', `<Code>${'\n'.repeat(20_000)}`);
+    expect(padded).not.toBe(xml);
+
+    const projection = projectionAdapter.project({
+      sessionId: 'test',
+      filePath: 'PalletOutput.rdlc',
+      document: xmlAdapter.parse(padded),
+      version: 1,
+    });
+
+    expect(projection.meta.code.functions).toEqual(functionsOf('PalletOutput.rdlc'));
+  }, 5_000);
 
   it('PalletOutput: las funciones con parámetros traen el nombre pelado', () => {
     const functions = functionsOf('PalletOutput.rdlc');

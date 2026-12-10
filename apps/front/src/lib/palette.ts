@@ -2,21 +2,12 @@ import type { ItemDto, ProjectionDto } from '@rdlc-designer/contracts';
 import type { CatalogKey } from '@rdlc-designer/i18n';
 import { flattenItems } from './projection';
 
-/**
- * Datos de la paleta de comandos (Ctrl+K): elementos del informe para saltar a
- * ellos, variables para insertar y acciones del editor (cada una declara qué
- * contexto necesita para estar habilitada y las claves `palette.*` con su
- * nombre visible: la paleta es su superficie).
- */
-
 export interface PaletteElement {
   id: string;
   kind: ItemDto['kind'];
-  /** Texto por el que además del nombre se puede buscar (contenido del item). */
   haystack: string;
 }
 
-/** Todos los items con su texto buscable (nombre + texto/expresión). */
 export function paletteElements(projection: ProjectionDto): PaletteElement[] {
   return flattenItems(projection).map((item) => ({
     id: item.id,
@@ -27,7 +18,6 @@ export function paletteElements(projection: ProjectionDto): PaletteElement[] {
   }));
 }
 
-/** Texto/expresión de un item (lo que el usuario reconoce al buscar). */
 function searchableText(item: ItemDto): string {
   switch (item.kind) {
     case 'textbox':
@@ -116,12 +106,6 @@ export type PaletteActionId =
   | 'insert:image'
   | 'insert:tablix';
 
-/**
- * Contexto que necesita una acción para poder ejecutarse: documento abierto,
- * algo seleccionado (item o celda), un textbox, un Tablix, algo en el
- * portapapeles, otras pestañas, pestañas a la derecha, pestañas sin cambios o
- * el servicio de actualizaciones (solo en la app de escritorio).
- */
 export type PaletteContext =
   | 'none'
   | 'document'
@@ -134,10 +118,8 @@ export type PaletteContext =
   | 'savedTabs'
   | 'updates';
 
-/** Categoría visible que agrupa una acción en la paleta (etiqueta de la derecha). */
 export type PaletteCategory = 'report' | 'view' | 'tabs' | 'edit' | 'format' | 'insert' | 'app';
 
-/** Claves del catálogo de cada categoría. */
 export const PALETTE_CATEGORY_KEYS: Record<PaletteCategory, CatalogKey> = {
   report: 'palette.category.report',
   view: 'palette.category.view',
@@ -150,19 +132,13 @@ export const PALETTE_CATEGORY_KEYS: Record<PaletteCategory, CatalogKey> = {
 
 export interface PaletteAction {
   id: PaletteActionId;
-  /** Clave del catálogo del nombre visible («Deshacer» reutiliza `common.undo`). */
   labelKey: CatalogKey;
-  /** Categoría visible de la acción (también es palabra clave de búsqueda). */
   group: PaletteCategory;
-  /** Atajo neutral al idioma (símbolos/nombres de tecla iguales en EN y ES). */
   shortcut?: string;
-  /** Atajo con nombre de tecla localizable (`common.shortcuts.*`). */
   shortcutKey?: CatalogKey;
-  /** Contexto mínimo para ejecutarla (por defecto `none`: siempre disponible). */
   needs?: PaletteContext;
 }
 
-/** Acciones del editor que ofrece la paleta. */
 export const PALETTE_ACTIONS: PaletteAction[] = [
   { id: 'new', labelKey: 'palette.action.new', group: 'report', shortcut: 'Ctrl+N' },
   { id: 'open', labelKey: 'palette.action.open', group: 'report', shortcut: 'Ctrl+O' },
@@ -437,27 +413,18 @@ export const PALETTE_ACTIONS: PaletteAction[] = [
   { id: 'check-updates', labelKey: 'palette.action.checkUpdates', group: 'app', needs: 'updates' },
 ];
 
-/** Estado del editor del que depende cada acción de la paleta. */
 export interface PaletteCapabilities {
   hasDocument: boolean;
-  /** Hay item o celda seleccionados (copiar, duplicar, formato…). */
   hasSelection: boolean;
-  /** El item seleccionado es un textbox (habilita «Editar el texto»). */
   hasTextbox: boolean;
-  /** Hay un Tablix en contexto (seleccionado o el de la celda seleccionada). */
   hasTablix: boolean;
-  /** Hay algo copiado que pegar. */
   hasClipboard: boolean;
-  /** Pestañas abiertas y posición de la activa (0-based; -1 sin pestañas). */
   tabCount: number;
   activeTabIndex: number;
-  /** Alguna pestaña no tiene cambios sin guardar. */
   hasSavedTab: boolean;
-  /** Hay servicio de actualizaciones (la app de escritorio). */
   canCheckUpdates: boolean;
 }
 
-/** Ids deshabilitadas en el contexto actual (según su `needs`). */
 export function paletteDisabledActions(capabilities: PaletteCapabilities): Set<PaletteActionId> {
   const { hasDocument, tabCount, activeTabIndex } = capabilities;
   const available: Record<PaletteContext, boolean> = {
@@ -479,7 +446,6 @@ export function paletteDisabledActions(capabilities: PaletteCapabilities): Set<P
   );
 }
 
-/** Qué hacer con cada acción (lo cablea el shell del editor). */
 export interface PaletteActionHandlers {
   newReport: () => void;
   open: () => void;
@@ -502,7 +468,6 @@ export interface PaletteActionHandlers {
   reportProperties: () => void;
   zoomFitWidth: () => void;
   zoom100: () => void;
-  /** `+1` aumenta, `-1` reduce (el mismo paso que los botones de la barra). */
   zoomStep: (direction: 1 | -1) => void;
   copy: () => void;
   cut: () => void;
@@ -511,7 +476,6 @@ export interface PaletteActionHandlers {
   delete: () => void;
   zOrder: (where: 'front' | 'back') => void;
   selectParent: () => void;
-  /** Activa o quita negrita, cursiva o subrayado según el estilo vigente. */
   toggleFormat: (format: 'bold' | 'italic' | 'underline') => void;
   setTextAlign: (align: 'Left' | 'Center' | 'Right') => void;
   setVerticalAlign: (align: 'Top' | 'Middle' | 'Bottom') => void;
@@ -526,7 +490,6 @@ export interface PaletteActionHandlers {
   insertTablix: () => void;
 }
 
-/** Ejecutor de acciones de la paleta (sin `switch` en el componente). */
 export function paletteRunner(handlers: PaletteActionHandlers): (action: PaletteActionId) => void {
   const map: Record<PaletteActionId, () => void> = {
     new: handlers.newReport,
@@ -587,7 +550,6 @@ export function paletteRunner(handlers: PaletteActionHandlers): (action: Palette
   return (action) => map[action]();
 }
 
-/** Minúsculas sin acentos (la búsqueda de la paleta ignora ambos). */
 function fold(text: string): string {
   return text
     .normalize('NFD')
@@ -595,16 +557,8 @@ function fold(text: string): string {
     .toLowerCase();
 }
 
-/** Prefijo del `value` de las acciones: sube su puntuación sobre elementos y variables. */
 export const PALETTE_ACTION_MARK = '\u203a';
 
-/**
- * Filtro de la paleta: cada palabra de la búsqueda debe aparecer **como
- * subcadena** (sin acentos ni mayúsculas) en el valor o las palabras clave; el
- * difuso por subsecuencia devolvía ruido («zzzz»). Puntúa más el inicio de
- * palabra y el valor sobre las palabras clave; las acciones llevan bonus para
- * ir antes que los elementos.
- */
 export function paletteFilter(value: string, search: string, keywords: string[] = []): number {
   const terms = fold(search).split(/\s+/).filter(Boolean);
   if (terms.length === 0) return 1;

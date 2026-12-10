@@ -11,8 +11,6 @@ import {
   toCm,
 } from './projection';
 
-/** Proyección mínima: textbox top-level + rectángulo anidado + tablix con celda. */
-
 function textbox(id: string): TextboxDto {
   return {
     kind: 'textbox',
@@ -100,7 +98,6 @@ describe('lib/projection', () => {
     expect(updated?.top.value).toBe(3.5);
     expect(updated?.left.value).toBe(4.5);
 
-    // El resto se conserva.
     expect(findItem(patched, 'Tablix1')?.kind).toBe('tablix');
     expect(findItem(patched, 'TextboxInCell')?.top.value).toBe(1);
   });
@@ -109,21 +106,17 @@ describe('lib/projection', () => {
     const projection = makeProjection();
     const patched = patchItem(projection, 'TextboxNested', { top: { value: 3, unit: 'cm' } });
 
-    // Se recrea la ruta hasta el item…
     expect(patched).not.toBe(projection);
     expect(findItem(patched, 'Rectangle1')).not.toBe(findItem(projection, 'Rectangle1'));
-    // …y el resto de hermanos, regiones y celdas se reutilizan.
     expect(findItem(patched, 'Tablix1')).toBe(findItem(projection, 'Tablix1'));
     expect(findItem(patched, 'TextboxInCell')).toBe(findItem(projection, 'TextboxInCell'));
     expect(patched.page.header).toBe(projection.page.header);
     expect(patched.page.footer).toBe(projection.page.footer);
 
-    // Parchear dentro de una celda tampoco toca el rectángulo.
     const inCell = patchItem(projection, 'TextboxInCell', { top: { value: 2, unit: 'cm' } });
     expect(findItem(inCell, 'Rectangle1')).toBe(findItem(projection, 'Rectangle1'));
     expect(findItem(inCell, 'TextboxInCell')?.top.value).toBe(2);
 
-    // Un id que no existe devuelve la misma proyección.
     expect(patchItem(projection, 'NoExiste', { top: { value: 9, unit: 'cm' } })).toBe(projection);
   });
 
@@ -155,10 +148,8 @@ describe('lib/projection', () => {
 
   it('encuentra hermanos también dentro de celdas de Tablix (orden de items)', () => {
     const projection = makeProjection();
-    // Contenido único de una celda: no hay orden que cambiar.
     expect(findSiblings(projection, 'TextboxInCell')).toHaveLength(1);
 
-    // Un rectángulo dentro de la celda con dos hijos sí tiene hermanos.
     const withRectangle = structuredClone(projection);
     const tablix = findItem(withRectangle, 'Tablix1');
     if (tablix?.kind === 'tablix') {
@@ -216,7 +207,6 @@ describe('lib/projection', () => {
     expect(
       scopeInsideItem(projection, { kind: 'tablixCell', id: 'Tablix1', row: 0, col: 0 }, 'Tablix1'),
     ).toBe(true);
-    // Un scope ajeno al item no bloquea el reparentado.
     expect(
       scopeInsideItem(
         projection,

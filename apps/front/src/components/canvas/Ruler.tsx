@@ -12,27 +12,12 @@ import type { PageRulerSegment } from '@/lib/pageResize';
 import { RULER_PX, PX_PER_CM } from './geometry';
 import type { ZoomPreviewSource } from './useWheelZoom';
 
-/**
- * Reglas en cm/mm del lienzo (una horizontal y otra vertical) con **marcadores
- * arrastrables** estilo Word (márgenes) y **tramos resaltados** (área imprimible
- * y bandas de encabezado/pie, como el Report Builder).
- *
- * La regla mide `lengthPx` con su 0 en el borde inicial de su caja; quien la
- * monta la coloca alineada con el papel (`CanvasRulers`, que la mantiene a la
- * vista con el scroll).
- */
-
 export interface RulerMark {
   key: string;
-  /** Posición del marcador en cm sobre el papel (eje de la regla). */
   cm: number;
-  /** Etiqueta accesible (p. ej. «Margen izquierdo»). */
   label: string;
-  /** Durante el arrastre, con el cm del puntero (`shift` = sin imán). */
   onPreview: (cm: number, shift: boolean) => void;
-  /** Al soltar, con el cm final. */
   onCommit: (cm: number, shift: boolean) => void;
-  /** Al cancelar el arrastre (Escape / pointercancel). */
   onCancel: () => void;
 }
 
@@ -49,11 +34,8 @@ export function Ruler({
   zoom: number;
   lengthPx: number;
   marks?: RulerMark[];
-  /** Tramos resaltados: área imprimible y bandas (encabezado/pie). */
   segments?: PageRulerSegment[];
-  /** Zoom provisional de la rueda: la regla lo sigue sin re-render de React. */
   preview?: ZoomPreviewSource;
-  /** Hueco con scroll: durante el gesto solo se pinta lo que se ve. */
   viewportRef?: RefObject<HTMLDivElement | null>;
 }): ReactNode {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -63,11 +45,6 @@ export function Ruler({
   const cmPx = PX_PER_CM * zoom;
   const maxCm = lengthPx / cmPx;
 
-  /**
-   * Pinta las marcas (canvas) y coloca las capas de tramos y marcadores. Sin
-   * gesto, con el zoom confirmado; durante la rueda, con el provisional y el 0
-   * desplazado como el del papel (que escala sobre el cursor).
-   */
   const paint = (): void => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
@@ -78,7 +55,6 @@ export function Ruler({
     const liveZoom = current?.zoom ?? zoom;
     const scale = liveZoom / zoom;
 
-    // Tramos y marcadores acompañan al papel con un transform (barato).
     const transform = current
       ? horizontal
         ? `translateX(${shift}px) scaleX(${scale})`
@@ -87,7 +63,6 @@ export function Ruler({
     for (const layer of [segmentsLayerRef.current, marksLayerRef.current]) {
       if (layer) layer.style.transform = transform;
     }
-    // El fondo lo pone la capa de tramos, que escala con el papel.
     container.style.backgroundColor = current ? 'transparent' : '';
 
     let from = shift;
@@ -119,7 +94,6 @@ export function Ruler({
   useEffect(() => {
     const repaint = (): void => paintRef.current();
     const unsubscribe = preview?.subscribe(repaint);
-    // El tema (claro/oscuro) cambia los colores de las marcas.
     const observer = new MutationObserver(repaint);
     observer.observe(document.documentElement, {
       attributes: true,
@@ -131,7 +105,6 @@ export function Ruler({
     };
   }, [preview]);
 
-  /** cm de papel correspondientes a la posición del puntero en la regla. */
   const cmFromPointer = (event: PointerEvent<HTMLDivElement>): number => {
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return 0;
@@ -150,7 +123,6 @@ export function Ruler({
           : { width: RULER_PX, height: lengthPx }
       }
     >
-      {/* Tramos resaltados (debajo de las marcas y los números). */}
       <div
         ref={segmentsLayerRef}
         className="pointer-events-none absolute inset-0 origin-top-left bg-ruler"
@@ -169,7 +141,6 @@ export function Ruler({
         aria-hidden
         className="pointer-events-none absolute text-foreground"
       />
-      {/* Sin eventos la capa (cubre la regla); los marcadores los reactivan. */}
       <div ref={marksLayerRef} className="pointer-events-none absolute inset-0 origin-top-left">
         {marks.map((mark) => (
           <RulerMarkHandle
@@ -186,12 +157,10 @@ export function Ruler({
   );
 }
 
-/** Cada cuántos cm se numera: a pasos mayores con zoom bajo para no solaparse. */
 function labelStepFor(zoom: number): number {
   return zoom >= 0.5 ? 1 : zoom >= 0.3 ? 2 : 5;
 }
 
-/** Tramo resaltado de la regla (área imprimible o banda de encabezado/pie). */
 function RulerSegmentView({
   orientation,
   segment,
@@ -205,8 +174,6 @@ function RulerSegmentView({
   const from = segment.from * cmPx;
   const length = Math.max(segment.to * cmPx - from, 0);
   const band = segment.kind === 'band';
-  // Las bandas se delimitan con línea oscura (como Report Builder); el área
-  // imprimible, con una línea suave.
   const line = band ? 'var(--foreground)' : 'var(--muted-foreground)';
   return (
     <div
@@ -234,7 +201,6 @@ function RulerSegmentView({
   );
 }
 
-/** Marcador arrastrable de la regla (un margen); se pinta como una guía. */
 function RulerMarkHandle({
   orientation,
   mark,
@@ -244,7 +210,6 @@ function RulerMarkHandle({
 }: {
   orientation: 'horizontal' | 'vertical';
   mark: RulerMark;
-  /** Posición del marcador en px de pantalla dentro de la regla. */
   offset: number;
   maxCm: number;
   cmFromPointer: (event: PointerEvent<HTMLDivElement>) => number;
@@ -259,9 +224,6 @@ function RulerMarkHandle({
     : { top: offset - size / 2, left: 0, width: RULER_PX, height: size };
 
   return (
-    // Área de acierto ≥ 24 px con un ::before invisible que crece hacia fuera
-    // del asa (12 × 20). No toca `style` ni el cuerpo del arrastre: la posición
-    // sigue calculándose con el puntero sobre el contenedor de la regla.
     <div
       role="slider"
       aria-label={mark.label}
@@ -310,7 +272,6 @@ function RulerMarkHandle({
         mark.onCommit(Math.min(Math.max(next, 0), maxCm), false);
       }}
     >
-      {/* Guía central del marcador (la línea que marca el margen). */}
       <div
         className="pointer-events-none absolute bg-primary"
         style={
@@ -319,7 +280,6 @@ function RulerMarkHandle({
             : { top: size / 2 - 1, left: 0, height: 2, width: RULER_PX }
         }
       />
-      {/* Cabeza del marcador (rombo) en el borde interior de la regla. */}
       <div
         className="pointer-events-none absolute size-[7px] rotate-45 bg-primary"
         style={horizontal ? { left: size / 2 - 3.5, bottom: 1 } : { top: size / 2 - 3.5, right: 1 }}
@@ -328,13 +288,6 @@ function RulerMarkHandle({
   );
 }
 
-/**
- * Marcas de la regla en un canvas: milímetro a milímetro; la etiqueta (en
- * negrita) manda en grosor y se agrupa a pasos mayores si el zoom es bajo para
- * no solaparse. Un solo canvas (y no cientos de nodos) permite repintarla en
- * cada paso de la rueda. Solo se pinta el tramo `[from, from + length)` (px de
- * regla); `shift` es dónde cae su 0.
- */
 function paintTicks(
   canvas: HTMLCanvasElement,
   {
@@ -377,8 +330,6 @@ function paintTicks(
   context.font = `600 ${9 * dpr}px ${styles.fontFamily}`;
   context.textBaseline = 'top';
 
-  // Marcas cada mm (índice = décimas de cm); con zoom muy bajo los mm se
-  // juntan en una mancha y solo quedan los cm.
   const tickPx = cmPx / 10;
   const showMillimetres = tickPx >= 3;
   const labelEvery = Math.round(labelStep * 10);
@@ -393,7 +344,6 @@ function paintTicks(
     if (!isCm && !showMillimetres) continue;
     const offset = shift + (index / 10) * cmPx - from;
     const position = Math.round(offset * dpr);
-    // Longitud de la marca: etiqueta > centímetro > milímetro.
     const tick = Math.round(across * (isLabel ? 1 : isCm ? 0.75 : 0.35));
     context.fillStyle = isCm ? major : minor;
     if (horizontal) context.fillRect(position, across - tick, thickness, tick);

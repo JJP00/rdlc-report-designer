@@ -1,10 +1,3 @@
-/**
- * Paneles de propiedades del item (ES).
- *
- * Los valores son **byte a byte** los que la app mostraba con los textos
- * hardcodeados (fase 1 de `docs/features/0005-i18n.md`), salvo los recortes
- * del barrido de microcopy: nota de celda, nota de expresión de fondo.
- */
 export const panels = {
   item: {
     empty: 'Selecciona un elemento en el lienzo para editar sus propiedades.',
@@ -46,7 +39,6 @@ export const panels = {
     removeAria: 'Quitar color de fondo',
     none: 'Sin color',
     expressionTitle: 'Expresión del color de fondo',
-    // Barrido de microcopy (guía 0006): trim ligero — el hecho, sin relleno.
     note: 'No se evalúa en diseño: se pinta el color por defecto.',
   },
   visibility: {
@@ -55,7 +47,6 @@ export const panels = {
     visible: 'Visible',
     hidden: 'Oculta',
     expression: 'Expresión…',
-    // Barrido de microcopy (guía 0006): Keep — no se recorta.
     hiddenNote: 'Oculta al imprimir: en el lienzo se pinta atenuada.',
     openExpressionEditor: 'Abrir editor de la expresión de visibilidad',
     expressionTitle: 'Expresión de visibilidad',

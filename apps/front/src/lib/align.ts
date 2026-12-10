@@ -1,11 +1,5 @@
-import type { BatchableCommand, ItemDto } from '@rdlc-designer/contracts';
-import { cm, tablixHeaderItems, toCm } from './projection';
-
-/**
- * Alinear y distribuir para la edición en lote (U3): matemática pura sobre las
- * cajas (cm) de los items; la salida son comandos `setLocation` que el panel
- * envía juntos en un `batch` (un solo paso de undo).
- */
+import type { BatchableCommand, ItemDto, ProjectionDto } from '@rdlc-designer/contracts';
+import { cm, flattenItems, isCellContent, tablixHeaderItems, toCm } from './projection';
 
 export interface AlignBox {
   id: string;
@@ -21,7 +15,6 @@ function round4(value: number): number {
   return Number(value.toFixed(4));
 }
 
-/** Hijos directos de un item (rectángulos, celdas y cabeceras de Tablix). */
 function directChildren(item: ItemDto): ItemDto[] {
   if (item.kind === 'rectangle') return item.children;
   if (item.kind === 'tablix') {
@@ -33,14 +26,6 @@ function directChildren(item: ItemDto): ItemDto[] {
   return [];
 }
 
-/**
- * De los ids seleccionados, los que **no** están contenidos en otro item
- * seleccionado. La multiselección por lazo incluye el rectángulo y sus hijos;
- * los hijos con un contenedor seleccionado viajan con él (sus `top/left` son
- * relativos y no comparten espacio de coordenadas: alinear el conjunto movía
- * el contenedor al borde del hijo, y borrarlos por separado hacía fallar el
- * `batch` porque el padre ya no estaba — BUG-35).
- */
 export function topLevelIds(items: ItemDto[], ids: string[]): string[] {
   const byId = new Map(items.map((item) => [item.id, item]));
   const selected = new Set(ids.filter((id) => byId.has(id)));
@@ -60,7 +45,13 @@ export function topLevelIds(items: ItemDto[], ids: string[]): string[] {
   return ids.filter((id) => selected.has(id) && !nested.has(id));
 }
 
-/** Cajas (cm) de los items indicados, en el orden recibido. */
+export function movingIds(projection: ProjectionDto, ids: string[]): string[] {
+  return topLevelIds(
+    flattenItems(projection),
+    ids.filter((id) => !isCellContent(projection, id)),
+  );
+}
+
 export function alignBoxes(items: ItemDto[], ids: string[]): AlignBox[] {
   const byId = new Map(items.map((item) => [item.id, item]));
   return topLevelIds(items, ids).flatMap((id) => {
@@ -78,7 +69,6 @@ export function alignBoxes(items: ItemDto[], ids: string[]): AlignBox[] {
   });
 }
 
-/** Alinea por el borde/centro de la **caja envolvente** de la selección. */
 export function alignCommands(boxes: AlignBox[], mode: AlignMode): BatchableCommand[] {
   if (boxes.length < 2) return [];
   const minLeft = Math.min(...boxes.map((box) => box.left));
@@ -115,7 +105,6 @@ export function alignCommands(boxes: AlignBox[], mode: AlignMode): BatchableComm
   });
 }
 
-/** Reparte los centros uniformemente entre el primero y el último (≥3 items). */
 export function distributeCommands(boxes: AlignBox[], axis: 'x' | 'y'): BatchableCommand[] {
   if (boxes.length < 3) return [];
   const position = (box: AlignBox): number =>

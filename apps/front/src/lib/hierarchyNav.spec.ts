@@ -11,17 +11,10 @@ import {
   treeKeyboardTarget,
 } from './hierarchyNav';
 
-/** Navegación del panel de Jerarquía: aplanado, conjuntos y teclas del árbol. */
-
 function node(key: string, children: HierarchyNode[] = []): HierarchyNode {
   return { key, label: key, kind: 'textbox', target: { kind: 'item', id: key }, children };
 }
 
-/**
- * Encabezado; Cuerpo → [R1 → [A, B], T1 → [Celda 1,1 → [C]]]; Pie.
- * Sin colapsar los índices visibles son:
- * 0 Encabezado, 1 Cuerpo, 2 R1, 3 A, 4 B, 5 T1, 6 Celda 1,1, 7 C, 8 Pie.
- */
 function fullTree(): HierarchyNode[] {
   return [
     node('Encabezado'),
@@ -119,16 +112,16 @@ describe('isExpandedAt / parentIndexOf', () => {
   const rows = flattenVisible(fullTree(), new Set());
 
   it('deduce la expansión de la fila siguiente', () => {
-    expect(isExpandedAt(rows, 1)).toBe(true); // Cuerpo con hijos visibles
-    expect(isExpandedAt(rows, 3)).toBe(false); // A es una hoja
+    expect(isExpandedAt(rows, 1)).toBe(true);
+    expect(isExpandedAt(rows, 3)).toBe(false);
     const collapsed = flattenVisible(fullTree(), new Set(['Cuerpo']));
     expect(isExpandedAt(collapsed, 1)).toBe(false);
   });
 
   it('encuentra el padre por profundidad', () => {
-    expect(parentIndexOf(rows, 7)).toBe(6); // C → Celda 1,1
-    expect(parentIndexOf(rows, 3)).toBe(2); // A → R1
-    expect(parentIndexOf(rows, 1)).toBe(-1); // Cuerpo es de primer nivel
+    expect(parentIndexOf(rows, 7)).toBe(6);
+    expect(parentIndexOf(rows, 3)).toBe(2);
+    expect(parentIndexOf(rows, 1)).toBe(-1);
     expect(parentIndexOf(rows, 0)).toBe(-1);
   });
 });
@@ -150,11 +143,8 @@ describe('treeKeyboardTarget', () => {
 
   it('→ expande si está colapsado y baja a la primera hija si ya lo está', () => {
     const collapsed = flattenVisible(fullTree(), new Set(['R1']));
-    // Con R1 colapsado queda en el índice 2: → lo expande.
     expect(treeKeyboardTarget(collapsed, 2, 'ArrowRight')).toEqual({ type: 'expand', key: 'R1' });
-    // Expandido, R1 (índice 2) baja a su primera hija.
     expect(treeKeyboardTarget(rows, 2, 'ArrowRight')).toEqual({ type: 'focus', index: 3 });
-    // A es una hoja: no hay acción.
     expect(treeKeyboardTarget(rows, 3, 'ArrowRight')).toBeNull();
   });
 
@@ -162,7 +152,7 @@ describe('treeKeyboardTarget', () => {
     expect(treeKeyboardTarget(rows, 1, 'ArrowLeft')).toEqual({ type: 'collapse', key: 'Cuerpo' });
     expect(treeKeyboardTarget(rows, 7, 'ArrowLeft')).toEqual({ type: 'focus', index: 6 });
     const collapsed = flattenVisible(fullTree(), new Set(['Cuerpo']));
-    expect(treeKeyboardTarget(collapsed, 1, 'ArrowLeft')).toBeNull(); // primer nivel
+    expect(treeKeyboardTarget(collapsed, 1, 'ArrowLeft')).toBeNull();
   });
 
   it('Enter y Espacio seleccionan la fila enfocada', () => {

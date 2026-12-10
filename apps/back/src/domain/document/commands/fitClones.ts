@@ -3,17 +3,6 @@ import { readLength, writeLength } from '../geometry/geometry.js';
 import { fromCm, toCm } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
 
-/**
- * Tras pegar dentro de un rectángulo, los clones conservan el `Top`/`Left` que
- * tenían en su contenedor de origen y pueden quedar fuera: al moverlos, el
- * rectángulo crece hasta contenerlos. Aquí se desplaza el **grupo** de clones
- * (se mantiene su disposición relativa) lo mínimo para que entre en el
- * rectángulo; si es más grande que él, queda en su esquina (0,0).
- *
- * Sin `Width`/`Height` declarados en el rectángulo (los pone la celda) no hay
- * caja contra la que ajustar y no se toca nada. El inverso del pegado quita los
- * clones, así que cambiar su geometría no necesita deshacerse por separado.
- */
 export function fitClonesIntoRectangle(
   container: RdlcNode,
   scope: ScopeRef,
@@ -48,7 +37,6 @@ export function fitClonesIntoRectangle(
   }
 }
 
-/** Desplazamiento (cm) que mete `[start, start + size]` en `[0, limit]`. */
 function fitOffset(start: number, size: number, limit: number): number {
   const target = size > limit ? 0 : Math.min(Math.max(start, 0), limit - size);
   const offset = target - start;

@@ -60,13 +60,10 @@ describe('draftHistory', () => {
   it('una pausa larga, otro campo o un botón cortan la ráfaga', () => {
     let h = createHistory(snap(''));
     h = commit(h, snap('a'), { key: 'textarea', now: 0 });
-    // Pausa larga: paso nuevo.
     h = commit(h, snap('ab'), { key: 'textarea', now: COALESCE_MS + 1 });
     expect(h.past).toHaveLength(2);
-    // Otro campo: paso nuevo.
     h = commit(h, snap('abc'), { key: 'run:0', now: COALESCE_MS + 2 });
     expect(h.past).toHaveLength(3);
-    // Sin clave (un botón): siempre paso nuevo, aunque sea seguido.
     h = commit(h, snap('abcd'), { now: COALESCE_MS + 3 });
     h = commit(h, snap('abcde'), { now: COALESCE_MS + 4 });
     expect(h.past).toHaveLength(5);
@@ -87,7 +84,6 @@ describe('draftHistory', () => {
     let h = createHistory(snap('0'));
     for (let i = 1; i <= MAX_UNDO_STEPS + 50; i++) h = commit(h, snap(String(i)), { now: 0 });
     expect(h.past).toHaveLength(MAX_UNDO_STEPS);
-    // Deshacer MAX pasos llega al más antiguo que se conserva.
     for (let i = 0; i < MAX_UNDO_STEPS; i++) h = undo(h);
     expect(h.present.text).toBe('50');
     expect(undo(h)).toBe(h);
@@ -115,9 +111,7 @@ describe('mapCaret', () => {
   });
 
   it('un cambio en medio mantiene el cursor junto a él', () => {
-    // «abXYcd» con el cursor tras XY; al quitar XY queda entre b y c.
     expect(mapCaret('abXYcd', 'abcd', 4)).toBe(2);
-    // Cursor dentro del tramo cambiado: acaba al final del tramo nuevo.
     expect(mapCaret('abXYcd', 'abcd', 3)).toBe(2);
     expect(mapCaret('abcd', 'abXYcd', 2)).toBe(4);
   });

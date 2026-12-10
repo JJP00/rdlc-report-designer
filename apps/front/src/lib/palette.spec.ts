@@ -9,8 +9,6 @@ import {
   type PaletteCapabilities,
 } from './palette';
 
-/** Elementos de la paleta (Ctrl+K): nombre + contenido buscable. */
-
 function textbox(id: string, value: string, label?: string): TextboxDto {
   return {
     kind: 'textbox',
@@ -119,7 +117,6 @@ describe('paletteDisabledActions', () => {
     hasSavedTab: false,
     canCheckUpdates: false,
   };
-  /** Un informe abierto en su única pestaña, sin nada seleccionado. */
   const document: PaletteCapabilities = {
     ...none,
     hasDocument: true,
@@ -175,7 +172,6 @@ describe('paletteDisabledActions', () => {
     const selected = paletteDisabledActions({ ...document, hasSelection: true });
     expect(selected).not.toContain('copy');
     expect(selected).not.toContain('format:bold');
-    // Las listas son de los textbox.
     expect(selected).toContain('list:bulleted');
   });
 
@@ -210,7 +206,6 @@ describe('paletteDisabledActions', () => {
 describe('paletteFilter', () => {
   it('no devuelve ruido para una búsqueda sin coincidencia literal', () => {
     expect(paletteFilter('Textbox95', 'zzzz', ['Textbox95 · Textbox'])).toBe(0);
-    // Una subsecuencia («txb95») ya no basta.
     expect(paletteFilter('Textbox95', 'txb95')).toBe(0);
   });
 

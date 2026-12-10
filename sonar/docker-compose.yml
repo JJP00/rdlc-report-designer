@@ -1,0 +1,40 @@
+# SonarQube local (Community Build). Arranque:
+#   docker compose -f sonar/docker-compose.yml up -d
+name: rdlc-sonar
+
+services:
+  sonarqube:
+    image: sonarqube:community
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:9000:9000' # accesible solo desde este equipo
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar # solo para uso local
+    volumes:
+      - data:/opt/sonarqube/data
+      - logs:/opt/sonarqube/logs
+      - extensions:/opt/sonarqube/extensions
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sonar
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'sonar', '-d', 'sonar']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  data:
+  logs:
+  extensions:
+  pg:

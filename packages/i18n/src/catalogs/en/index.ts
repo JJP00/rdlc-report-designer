@@ -1,8 +1,3 @@
-/**
- * Catálogo **fuente** (EN): sus hojas `as const` definen el tipo de claves
- * (`MessageKey`). En fase 1 de i18n el orden del barrido es: toolbar → paneles
- * → diálogos → paleta/pie → diálogos nativos.
- */
 import { app } from './app.js';
 import { canvas } from './canvas.js';
 import { common } from './common.js';

@@ -6,13 +6,6 @@ import { NumberInput } from '@/components/ui/number-input';
 import { useDeferredColor } from '@/hooks/useDeferredColor';
 import { toPt } from '@/lib/style';
 
-/**
- * Bordes por lado (`Style/Border` + overrides `TopBorder`…) que la proyección
- * ya resuelve: aquí se edita el valor **efectivo** de cada lado. El color usa
- * commit diferido (arrastrar la paleta no lanza un comando por paso) y el
- * grosor confirma al salir del campo.
- */
-
 const SIDES = [
   { key: 'top', labelKey: 'common.top' },
   { key: 'left', labelKey: 'common.left' },
@@ -31,13 +24,7 @@ const BORDER_STYLES = [
 interface BorderFieldProps {
   border: BorderSides | undefined;
   onSetStyle: (patch: StylePatch) => void;
-  /** Vista previa en el lienzo al arrastrar el grosor (`null` = revertir). */
   onPreviewStyle?: (patch: StylePatch | null) => void;
-  /**
-   * Lados con valores distintos entre los items seleccionados (multiselección):
-   * se muestran como «—» y **se pueden editar igualmente** (la edición fija el
-   * valor para todos).
-   */
   mixedSides?: ReadonlySet<keyof BorderSides>;
 }
 
@@ -49,8 +36,6 @@ export function BorderField({
 }: BorderFieldProps): ReactNode {
   const t = useT();
 
-  // `@container`: cada lado se maqueta según el ancho del panel que lo contiene
-  // (el inspector es redimensionable), no según la ventana.
   return (
     <div className="@container grid gap-1.5">
       <Label className="text-[11px] text-muted-foreground">{t('toolbar.border.title')}</Label>
@@ -86,8 +71,6 @@ function BorderSideRow({
 }): ReactNode {
   const t = useT();
   const current: BorderSide = value ?? { style: 'None' };
-  // Con un lado mezclado no se bloquea nada: color y grosor también se editan
-  // (si el estilo representado es «Sin borde», editar color/grosor lo pone Sólido).
   const isNone = current.style === 'None' && !mixed;
   const { color, change } = useDeferredColor(current.color, '#000000', (next) =>
     onSetStyle({
@@ -102,7 +85,6 @@ function BorderSideRow({
   );
 
   const widthPt = current.width ? Math.round(toPt(current.width) * 100) / 100 : 1;
-  /** Parche del grosor: lo comparten el commit y la vista previa del arrastre. */
   const widthPatch = (pt: number): StylePatch => ({
     border: {
       [side]: {
@@ -114,8 +96,6 @@ function BorderSideRow({
   });
   const commitWidth = (pt: number): void => onSetStyle(widthPatch(pt));
 
-  // Ancho: nombre | estilo | color | grosor en una fila. Estrecho (< 17,5 rem,
-  // el inspector a su mínimo): el nombre encima, como los campos de Relleno.
   return (
     <div className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto_auto] items-center gap-1.5 @max-[17.5rem]:grid-cols-[minmax(0,1fr)_auto_auto] @max-[17.5rem]:gap-y-1">
       <span className="text-[11px] text-muted-foreground @max-[17.5rem]:col-span-3">

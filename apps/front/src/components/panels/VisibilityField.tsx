@@ -9,19 +9,9 @@ import { ExpressionEditor } from './ExpressionEditor';
 
 export interface VisibilityFieldProps {
   hidden?: boolean | string;
-  /** `null` = quitar la visibilidad declarada (queda visible). */
   onChange: (hidden: boolean | string | null) => void;
 }
 
-/**
- * Visibilidad del item (RDL `<Visibility><Hidden>`): visible, oculta o
- * expresión. La **predeterminada es visible** (no hay opción «predeterminada»):
- * elegir Visible quita la declaración (`Hidden` y el bloque si queda vacío).
- *
- * La expresión se edita inline con Monaco (autocompletado) y el botón `Σ` la
- * abre en un diálogo con Monaco **con números de línea**. Como en RB, no se
- * evalúa en diseño: el item se sigue viendo en el lienzo.
- */
 export function VisibilityField({ hidden, onChange }: VisibilityFieldProps): ReactNode {
   const t = useT();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -34,7 +24,7 @@ export function VisibilityField({ hidden, onChange }: VisibilityFieldProps): Rea
       return;
     }
     if (next === 'hidden') onChange(true);
-    else if (hidden !== undefined) onChange(null); // Visible: quita la declaración
+    else if (hidden !== undefined) onChange(null);
   };
 
   return (
@@ -68,7 +58,6 @@ export function VisibilityField({ hidden, onChange }: VisibilityFieldProps): Rea
           mode="expression"
           ariaLabel={t('panels.visibility.expressionTitle')}
           onCommit={(value) => {
-            // Sin cambios no se escribe nada (el commit del blur es incondicional).
             if (value.trim() !== '' && value !== hidden) onChange(value);
           }}
         />

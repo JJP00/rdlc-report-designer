@@ -4,15 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandService } from '../../src/application/services/CommandService.js';
 import { cleanupTempDirs, makeService, writeFixture } from './test-utils.js';
 
-/**
- * Journal de comandos (undo/redo) atado al documento vivo.
- *
- * Los inversos guardan **nodos** del documento en memoria: si la sesión recarga
- * el fichero (edición externa) esos nodos quedan desprendidos. Aplicarlos
- * entonces no hace nada visible (o peor: toca un árbol fantasma), así que el
- * journal debe descartarse al cambiar el documento.
- */
-
 afterEach(cleanupTempDirs);
 
 const INSERT = {
@@ -94,11 +85,9 @@ describe('F1 · journal de comandos', () => {
     expect(commands.execute(sessionId, INSERT).isRight()).toBe(true);
     expect(dirtyEvents().at(-1)).toEqual({ sessionId, dirty: true });
 
-    // Deshacer deja el XML byte a byte como estaba: no hay nada que guardar.
     expect(commands.undo(sessionId).isRight()).toBe(true);
     expect(dirtyEvents().at(-1)).toEqual({ sessionId, dirty: false });
 
-    // Rehacer vuelve a ensuciar.
     expect(commands.redo(sessionId).isRight()).toBe(true);
     expect(dirtyEvents().at(-1)).toEqual({ sessionId, dirty: true });
   });
@@ -117,7 +106,6 @@ describe('F1 · journal de comandos', () => {
   it('descarta el journal si el fichero se recarga: el undo no escribe valores viejos', async () => {
     const { commands, service, watcher, events, sessionId, path } = await openFixture();
 
-    // Edición guardada: el run 0 de Textbox25 pasa de '(' a 'MIO'.
     const edited = commands.execute(sessionId, {
       cmd: 'setText',
       id: 'Textbox25',
@@ -128,14 +116,11 @@ describe('F1 · journal de comandos', () => {
     expect(edited.isRight()).toBe(true);
     expect((await service.save(sessionId)).isRight()).toBe(true);
 
-    // Fuera, ese mismo run cambia a '[EXTERNO]' (y hay que recargar).
     const external = (await readFile(path, 'utf8')).replace(
       '<Value>MIO</Value>',
       '<Value>[EXTERNO]</Value>',
     );
     await writeFile(path, external, 'utf8');
-    // mtime futura: garantiza que el watcher no lo tome por el eco de nuestro
-    // guardado (el filtro compara mtime con la última escritura propia).
     const future = new Date(Date.now() + 5_000);
     await utimes(path, future, future);
 
@@ -146,8 +131,6 @@ describe('F1 · journal de comandos', () => {
       expect(after).toBeGreaterThan(before);
     });
 
-    // El undo ya no tiene nada que deshacer: sin journal no puede reescribir el
-    // documento vivo con el valor anterior de un árbol que ya no existe.
     expect(commands.undo(sessionId).isRight()).toBe(true);
 
     const target = service.getEditTarget(sessionId);
@@ -164,7 +147,6 @@ describe('F1 · journal de comandos', () => {
       expect(runValue).toBe('[EXTERNO]');
     }
 
-    // Nada mutado: el guardado reescribe los mismos bytes.
     const saved = await service.save(sessionId);
     expect(saved.isRight()).toBe(true);
     if (saved.isRight()) expect(saved.value.bytesIdentical).toBe(true);
@@ -179,8 +161,6 @@ describe('F1 · journal de comandos', () => {
     const commands = new CommandService(service);
     const sessionId = opened.value.sessionId;
 
-    // `Textbox4` vive en el PageHeader: quitar la banda, insertar una vacía y
-    // fijar su alto (estructural ⇒ reindexa con la banda nueva vacía).
     expect(
       commands
         .execute(sessionId, { cmd: 'setRegionPresent', region: 'pageHeader', present: false })
@@ -201,8 +181,6 @@ describe('F1 · journal de comandos', () => {
         .isRight(),
     ).toBe(true);
 
-    // Deshacer los tres: al restaurar la banda original el índice debe volver a
-    // conocer sus items (sin el rebuild, `setName` diría «no existe»).
     for (let step = 0; step < 3; step += 1) {
       expect(commands.undo(sessionId).isRight()).toBe(true);
     }

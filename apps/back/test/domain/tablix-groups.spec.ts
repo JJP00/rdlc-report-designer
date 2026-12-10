@@ -9,16 +9,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * F2.b · grupos de fila del Tablix: `setGroupExpression` (editar la expresión),
- * `addRowGroup` (envolver una fila en un grupo) y `deleteRowGroup` (quitar el
- * grupo sin perder filas ni cabecera). El undo es byte-exacto.
- *
- * Casos reales de BC: grupos **hoja** (`Tablix2` → `Details`, `Tablix7` →
- * `VATIdentifier_VatAmountLine`, `Tablix1` → `BTCBillNo1`) y grupos con hijos
- * (`LinesTable` → `LineNo`, `Tablix6` → `BTCVATClause_Code`).
- */
-
 const adapter = new TrueFormatXmlAdapter();
 const validator = new LibXml2SchemaValidatorAdapter(
   resolve(
@@ -76,7 +66,6 @@ function sortExpressions(member: RdlcNode | undefined): (string | undefined)[] {
   );
 }
 
-/** Número de hojas de la jerarquía (cada hoja es una fila/columna del body). */
 function leafCount(hierarchy: RdlcNode | undefined): number {
   const members = hierarchy?.child('TablixMembers');
   if (!members) return 0;
@@ -110,7 +99,6 @@ describe('F2.b · setGroupExpression', () => {
     if (!applied.isRight()) return;
 
     expect(groupExpression(memberByPath(hierarchy, [0]))).toBe('=Fields!BTCDocumentNo.Value');
-    // Sigue siendo el mismo grupo hoja: una sola hoja, sin hijos.
     expect(leafCount(hierarchy)).toBe(1);
     expect(memberByPath(hierarchy, [0])?.children('TablixMembers')).toHaveLength(0);
 
@@ -170,7 +158,6 @@ describe('F2.b · setGroupExpression', () => {
     expect(groupExpression(memberByPath(hierarchy, [0]))).toBe(
       '=Fields!VATPct_VatAmountLine.Value * 2',
     );
-    // La ordenación no espejaba la expresión: se queda como estaba.
     expect(sortExpressions(memberByPath(hierarchy, [0]))).toEqual([
       '=Fields!VATIdentifier_VatAmountLine.Value',
     ]);
@@ -208,7 +195,6 @@ describe('F2.b · setGroupExpression', () => {
     expect(empty.isLeft()).toBe(true);
     if (empty.isLeft()) expect(empty.value.reason).toBe('groupExpressionEmpty');
 
-    // Tablix7: la cabecera de columna 0 es un miembro estático (sin Group).
     const staticMember = applyCommand(ctx, {
       cmd: 'setGroupExpression',
       id: 'Tablix7',
@@ -262,14 +248,12 @@ describe('F2.b · addRowGroup', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // La jerarquía raíz mantiene sus 2 miembros; el primero es el grupo nuevo.
     const rootMembers = hierarchyOf(index.get('Tablix3'), 'row')?.child('TablixMembers');
     expect(rootMembers?.children('TablixMember')).toHaveLength(2);
     const group = memberByPath(hierarchyOf(index.get('Tablix3'), 'row'), [0]);
     expect(groupName(group)).toBe('BTCNo_BTCHeader');
     expect(groupExpression(group)).toBe('=Fields!BTCNo_BTCHeader.Value');
     expect(sortExpressions(group)).toEqual(['=Fields!BTCNo_BTCHeader.Value']);
-    // La fila envuelta pasa a ser la hoja del grupo: el body no cambia.
     expect(leafCount(hierarchyOf(index.get('Tablix3'), 'row'))).toBe(rowsBefore);
     expect(group?.child('TablixMembers')?.children('TablixMember')).toHaveLength(1);
     expect(
@@ -319,7 +303,6 @@ describe('F2.b · addRowGroup', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // Raíz: 1 miembro (el grupo nuevo) → su hoja es el grupo `Details` original.
     const outer = memberByPath(hierarchy, [0]);
     expect(groupName(outer)).toBe('CompanyName');
     expect(groupExpression(outer)).toBe('=Fields!CompanyName.Value');
@@ -369,7 +352,6 @@ describe('F2.b · deleteRowGroup', () => {
     const member = memberByPath(hierarchy, [0]);
     expect(member?.child('Group')).toBeUndefined();
     expect(leafCount(hierarchy)).toBe(1);
-    // Sigue siendo válido: un miembro estático hoja en su sitio.
     const problems = validator.validate(adapter.serialize(doc)).problems;
     expect(problems, problems.join(' | ')).toEqual([]);
 
@@ -381,7 +363,6 @@ describe('F2.b · deleteRowGroup', () => {
   it('eleva las filas de un grupo con hijos y quita el miembro (LinesTable · LineNo)', () => {
     const { xml, doc, index } = open('SalesCreditMemoESP.rdlc');
     const hierarchy = hierarchyOf(index.get('LinesTable'), 'row');
-    // 2 filas estáticas + 2 del grupo + 1 de total.
     expect(leafCount(hierarchy)).toBe(5);
     expect(hierarchy?.child('TablixMembers')?.children('TablixMember')).toHaveLength(4);
 
@@ -392,7 +373,6 @@ describe('F2.b · deleteRowGroup', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // El grupo desaparece y sus dos filas pasan al nivel raíz (sin línea fantasma).
     const rootMembers = hierarchyOf(index.get('LinesTable'), 'row')?.child('TablixMembers');
     expect(rootMembers?.children('TablixMember')).toHaveLength(5);
     expect(memberByPath(hierarchy, [2])?.child('Group')).toBeUndefined();
@@ -423,7 +403,6 @@ describe('F2.b · deleteRowGroup', () => {
     const member = memberByPath(hierarchy, [1]);
     expect(member?.child('Group')).toBeUndefined();
     expect(member?.child('SortExpressions')).toBeUndefined();
-    // La visibilidad del miembro se conserva (no pertenece al grupo).
     expect(member?.child('Visibility')?.child('Hidden')?.text()).toContain('BTCHasEffectsHeader');
     expect(leafCount(hierarchy)).toBe(3);
 
@@ -439,7 +418,6 @@ describe('F2.b · deleteRowGroup', () => {
     const { doc, index } = open('SalesCreditMemoESP.rdlc');
     const ctx = { root: doc.root, index };
 
-    // Columna estática de Tablix7 (tiene TablixHeader pero no Group).
     const staticMember = applyCommand(ctx, {
       cmd: 'deleteRowGroup',
       id: 'Tablix7',
@@ -495,7 +473,6 @@ describe('F2.b.2 · deleteRowGroup eleva las filas y protege la cabecera', () =>
     );
     expect(applied.isLeft()).toBe(true);
     if (applied.isLeft()) expect(applied.value.reason).toBe('groupHeaderHasContent');
-    // El documento queda intacto: se rechaza antes de tocar nada.
     expect(adapter.serialize(doc)).toBe(before);
   });
 
@@ -822,7 +799,6 @@ describe('F2.b.2 · setGroupPageBreaks', () => {
     expect(problems, problems.join(' | ')).toEqual([]);
     const afterAdd = adapter.serialize(doc);
 
-    // Omitido: no se toca el reset existente.
     const keepReset = applyCommand(ctx, {
       cmd: 'setGroupPageBreaks',
       id: 'Tablix2',
@@ -839,7 +815,6 @@ describe('F2.b.2 · setGroupPageBreaks', () => {
     expect(undoAll(ctx, keepReset.value).isRight()).toBe(true);
     expect(adapter.serialize(doc)).toBe(afterAdd);
 
-    // false: quita solo el ResetPageNumber y conserva el salto.
     const offReset = applyCommand(ctx, {
       cmd: 'setGroupPageBreaks',
       id: 'Tablix2',
@@ -903,7 +878,6 @@ describe('F2.b.2 · setGroupPageBreaks', () => {
     const pageBreaks = group()?.children('PageBreak') ?? [];
     expect(pageBreaks).toHaveLength(1);
     expect(pageBreaks[0]?.child('BreakLocation')?.text()).toBe('StartAndEnd');
-    // El ResetPageNumber del PageBreak fusionado no se pierde al reescribir.
     expect(pageBreaks[0]?.child('ResetPageNumber')?.text()).toBe('true');
     const problems = validator.validate(adapter.serialize(doc)).problems;
     expect(problems, problems.join(' | ')).toEqual([]);
@@ -1072,7 +1046,6 @@ describe('F2.b.2 · setMemberToggleItem', () => {
   it('conserva la Hidden y quita Visibility solo si se queda vacía', () => {
     const { xml, doc, index } = open('SalesCreditMemoESP.rdlc');
     const ctx = { root: doc.root, index };
-    // LinesTable fila 1: Visibility > Hidden declarado.
     const member = () => memberByPath(hierarchyOf(index.get('LinesTable'), 'row'), [0]);
     const hiddenBefore = member()?.child('Visibility')?.child('Hidden')?.text();
 
@@ -1123,8 +1096,6 @@ describe('F2.b.3 · addRowToGroup (extender un grupo con filas contiguas)', () =
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    // La fila 1 es ahora la primera hoja del grupo; el body no cambia.
-    // (El miembro raíz [1] desaparece: el grupo baja a la posición [1].)
     expect(
       memberByPath(hierarchy, [1])?.child('TablixMembers')?.children('TablixMember'),
     ).toHaveLength(3);
@@ -1187,7 +1158,6 @@ describe('F2.b.3 · addRowToGroup (extender un grupo con filas contiguas)', () =
     const { doc, index } = open('SalesCreditMemoESP.rdlc');
     const ctx = { root: doc.root, index };
 
-    // La fila 0 no toca el rango del grupo [2] (hojas 2-3).
     const nonContiguous = applyCommand(ctx, {
       cmd: 'addRowToGroup',
       id: 'LinesTable',
@@ -1197,7 +1167,6 @@ describe('F2.b.3 · addRowToGroup (extender un grupo con filas contiguas)', () =
     expect(nonContiguous.isLeft()).toBe(true);
     if (nonContiguous.isLeft()) expect(nonContiguous.value.reason).toBe('onlyContiguousRows');
 
-    // Ya está dentro del grupo.
     const inside = applyCommand(ctx, {
       cmd: 'addRowToGroup',
       id: 'LinesTable',
@@ -1207,7 +1176,6 @@ describe('F2.b.3 · addRowToGroup (extender un grupo con filas contiguas)', () =
     expect(inside.isLeft()).toBe(true);
     if (inside.isLeft()) expect(inside.value.reason).toBe('rowAlreadyInGroup');
 
-    // El destino es una fila estática (no un grupo).
     const notGroup = applyCommand(ctx, {
       cmd: 'addRowToGroup',
       id: 'LinesTable',
@@ -1217,7 +1185,6 @@ describe('F2.b.3 · addRowToGroup (extender un grupo con filas contiguas)', () =
     expect(notGroup.isLeft()).toBe(true);
     if (notGroup.isLeft()) expect(notGroup.value.reason).toBe('notAGroup');
 
-    // La fila ya es ese grupo hoja.
     const isThatGroup = applyCommand(ctx, {
       cmd: 'addRowToGroup',
       id: 'Tablix7',
@@ -1227,7 +1194,6 @@ describe('F2.b.3 · addRowToGroup (extender un grupo con filas contiguas)', () =
     expect(isThatGroup.isLeft()).toBe(true);
     if (isThatGroup.isLeft()) expect(isThatGroup.value.reason).toBe('rowIsThatGroup');
 
-    // Fuera de rango.
     const outOfRange = applyCommand(ctx, {
       cmd: 'addRowToGroup',
       id: 'LinesTable',
@@ -1297,9 +1263,6 @@ describe('G11 · setGroupName (renombrar grupo)', () => {
   });
 });
 
-/* ------------------------- XML de casos límite --------------------------- */
-
-/** Tablix mínimo con un grupo, cabecera (con o sin contenido) y un hijo. */
 function groupWithHeaderXml(headerContent: string): string {
   const content = headerContent
     ? `<Textbox Name="${headerContent}">
@@ -1356,7 +1319,6 @@ function groupWithHeaderXml(headerContent: string): string {
 </Report>`;
 }
 
-/** Salida legacy del diseñador: un `PageBreak` por opción (Start y End). */
 function pageBreakLegacyXml(): string {
   return PAGE_BREAK_NONE_XML.replace(
     `<PageBreak>
@@ -1417,7 +1379,6 @@ const PAGE_BREAK_NONE_XML = `<?xml version="1.0" encoding="utf-8"?>
   </ReportSections>
 </Report>`;
 
-/** Tablix mínimo con dos grupos de un único hijo (para validaciones). */
 const TWO_GROUPS_XML = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
   <ReportSections>

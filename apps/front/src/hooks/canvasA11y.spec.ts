@@ -9,7 +9,6 @@ import {
   selectionAnnouncement,
 } from './canvasA11y';
 
-/** El módulo es puro: los textos llegan por el traductor (aquí, ES). */
 const es = createTranslator('es').t;
 
 const textbox = (id: string, left: number, top: number): TextboxDto => ({
@@ -34,7 +33,6 @@ describe('formatCmEs', () => {
       ...textbox('Textbox1', 0, 0),
       left: { value: 1, unit: 'in' },
     };
-    // 1 in = 2,54 cm
     expect(selectionAnnouncement(inches, es)).toBe('Textbox1, x 2,54 cm, y 0,00 cm');
   });
 });

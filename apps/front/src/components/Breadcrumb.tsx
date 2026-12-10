@@ -13,14 +13,8 @@ export interface BreadcrumbProps {
   onSelectCell: (cell: SelectedCell) => void;
 }
 
-/** Misma altura con o sin selección (el lienzo no debe moverse). */
 export const BREADCRUMB_ROW_CLASS = 'flex min-h-7 shrink-0 items-center border-b bg-muted/40';
 
-/**
- * Ruta de contenedores del elemento seleccionado (`Informe › Cuerpo › Tablix2 ›
- * Celda 2,1 › Textbox4`). Cada tramo con destino es un botón: sube de nivel sin
- * tener que acertar con Esc o con el borde del contenedor.
- */
 export function Breadcrumb({
   projection,
   selectedId,
@@ -37,8 +31,6 @@ export function Breadcrumb({
     },
     t,
   );
-  // Fila siempre reservada: que aparezca al seleccionar desplazaría el lienzo 28 px
-  // y rompería el primer doble clic (N1).
   if (entries.length <= 1) return <div aria-hidden className={BREADCRUMB_ROW_CLASS} />;
 
   const pick = (target: HierarchyTarget): void => {
@@ -46,7 +38,6 @@ export function Breadcrumb({
     else onSelectCell({ id: target.id, row: target.row, col: target.col });
   };
 
-  /** Clave estable y única: un informe anidado puede repetir «Celda 1,1». */
   const entryKey = (entry: (typeof entries)[number]): string => {
     if (!entry.target) return `nav-${entry.label}`;
     return entry.target.kind === 'item'

@@ -1,18 +1,11 @@
 import type { ItemDto, ProjectionDto, TablixDto, TablixMemberDto } from '@rdlc-designer/contracts';
 import { flattenItems, toCm } from './projection';
 
-/**
- * Geometría y estructura del Tablix en el front (F2 parte 3): cajas de celda
- * (con `ColSpan`/`RowSpan`), hit-test de celdas y el árbol de miembros que
- * alimenta el panel de estructura (cada hoja es una fila/columna).
- */
-
 export interface TablixCellBox {
   row: number;
   col: number;
   rowSpan: number;
   colSpan: number;
-  /** Rect en cm relativo al origen del Tablix. */
   x: number;
   y: number;
   width: number;
@@ -20,16 +13,12 @@ export interface TablixCellBox {
   content: ItemDto | null;
 }
 
-/** Celda seleccionada en el lienzo (estado de UI, no del documento). */
 export interface SelectedCell {
   id: string;
-  /** Ancla del rango (donde se empezó). */
   row: number;
   col: number;
-  /** Foco del rango (Shift+click); sin él, es una sola celda. */
   endRow?: number;
   endCol?: number;
-  /** Celdas añadidas con Ctrl+click (fuera del rectángulo). */
   extra?: { row: number; col: number }[];
 }
 
@@ -40,14 +29,12 @@ export interface CellRange {
   col1: number;
 }
 
-/** Celda de un Tablix (id del Tablix + posición en la rejilla). */
 export interface CellRef {
   id: string;
   row: number;
   col: number;
 }
 
-/** Rectángulo normalizado de una selección de celdas. */
 export function cellRange(selection: SelectedCell): CellRange {
   return {
     row0: Math.min(selection.row, selection.endRow ?? selection.row),
@@ -57,11 +44,6 @@ export function cellRange(selection: SelectedCell): CellRange {
   };
 }
 
-/**
- * Rectángulo que cubre **todas** las celdas seleccionadas (las sueltas de
- * Ctrl+click incluidas), a diferencia de `cellRange`, que solo mira el
- * rectángulo ancla→foco.
- */
 export function selectionBounds(selection: SelectedCell): CellRange {
   const cells = selectionCells(selection);
   const rows = cells.map((cell) => cell.row);
@@ -82,7 +64,6 @@ export function rangeCols(range: CellRange): number {
   return range.col1 - range.col0 + 1;
 }
 
-/** true si la celda cae dentro del rango seleccionado (el rectángulo). */
 export function isCellInRange(
   cell: { row: number; col: number },
   selection: SelectedCell,
@@ -96,10 +77,6 @@ export function isCellInRange(
   );
 }
 
-/**
- * true si la celda forma parte de la selección: el rectángulo ancla→foco
- * **o** las añadidas con Ctrl+click (que pueden quedar fuera de él).
- */
 export function isCellSelected(
   cell: { row: number; col: number },
   selection: SelectedCell,
@@ -108,12 +85,6 @@ export function isCellSelected(
   return (selection.extra ?? []).some((entry) => entry.row === cell.row && entry.col === cell.col);
 }
 
-/**
- * Celda (del tablix seleccionado) que está en la cadena de celdas que
- * atraviesa un hit. Con tablixes anidados la cadena trae las celdas de fuera a
- * dentro, así que el click derecho dentro de la selección no la pierde aunque
- * el elemento más interno pertenezca a otra tabla.
- */
 export function hitSelectionCell(
   cells: CellRef[] | undefined,
   selection: SelectedCell | null,
@@ -122,7 +93,6 @@ export function hitSelectionCell(
   return cells.find((cell) => cell.id === selection.id && isCellSelected(cell, selection));
 }
 
-/** Todas las celdas seleccionadas: el rectángulo + las añadidas con Ctrl. */
 export function selectionCells(selection: SelectedCell): { row: number; col: number }[] {
   const range = cellRange(selection);
   const cells: { row: number; col: number }[] = [];
@@ -137,28 +107,19 @@ export function selectionCells(selection: SelectedCell): { row: number; col: num
   return cells;
 }
 
-/** Filas tocadas por la selección (únicas y ordenadas). */
 export function selectionRows(selection: SelectedCell): number[] {
   return [...new Set(selectionCells(selection).map((cell) => cell.row))].sort((a, b) => a - b);
 }
 
-/** Columnas tocadas por la selección (únicas y ordenadas). */
 export function selectionCols(selection: SelectedCell): number[] {
   return [...new Set(selectionCells(selection).map((cell) => cell.col))].sort((a, b) => a - b);
 }
 
-/** true si las celdas seleccionadas forman un rectángulo completo (fusión). */
 export function isRectangleSelection(selection: SelectedCell): boolean {
   const range = cellRange(selection);
   return selectionCells(selection).length === rangeRows(range) * rangeCols(range);
 }
 
-/**
- * Elegibilidad de fusión: las celdas seleccionadas forman un **tramo contiguo
- * de una misma fila**. Da igual cómo se seleccionaran: con Shift+click (rango)
- * o con Ctrl+click (sueltas); los bloques que tocan varias filas se rechazan
- * porque descartarían el contenido de las celdas de abajo.
- */
 export function canMergeSelection(selection: SelectedCell): boolean {
   const cells = selectionCells(selection);
   if (cells.length < 2) return false;
@@ -170,7 +131,6 @@ export function canMergeSelection(selection: SelectedCell): boolean {
   return cols.every((col, index) => index === 0 || col === cols[index - 1]! + 1);
 }
 
-/** Etiqueta de índices 0-based: `1–3` si son contiguos, `1, 3` si no. */
 export function formatIndexList(indexes: number[]): string {
   if (indexes.length === 0) return '';
   const numbers = indexes.map((index) => index + 1);
@@ -182,18 +142,11 @@ export interface TablixLayout {
   columns: number[];
   rows: number[];
   cells: TablixCellBox[];
-  /** Desplazamiento de la rejilla por las cabeceras (cm). */
   offset: { x: number; y: number };
-  /** Ancho/alto **totales** (cabeceras + rejilla). */
   width: number;
   height: number;
 }
 
-/**
- * Cajas de todas las celdas (cm, relativas al Tablix) y medidas **totales**.
- * Las cabeceras (`TablixHeader`/`TablixCorner`) van fuera del body y desplazan
- * la rejilla: las cajas de celda ya salen con ese desplazamiento sumado.
- */
 export function tablixLayout(tablix: TablixDto): TablixLayout {
   const columns = tablix.body.columns.map(toCm);
   const rows = tablix.body.rows.map((row) => toCm(row.height));
@@ -237,11 +190,9 @@ export function tablixLayout(tablix: TablixDto): TablixLayout {
   };
 }
 
-/** Hueco de una banda de cabecera (miembro con `TablixHeader`), ocupado o no. */
 export interface TablixHeaderSlotBox {
   axis: 'row' | 'column';
   path: number[];
-  /** Rect en cm relativo al origen del Tablix. */
   x: number;
   y: number;
   width: number;
@@ -249,7 +200,6 @@ export interface TablixHeaderSlotBox {
   content: ItemDto | null;
 }
 
-/** Hueco de la esquina (`TablixCorner`), ocupado o no. */
 export interface TablixCornerSlotBox {
   row: number;
   col: number;
@@ -265,12 +215,6 @@ export interface TablixHeaderSlots {
   corners: TablixCornerSlotBox[];
 }
 
-/**
- * Cajas de todas las celdas de cabecera y esquina (cm, relativas al Tablix),
- * incluidas las **vacías**: son los destinos de «Insertar» (G8). La geometría
- * sale del `members` de cada banda (`path`/`start`/`span`) y de las medidas de
- * las bandas, igual que en la proyección.
- */
 export function tablixHeaderSlots(tablix: TablixDto): TablixHeaderSlots {
   const headers = tablix.headers;
   if (!headers) return { headers: [], corners: [] };
@@ -336,7 +280,6 @@ export function tablixHeaderSlots(tablix: TablixDto): TablixHeaderSlots {
   return { headers: headerSlots, corners };
 }
 
-/** Celda que contiene el punto (cm, relativo al Tablix). */
 export function findCellAt(tablix: TablixDto, x: number, y: number): TablixCellBox | undefined {
   const layout = tablixLayout(tablix);
   return layout.cells.find(
@@ -344,17 +287,10 @@ export function findCellAt(tablix: TablixDto, x: number, y: number): TablixCellB
   );
 }
 
-/** Celda por su ancla (fila, columna) en la rejilla. */
 export function cellBoxAt(tablix: TablixDto, row: number, col: number): TablixCellBox | undefined {
   return tablixLayout(tablix).cells.find((cell) => cell.row === row && cell.col === col);
 }
 
-/**
- * Contenidos **únicos** de las celdas de un rango (columnas de rejilla). Con
- * celdas fusionadas el índice del array no coincide con la columna (los rellenos
- * no se proyectan), así que cada punto del rango se mapea por la caja del
- * layout: una columna cubierta devuelve el contenido de su ancla, sin duplicarlo.
- */
 export function selectedCellContents(tablix: TablixDto, selection: SelectedCell): ItemDto[] {
   const layout = tablixLayout(tablix);
   const contents: ItemDto[] = [];
@@ -374,13 +310,6 @@ export function selectedCellContents(tablix: TablixDto, selection: SelectedCell)
   return contents;
 }
 
-/**
- * Celdas a copiar de una selección, en **orden de lectura** (fila y luego
- * columna) y sin repetir las fusionadas: una celda combinada solo cuenta en la
- * primera posición seleccionada que la cubre. Las posiciones sin celda en el
- * layout se ignoran. El back calcula con ellas la caja de la selección, así que
- * los huecos de una selección no contigua se conservan al pegar.
- */
 export function selectionCopyCells(
   tablix: TablixDto,
   selection: SelectedCell,
@@ -404,12 +333,6 @@ export function selectionCopyCells(
   return cells;
 }
 
-/**
- * Selección de celdas equivalente a unos items seleccionados que son el
- * **contenido directo** de celdas del mismo Tablix: en el lienzo, pinchar una
- * celda con texto selecciona su Textbox, no la celda. `null` si alguno no es
- * contenido de celda o si son de Tablix distintos.
- */
 export function cellSelectionOfContents(
   projection: ProjectionDto,
   ids: readonly string[],
@@ -443,42 +366,29 @@ export function cellSelectionOfContents(
   };
 }
 
-/** Celda desde la que se pega: la esquina superior izquierda de la selección. */
 export function pasteAnchorCell(selection: SelectedCell): { row: number; col: number } {
   const bounds = selectionBounds(selection);
   return { row: bounds.row0, col: bounds.col0 };
 }
 
 export interface TablixTreeEntry {
-  /**
-   * `group` = miembro dinámico (con `expression`) o contenedor con hijos;
-   * `row` = hoja estática. Un **grupo hoja** (sin hijos) es las dos cosas: se
-   * clasifica por `expression` (lecciones del ida/vuelta con RB) y trae `index`
-   * porque **es** una fila/columna del body.
-   */
   kind: 'group' | 'row';
-  /** Profundidad en el árbol (indentación del panel). */
   depth: number;
   path: number[];
   expression?: string;
   total: 'none' | 'before' | 'after';
   hidden?: boolean | string;
-  /** Hojas (filas/columnas del body, 0-based), también en grupos hoja. */
   index?: number;
-  /** Rango de hojas que cubre la entrada (0-based, inclusive). */
   leafStart: number;
   leafEnd: number;
-  /** Miembro de la proyección del que sale la entrada (diálogo de propiedades). */
   member: TablixMemberDto;
 }
 
-/** Hojas (filas/columnas) que cubre un miembro del árbol. */
 function memberLeafCount(member: TablixMemberDto): number {
   if (member.children.length === 0) return 1;
   return member.children.reduce((total, child) => total + memberLeafCount(child), 0);
 }
 
-/** Árbol de la jerarquía aplanado para el panel (grupos + hojas con su índice). */
 export function tablixTree(members: TablixMemberDto[]): TablixTreeEntry[] {
   const entries: TablixTreeEntry[] = [];
   let leaf = 0;
@@ -512,10 +422,6 @@ export function tablixTree(members: TablixMemberDto[]): TablixTreeEntry[] {
   return entries;
 }
 
-/**
- * Árbol de filas/columnas aunque la proyección no traiga jerarquía (ficheros
- * antiguos): en ese caso cada fila/columna es una hoja suelta.
- */
 export function tablixRowsTree(tablix: TablixDto): TablixTreeEntry[] {
   const tree = tablixTree(tablix.rowHierarchy);
   if (tree.length > 0) return tree;
@@ -546,7 +452,6 @@ export function tablixColumnsTree(tablix: TablixDto): TablixTreeEntry[] {
   }));
 }
 
-/** Cadena de miembros que contiene la hoja (de fuera a dentro; incluye la hoja). */
 export function memberChain(
   tablix: TablixDto,
   axis: 'row' | 'column',
@@ -574,11 +479,6 @@ export function memberChain(
   return walk(members) ? chain : undefined;
 }
 
-/**
- * Grupo **contenedor** (con hijos) más interno que contiene la hoja: el que
- * define «dentro/fuera del grupo» en el menú contextual. `undefined` si la
- * fila no está dentro de un grupo.
- */
 export function containerGroupPath(
   tablix: TablixDto,
   axis: 'row' | 'column',
@@ -586,15 +486,10 @@ export function containerGroupPath(
 ): number[] | undefined {
   const chain = memberChain(tablix, axis, index);
   if (!chain) return undefined;
-  // Sin la propia hoja: un grupo hoja no «contiene» su fila, ES su fila.
   const group = [...chain.slice(0, -1)].reverse().find((member) => member.expression !== undefined);
   return group?.path;
 }
 
-/**
- * Grupo más interno que **posee** la hoja (incluye el propio grupo hoja): el
- * destino de «Propiedades del grupo» para esa fila.
- */
 export function memberForLeafGroup(
   tablix: TablixDto,
   axis: 'row' | 'column',
@@ -619,20 +514,13 @@ function sum(values: number[]): number {
   return values.reduce((acc, value) => acc + value, 0);
 }
 
-/**
- * Tablix **más interno** que contiene el item (a cualquier nivel: rectángulos
- * y celdas). Lo usa el panel de estructura al seleccionar contenido de una
- * celda o un elemento anidado.
- */
 export function findOwnerTablix(projection: ProjectionDto, id: string): TablixDto | undefined {
   const tablixes = flattenItems(projection).filter(
     (item): item is TablixDto => item.kind === 'tablix',
   );
-  // Si el propio id es un Tablix (p. ej. una celda seleccionada), manda él.
   const self = tablixes.find((tablix) => tablix.id === id);
   if (self) return self;
 
-  // Al revés: los Tablix anidados aparecen después que sus contenedores.
   for (let index = tablixes.length - 1; index >= 0; index -= 1) {
     const tablix = tablixes[index]!;
     for (const row of tablix.body.rows) {

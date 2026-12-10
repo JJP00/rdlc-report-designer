@@ -9,9 +9,6 @@ import {
 } from './expressionCatalog';
 import { variableEntries } from './variables';
 
-/** Autocompletado del editor de expresiones. */
-
-/** El módulo es puro: los textos llegan por el traductor (aquí, ES). */
 const es = createTranslator('es').t;
 
 const meta: ReportMetaDto = {

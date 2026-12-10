@@ -3,17 +3,9 @@ import { IPC_EVENTS } from '@rdlc-designer/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandService } from '../../src/application/services/CommandService.js';
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
-import { positionedCells, tablixColumns } from '../../src/domain/document/commands/tablixParts.js';
+import { positionedCells, tablixColumns } from '../../src/domain/document/tablix/tablixParts.js';
 import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { cleanupTempDirs, makeService, writeFixture } from './test-utils.js';
-
-/**
- * F1 — portapapeles de items (`copy` / `cut` / `paste`).
- *
- * El portapapeles vive en el backend y guarda un **clon desprendido** del
- * subárbol: pegar no depende del original, cada pegado renombra y el undo quita
- * el clon sin tocar el portapapeles.
- */
 
 afterEach(cleanupTempDirs);
 
@@ -24,7 +16,6 @@ async function openFixture(name = 'SalesInvoiceESP.rdlc'): Promise<{
   events: Awaited<ReturnType<typeof makeService>>['events'];
   sessionId: string;
   path: string;
-  /** Índice reconstruido (los comandos estructurales lo dejan desactualizado). */
   index: () => DocumentIndex;
 }> {
   const { service, watcher, events, tmp } = await makeService();
@@ -49,7 +40,6 @@ async function openFixture(name = 'SalesInvoiceESP.rdlc'): Promise<{
   };
 }
 
-/** Nombre del primer ancestro con `Name`. */
 function ancestorName(node: RdlcNode): string | undefined {
   let current = node.parent;
   while (current) {
@@ -76,10 +66,8 @@ describe('F1 · portapapeles (copy / cut / paste)', () => {
     expect(newId).not.toBe('Textbox23');
     expect(index().get(newId)).toBeDefined();
 
-    // El original sigue intacto en su sitio.
     expect(index().get('Textbox23')).toBeDefined();
 
-    // El undo del pegado quita el clon (y el portapapeles sigue lleno).
     expect(commands.undo(sessionId).isRight()).toBe(true);
     expect(index().get(newId)).toBeUndefined();
     expect(commands.paste(sessionId, { kind: 'body' }, 0).isRight()).toBe(true);
@@ -88,7 +76,6 @@ describe('F1 · portapapeles (copy / cut / paste)', () => {
   it('pegar en el cuerpo un item de celda materializa Width/Height (RB estira sin tamaño)', async () => {
     const { commands, service, sessionId, index } = await openFixture();
 
-    // Un textbox dentro de una celda no declara longitudes (las pone la celda).
     let cellTextbox: string | undefined;
     for (const name of index().names()) {
       const node = index().get(name);
@@ -114,7 +101,6 @@ describe('F1 · portapapeles (copy / cut / paste)', () => {
     expect(clone?.child('Width')?.text()).toBe('5cm');
     expect(clone?.child('Height')?.text()).toBe('1cm');
 
-    // El original sigue sin longitudes (dentro de su celda).
     expect(index().get(cellTextbox)?.child('Width')).toBeUndefined();
     expect(service.versionOf(sessionId)).toBeGreaterThan(0);
   });
@@ -153,7 +139,6 @@ describe('F1 · portapapeles (copy / cut / paste)', () => {
     expect(node).toBeDefined();
     if (node) expect(ancestorName(node)).toBe('Rectangle1');
 
-    // El índice del documento lo marca como anidado.
     expect(index().isNested(pastedId)).toBe(true);
     expect(service.versionOf(sessionId)).toBeGreaterThan(0);
   });
@@ -165,11 +150,9 @@ describe('F1 · portapapeles (copy / cut / paste)', () => {
     expect(cut.isRight()).toBe(true);
     expect(index().get('Textbox23')).toBeUndefined();
 
-    // El portapapeles tiene el item cortado: se puede pegar en otro sitio.
     const pasted = commands.paste(sessionId, { kind: 'body' }, 0);
     expect(pasted.isRight()).toBe(true);
 
-    // Deshacer el pegado y luego el corte.
     expect(commands.undo(sessionId).isRight()).toBe(true);
     expect(commands.undo(sessionId).isRight()).toBe(true);
     expect(index().get('Textbox23')).toBeDefined();
@@ -188,7 +171,6 @@ describe('F1 · portapapeles (copy / cut / paste)', () => {
     expect(new Set(ids).size).toBe(2);
     for (const id of ids) expect(index().get(id)).toBeDefined();
 
-    // Un solo undo quita los dos clones; los originales siguen intactos.
     expect(commands.undo(sessionId).isRight()).toBe(true);
     for (const id of ids) expect(index().get(id)).toBeUndefined();
     expect(index().get('Textbox23')).toBeDefined();
@@ -245,7 +227,6 @@ describe('F1 · portapapeles (copy / cut / paste)', () => {
   });
 });
 
-/** Primer report item de la celda de rejilla `(row, col)` del Tablix. */
 function cellItem(tablix: RdlcNode, row: number, col: number): RdlcNode | undefined {
   const rows = tablix.child('TablixBody')?.child('TablixRows')?.children('TablixRow') ?? [];
   const entry = positionedCells(rows[row]!, tablixColumns(tablix).length).find(
@@ -289,9 +270,7 @@ describe('portapapeles de celdas (copyCells / pasteCells)', () => {
       item?.attribute('Name'),
     );
     expect(after).not.toEqual(targetBefore);
-    // Clones con nombre nuevo: ni los originales ni los sustituidos.
     expect(after.some((name) => sourceNames.includes(name))).toBe(false);
-    // El original sigue en su sitio.
     expect(cellItem(tablix(), 0, 0)?.attribute('Name')).toBe(sourceNames[0]);
 
     expect(commands.undo(sessionId).isRight()).toBe(true);
@@ -311,7 +290,6 @@ describe('portapapeles de celdas (copyCells / pasteCells)', () => {
         .isRight(),
     ).toBe(true);
 
-    // La fila 2 de LinesTable tiene una celda fusionada que cubre las columnas 1-5.
     const pasted = commands.pasteCells(sessionId, 'LinesTable', 2, 2);
     expect(pasted.isRight()).toBe(true);
     if (pasted.isRight() && pasted.value.ok) {
@@ -329,7 +307,6 @@ describe('portapapeles de celdas (copyCells / pasteCells)', () => {
       expect(pasted.value.cells).toMatchObject({ done: 1, total: 2 });
     }
     const item = cellItem(index().get('LinesTable')!, 1, 0)!;
-    // Sin Top/Left/Width/Height: la celda lo dimensiona.
     expect(item.child('Width')).toBeUndefined();
   });
 

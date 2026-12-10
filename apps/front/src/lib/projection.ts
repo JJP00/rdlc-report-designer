@@ -1,7 +1,5 @@
 import type { ItemDto, Length, ProjectionDto, ScopeRef, TablixDto } from '@rdlc-designer/contracts';
 
-/** Utilidades de la proyección (read-model del lienzo). */
-
 export function toCm(length: Length): number {
   switch (length.unit) {
     case 'cm':
@@ -19,11 +17,6 @@ export function cm(value: number): Length {
   return { value: Math.round(value * 10000) / 10000, unit: 'cm' };
 }
 
-/**
- * Orden de pintado y de hit-test: por `ZIndex` (los items sin `ZIndex` cuentan
- * como 0) y, a igualdad, el orden del XML. Konva pinta en el orden del árbol, así
- * que el front debe reordenar (el XML no tiene por qué venir en orden de ZIndex).
- */
 export function sortByZIndex(items: ItemDto[]): ItemDto[] {
   return items
     .map((item, index) => ({ item, index }))
@@ -31,16 +24,10 @@ export function sortByZIndex(items: ItemDto[]): ItemDto[] {
     .map((entry) => entry.item);
 }
 
-/** Busca un item por id en todas las regiones (incluye anidados y celdas). */
 export function findItem(projection: ProjectionDto, id: string): ItemDto | undefined {
   return flattenItems(projection).find((item) => item.id === id);
 }
 
-/**
- * Items del **mismo contenedor** (región o rectángulo) que el item dado; es la
- * lista en la que manda el `ZIndex`. `undefined` si vive en una celda de Tablix
- * (contenido único: no hay orden que cambiar).
- */
 export function findSiblings(projection: ProjectionDto, id: string): ItemDto[] | undefined {
   const search = (items: ItemDto[]): ItemDto[] | undefined => {
     if (items.some((item) => item.id === id)) return items;
@@ -49,8 +36,6 @@ export function findSiblings(projection: ProjectionDto, id: string): ItemDto[] |
         const found = search(item.children);
         if (found) return found;
       }
-      // Las celdas de Tablix también contienen items (uno por celda): un
-      // rectángulo dentro de una celda sí tiene hermanos que ordenar.
       if (item.kind === 'tablix') {
         for (const row of item.body.rows) {
           for (const cell of row.cells) {
@@ -71,11 +56,6 @@ export function findSiblings(projection: ProjectionDto, id: string): ItemDto[] |
   );
 }
 
-/**
- * true si el scope es el propio item o un contenedor **dentro** de él: soltar
- * ahí no puede reparentar (sería un ciclo) y se trata como un movimiento
- * normal — nada de errores por arrastrar un rectángulo «sobre sí mismo».
- */
 export function scopeInsideItem(
   projection: ProjectionDto,
   scope: ScopeRef,
@@ -93,11 +73,6 @@ export function scopeInsideItem(
   return false;
 }
 
-/**
- * Scope en el que vive un item (banda, rectángulo o celda de Tablix).
- * `undefined` si no se encuentra o si es contenido de una cabecera/esquina de
- * Tablix (ahí no se reparenta).
- */
 export function findItemScope(projection: ProjectionDto, id: string): ScopeRef | undefined {
   const search = (items: ItemDto[], scope: ScopeRef): ScopeRef | undefined => {
     for (const item of items) {
@@ -109,8 +84,6 @@ export function findItemScope(projection: ProjectionDto, id: string): ScopeRef |
       if (item.kind === 'tablix') {
         for (let row = 0; row < item.body.rows.length; row += 1) {
           const entry = item.body.rows[row]!;
-          // La columna del scope es la de la **rejilla** (los `ColSpan`
-          // acumulados), no el índice en el array de celdas.
           let col = 0;
           for (const cell of entry.cells) {
             const content = cell?.content;
@@ -133,11 +106,6 @@ export function findItemScope(projection: ProjectionDto, id: string): ScopeRef |
   );
 }
 
-/**
- * Contenido de las cabeceras de un Tablix (bandas de columna/fila + esquina),
- * sin nulos. Viven **fuera de `body.rows`** pero son items normales: hay que
- * incluirlos en el recorrido para que se puedan seleccionar, editar y contar.
- */
 export function tablixHeaderItems(tablix: TablixDto): ItemDto[] {
   const headers = tablix.headers;
   if (!headers) return [];
@@ -152,11 +120,6 @@ export function tablixHeaderItems(tablix: TablixDto): ItemDto[] {
   return items;
 }
 
-/**
- * true si el item es el **contenido directo de una celda** de Tablix (o de una
- * cabecera/esquina): ahí manda la celda (su tamaño lo pone la fila/columna), así
- * que no se redimensiona con tiradores.
- */
 export function isCellContent(projection: ProjectionDto, id: string): boolean {
   for (const item of flattenItems(projection)) {
     if (item.kind !== 'tablix') continue;
@@ -170,11 +133,6 @@ export function isCellContent(projection: ProjectionDto, id: string): boolean {
   return false;
 }
 
-/**
- * Id del item **contenedor** del item dado (rectángulo o Tablix), si lo hay.
- * Sirve para «subir un nivel» con Esc: muy útil cuando los bordes de una tabla
- * anidada coinciden con los del contenedor y no se puede pinchar.
- */
 export function findParentItemId(projection: ProjectionDto, id: string): string | undefined {
   const search = (items: ItemDto[], parent: ItemDto | undefined): string | undefined => {
     for (const item of items) {
@@ -209,7 +167,6 @@ export function findParentItemId(projection: ProjectionDto, id: string): string 
   return undefined;
 }
 
-/** Busca un item por id dentro de una lista (anidados y celdas incluidos). */
 export function findItemInList(items: ItemDto[], id: string): ItemDto | undefined {
   for (const item of items) {
     if (item.id === id) return item;
@@ -235,10 +192,6 @@ export function findItemInList(items: ItemDto[], id: string): ItemDto | undefine
   return undefined;
 }
 
-/**
- * Todos los items de la proyección en orden de documento (regiones, hijos de
- * rectángulos y contenido de celdas de Tablix incluidos).
- */
 export function flattenItems(projection: ProjectionDto): ItemDto[] {
   const items: ItemDto[] = [];
 
@@ -263,10 +216,6 @@ export function flattenItems(projection: ProjectionDto): ItemDto[] {
   return items;
 }
 
-/**
- * Como `Array.map`, pero devuelve **la misma lista** si ningún elemento cambió
- * (conserva la identidad de los subárboles que no se tocaron).
- */
 function mapKeep<T>(list: T[], fn: (value: T) => T): T[] {
   let changed = false;
   const next = list.map((value) => {
@@ -277,14 +226,6 @@ function mapKeep<T>(list: T[], fn: (value: T) => T): T[] {
   return changed ? next : list;
 }
 
-/**
- * Devuelve una copia de la proyección con el item parcheado (inmutable).
- *
- * Solo se recrea la **ruta** hasta el item: todo lo demás conserva su identidad,
- * así el lienzo (`React.memo` en `ItemView`) re-renderiza únicamente el item
- * tocado y sus ancestros, no el documento entero. Si el id no existe devuelve la
- * misma proyección.
- */
 export function patchItem(
   projection: ProjectionDto,
   id: string,
@@ -376,7 +317,6 @@ export function formatKinds(byKind: Record<string, number>): string {
     .join(', ');
 }
 
-/** Todos los ids usados en la proyección (para proponer nombres libres). */
 export function collectIds(projection: ProjectionDto): Set<string> {
   return new Set(flattenItems(projection).map((item) => item.id));
 }

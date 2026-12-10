@@ -1,6 +1,3 @@
-// Smoke del paquete tal y como lo recibiría un usuario: `npm pack`, instalar el
-// tarball en un directorio limpio y hablar con su binario por stdio.
-//   pnpm --filter @jjp00/rdlc-designer-mcp build && pnpm --filter @jjp00/rdlc-designer-mcp smoke
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,7 +25,6 @@ try {
   );
   run('npm', ['install', '--no-audit', '--no-fund', '--silent', join(work, tarball)], consumer);
 
-  // El cliente MCP sale de la propia instalación (el SDK ya es dependencia del paquete).
   const sdk = join(consumer, 'node_modules/@modelcontextprotocol/sdk');
   const load = (file) => import(pathToFileURL(join(sdk, 'dist/esm', file)).href);
   const { Client } = await load('client/index.js');
@@ -64,7 +60,7 @@ try {
       },
     ],
   });
-  const saved = await call('rdlc_save', { sessionId: created.sessionId }); // valida contra el XSD empaquetado
+  const saved = await call('rdlc_save', { sessionId: created.sessionId });
   await client.close();
 
   const ok = tools === 16 && created.ok && applied.ok && saved.ok;

@@ -7,10 +7,6 @@ import { growContainerToFit } from './growContainer.js';
 
 export type SetSizeCommand = Extract<RdlcCommand, { cmd: 'setSize' }>;
 
-/**
- * Redimensiona; el dominio normaliza para que el item quepa en su región y,
- * si es hijo de un rectángulo con tamaño explícito, el contenedor crece.
- */
 export function applySetSize(
   ctx: CommandContext,
   command: SetSizeCommand,
@@ -18,8 +14,6 @@ export function applySetSize(
   const node = ctx.index.get(command.id);
   if (!node) return left(CommandRejectedError.of('itemMissing', { id: command.id }));
 
-  const previousWidth = readLength(node, 'Width') ?? { value: 0, unit: 'cm' };
-  const previousHeight = readLength(node, 'Height') ?? { value: 0, unit: 'cm' };
   const top = readLength(node, 'Top') ?? { value: 0, unit: 'cm' };
   const leftPosition = readLength(node, 'Left') ?? { value: 0, unit: 'cm' };
 
@@ -32,10 +26,6 @@ export function applySetSize(
   const growth = growContainerToFit(node);
 
   return right({
-    inverse: [
-      { cmd: 'setSize', id: command.id, width: previousWidth, height: previousHeight },
-      ...(growth ? [growth.inverse] : []),
-    ],
-    applied: [{ id: command.id, values: { width, height } }, ...(growth ? [growth.applied] : [])],
+    applied: [{ id: command.id, values: { width, height } }, ...(growth ? [growth] : [])],
   });
 }

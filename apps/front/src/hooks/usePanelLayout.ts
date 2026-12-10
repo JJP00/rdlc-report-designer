@@ -14,25 +14,17 @@ function readStoredLayout(): PanelLayout {
   try {
     return parsePanelLayout(localStorage.getItem(STORAGE_KEY));
   } catch {
-    // Almacenamiento bloqueado: tamaños iniciales.
     return INITIAL_PANEL_LAYOUT;
   }
 }
 
 export interface PanelLayoutApi {
   layout: PanelLayout;
-  /** Tamaño ya ajustado a sus límites (lo hace el asidero). */
   setSize: (key: PanelKey, px: number) => void;
-  /** Vuelve al tamaño inicial (doble clic en el asidero). */
   resetSize: (key: PanelKey) => void;
   setInspectorCollapsed: (collapsed: boolean) => void;
 }
 
-/**
- * Tamaño de los paneles y plegado de Propiedades, guardados en `localStorage`
- * (una preferencia de la app: la comparten las pestañas). El guardado va en un
- * efecto con espera: arrastrar un asidero no escribe en cada movimiento.
- */
 export function usePanelLayout(): PanelLayoutApi {
   const [layout, setLayout] = useState<PanelLayout>(readStoredLayout);
   const firstRef = useRef(true);
@@ -45,9 +37,7 @@ export function usePanelLayout(): PanelLayoutApi {
     const timer = window.setTimeout(() => {
       try {
         localStorage.setItem(STORAGE_KEY, serializePanelLayout(layout));
-      } catch {
-        // Sin persistencia: los tamaños duran la sesión.
-      }
+      } catch {}
     }, 250);
     return () => window.clearTimeout(timer);
   }, [layout]);

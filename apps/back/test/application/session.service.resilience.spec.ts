@@ -11,20 +11,8 @@ import type { FileStat, FileSystemPort } from '../../src/application/ports/out/F
 import { NodeFileSystemAdapter } from '../../src/infrastructure/fs/NodeFileSystemAdapter.js';
 import { cleanupTempDirs, makeService, writeFixture } from './test-utils.js';
 
-/**
- * Resiliencia del ciclo de vida del documento (docs/bugs/0002): el guardado
- * concurrente, el conflicto que se resuelve sobrescribiendo, los ficheros
- * externos corruptos/borrados y un watcher que no arranca.
- */
-
 afterEach(cleanupTempDirs);
 
-/**
- * Adaptador de ficheros instrumentado (BUG-54): deja los bytes en disco y
- * después mantiene la promesa pendiente un instante. Sin serialización por
- * sesión, el segundo guardado comprobaría la referencia en ese hueco y vería
- * un cambio externo que en realidad es la primera escritura a medias.
- */
 class SlowFileSystem implements FileSystemPort {
   readonly writeLog: string[] = [];
   latencyMs = 25;
@@ -50,7 +38,6 @@ class SlowFileSystem implements FileSystemPort {
   }
 }
 
-/** RDL 2010: misma forma que SSRS pero otra versión de esquema (no se abre). */
 const RDL_2010 = `<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/reportdefinition">
   <Body><ReportItems /><Height>2cm</Height></Body>
@@ -71,7 +58,6 @@ describe('Resiliencia · conflicto al guardar (BUG-52)', () => {
     target.value.index.get('Textbox25')?.child('Width')?.setText('5cm');
     service.touch(sessionId, { snapshotOut: false });
 
-    // Cambio externo que el watcher no llegó a ver (sin `trigger`).
     const external = (await readFile(path, 'utf8')).replace(
       '<Value>(</Value>',
       '<Value>[EXTERNO]</Value>',
@@ -81,15 +67,16 @@ describe('Resiliencia · conflicto al guardar (BUG-52)', () => {
     const first = await service.save(sessionId);
     expect(first.isLeft()).toBe(true);
     if (first.isLeft()) expect(first.value.code).toBe('E_CONFLICT');
-    // No se pisó el fichero externo.
     expect(await readFile(path, 'utf8')).toBe(external);
 
-    // «Guardar y sobrescribir»: el **mismo** cambio ya no se rechaza.
-    const second = await service.save(sessionId);
+    const retry = await service.save(sessionId);
+    expect(retry.isLeft()).toBe(true);
+    expect(await readFile(path, 'utf8')).toBe(external);
+
+    const second = await service.save(sessionId, { overwrite: true });
     expect(second.isRight()).toBe(true);
     expect(await readFile(path, 'utf8')).toContain('5cm');
 
-    // Un cambio externo **distinto** posterior vuelve a detectarse.
     const later = (await readFile(path, 'utf8')).replace(
       '<Value>(</Value>',
       '<Value>[OTRO]</Value>',
@@ -99,6 +86,30 @@ describe('Resiliencia · conflicto al guardar (BUG-52)', () => {
     const third = await service.save(sessionId);
     expect(third.isLeft()).toBe(true);
     if (third.isLeft()) expect(third.value.code).toBe('E_CONFLICT');
+  });
+});
+
+describe('Resiliencia · sobrescribir solo el cambio avisado', () => {
+  it('overwrite sin aviso previo o tras un cambio nuevo vuelve a avisar', async () => {
+    const { service, tmp } = await makeService();
+    const path = await writeFixture(tmp, 'PalletOutput.rdlc');
+    const opened = await service.open(path);
+    if (!opened.isRight()) throw new Error('no abrió');
+    const sessionId = opened.value.sessionId;
+    const original = await readFile(path, 'utf8');
+    const first = original.replace('<Value>(</Value>', '<Value>[UNO]</Value>');
+    const second = original.replace('<Value>(</Value>', '<Value>[SEGUNDO]</Value>');
+
+    await writeFile(path, first, 'utf8');
+    expect((await service.save(sessionId, { overwrite: true })).isLeft()).toBe(true);
+    expect(await readFile(path, 'utf8')).toBe(first);
+
+    await writeFile(path, second, 'utf8');
+    expect((await service.save(sessionId, { overwrite: true })).isLeft()).toBe(true);
+    expect(await readFile(path, 'utf8')).toBe(second);
+
+    expect((await service.save(sessionId, { overwrite: true })).isRight()).toBe(true);
+    expect(await readFile(path, 'utf8')).toBe(original);
   });
 });
 
@@ -124,10 +135,8 @@ describe('Resiliencia · cambio externo no recargable (BUG-53)', () => {
       filePath: path,
       reason: 'unreadable',
     });
-    // Sin ediciones locales no se habla de conflicto.
     expect(events.sent.some((e) => e.channel === IPC_EVENTS.conflictDetected)).toBe(false);
 
-    // El fichero se completa: recarga silenciosa, sin conflicto pegado.
     await writeFile(path, original);
     watcher.trigger(path);
     await vi.waitFor(() => {
@@ -199,7 +208,6 @@ describe('Resiliencia · operaciones por sesión (BUG-54)', () => {
 
     expect(first.isRight()).toBe(true);
     expect(second.isRight()).toBe(true);
-    // Las escrituras no se solapan: cada `start` tiene su `end` antes del siguiente.
     expect(fileSystem.writeLog).toEqual(['start', 'end', 'start', 'end']);
     expect(await readFile(path, 'utf8')).toContain('5cm');
   });
@@ -214,7 +222,6 @@ describe('Resiliencia · operaciones por sesión (BUG-54)', () => {
     expect(unknown.isLeft()).toBe(true);
     if (unknown.isLeft()) expect(unknown.value.code).toBe('E_NOT_FOUND');
 
-    // Tras cerrarla, la misma sesión ya no existe pero la del fichero sigue viva.
     await service.close(opened.value.sessionId, { force: true });
     const afterClose = await service.save(opened.value.sessionId);
     expect(afterClose.isLeft()).toBe(true);
@@ -244,12 +251,10 @@ describe('Resiliencia · fichero borrado/movido (BUG-55)', () => {
       missing: true,
     });
 
-    // Otro unlink sin transición real no repite el aviso.
     watcher.triggerUnlink(path);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(events.payloads(IPC_EVENTS.fileMissingChanged)).toHaveLength(1);
 
-    // El fichero vuelve: se limpia la marca (y se recarga como cambio externo).
     await writeFile(path, original);
     watcher.trigger(path);
     await vi.waitFor(() => {
@@ -320,15 +325,12 @@ describe('Resiliencia · saveAs con watcher que falla (BUG-56)', () => {
     expect(savedAs.value.path).toBe(copy);
     expect(savedAs.value.warningReason).toBe('watchUnsupported');
     expect(await readFile(copy, 'utf8')).toContain('7.77cm');
-    // El watcher viejo se soltó y el nuevo no llegó a crearse.
     expect(watcher.watchingPaths).toEqual([]);
 
-    // La sesión apunta al fichero nuevo, sigue siendo guardable…
     const again = await service.save(sessionId);
     expect(again.isRight()).toBe(true);
     if (again.isRight()) expect(again.value.path).toBe(copy);
 
-    // …y quedó limpia: cerrar no pide confirmación.
     const closed = await service.close(sessionId);
     expect(closed.isRight()).toBe(true);
     if (closed.isRight()) expect(closed.value.closed).toBe(true);

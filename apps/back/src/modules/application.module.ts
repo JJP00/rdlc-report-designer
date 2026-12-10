@@ -6,7 +6,6 @@ import { SessionService } from '../application/services/SessionService.js';
 import { UpdateService } from '../application/services/UpdateService.js';
 import { InfrastructureModule } from './infrastructure.module.js';
 
-/** Módulo de aplicación: casos de uso (dependen de los puertos de infraestructura). */
 @Module({
   imports: [InfrastructureModule],
   providers: [

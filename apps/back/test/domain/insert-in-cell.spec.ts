@@ -7,21 +7,11 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { corpusByName } from '../golden/fixtures.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * Insertar un item en una celda del body de un Tablix: manda la celda. Aunque
- * el llamante pida otra posición/tamaño (el Rectangle nace 5 × 1 cm en el
- * cuerpo), el item queda en el origen de la celda y con su caja (columnas y
- * filas que cubre, `ColSpan`/`RowSpan` incluidos): no se sale de ella.
- *
- * `SalesShipment · SalesLine` fila 2: la columna 1 es un `ColSpan` de 5 (cols. 1 a 5).
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 
 const cm = (value: number): Length => ({ value, unit: 'cm' });
 
-/** Tamaño por defecto del Rectangle en el cuerpo (el que NO cabe en la celda). */
 const RECTANGLE = {
   kind: 'rectangle' as const,
   top: cm(2),
@@ -72,7 +62,6 @@ describe('insertItem en una celda de Tablix', () => {
     const { doc, index } = open();
     const ctx = { root: doc.root, index };
 
-    // Celda (2, 6): un Textbox suelto. Se borra y se inserta un Rectangle.
     const before = findTablix(project(doc), 'SalesLine')!;
     const textbox = before.body.rows[2]!.cells[2]!.content!;
     expect(applyCommand(ctx, { cmd: 'deleteItem', id: textbox.id }).isRight()).toBe(true);
@@ -86,16 +75,13 @@ describe('insertItem en una celda de Tablix', () => {
     const rectangle = tablix.body.rows[2]!.cells[2]!.content!;
     expect(rectangle.kind).toBe('rectangle');
 
-    // La caja de la columna 6 y de la fila 2 salen de la rejilla.
     expect(rectangle.top.value).toBe(0);
     expect(rectangle.left.value).toBe(0);
     expect(rectangle.width.value).toBeCloseTo(tablix.body.columns[6]!.value, 4);
     expect(rectangle.height.value).toBeCloseTo(tablix.body.rows[2]!.height.value, 4);
 
-    // Lo que devuelve el comando (lo usa el front) es lo que se escribió.
     expect(applied.value.applied?.[0]?.values).toMatchObject({ kind: 'rectangle' });
 
-    // El undo quita el Rectangle sin dejar rastro.
     expect(undoAll(ctx, applied.value).isRight()).toBe(true);
     expect(findTablix(project(doc), 'SalesLine')!.body.rows[2]!.cells[2]!.content).toBeNull();
   });

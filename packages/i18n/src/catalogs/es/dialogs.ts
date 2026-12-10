@@ -1,9 +1,3 @@
-/**
- * Diálogos del documento y del workspace (ES).
- *
- * Valores **byte a byte** los del barrido (fase 1); los botones destructivos no
- * se recortan (guía de microcopy §6: texto protegido).
- */
 export const dialogs = {
   unsavedChanges: {
     title: 'Cambios sin guardar',
@@ -14,7 +8,6 @@ export const dialogs = {
   },
   conflict: {
     title: 'El fichero cambió en disco',
-    /** Continúa la frase tras la ruta (el nombre del fichero va aparte, en mono). */
     description:
       'se modificó por fuera (otra app o una sincronización) y tienes cambios sin guardar. Nada se ha perdido todavía: elige qué versión conservar.',
     saveAs: 'Guardar como…',

@@ -2,7 +2,7 @@ import type { ItemDto, StylePatch } from '@rdlc-designer/contracts';
 import { paletteRunner, type PaletteActionId } from '@/lib/palette';
 import { INITIAL_PANEL_LAYOUT, type PanelKey } from '@/lib/panelLayout';
 import { clampZoom } from '@/lib/zoom';
-import { deleteSelection, pasteIntoSelection, toggleTextFormat } from './editorCommands';
+import { pasteIntoSelection, toggleTextFormat } from './editorCommands';
 import type { PanelLayoutApi } from './usePanelLayout';
 import type { WorkspaceCore } from './useWorkspace';
 import type { ItemEditing } from './useItemEditing';
@@ -11,7 +11,6 @@ export interface PaletteActionsOptions {
   core: WorkspaceCore;
   items: ItemEditing;
   selectedItem: ItemDto | undefined;
-  /** Multiselección (Eliminar borra en lote, como Supr). */
   selectedIds: string[];
   structureTablix: ItemDto | undefined;
   zoom: number;
@@ -23,17 +22,12 @@ export interface PaletteActionsOptions {
   toggleTheme: () => void;
   toggleProblems: () => void;
   panels: PanelLayoutApi;
-  /** Fichero → Buscar actualizaciones… (sin servicio, no hace nada). */
   checkUpdates: () => void;
   setPropertiesOpen: (open: boolean) => void;
   setEditingTextId: (id: string) => void;
   setFiltersTablixId: (id: string) => void;
 }
 
-/**
- * Acciones de la paleta Ctrl+K cableadas con el núcleo y la edición: cada una
- * llama a lo mismo que su botón, su menú o su atajo.
- */
 export function usePaletteActions(
   options: PaletteActionsOptions,
 ): (action: PaletteActionId) => void {
@@ -65,23 +59,20 @@ export function usePaletteActions(
     prevTab: () => core.cycleTab(-1),
     moveTabLeft: () => core.moveActiveTab(-1),
     moveTabRight: () => core.moveActiveTab(1),
-    // Los mismos cierres que el menú de la pestaña, sobre la activa.
     closeTabs: (scope) => {
       if (core.activeSessionId) core.closeTabs(scope, core.activeSessionId);
     },
     reportProperties: () => options.setPropertiesOpen(true),
     zoomFitWidth,
     zoom100: zoomReset,
-    // El paso de los botones − / + de la barra.
     zoomStep: (direction) => options.setZoom(clampZoom(options.zoom + 0.1 * direction)),
     copy: items.copySelected,
     cut: items.cutSelected,
     paste: () => pasteIntoSelection(core, items),
     duplicate: items.duplicateSelected,
-    delete: () => deleteSelection(items, options.selectedIds),
+    delete: items.deleteSelected,
     zOrder: (where) => items.zOrder(where),
     selectParent: items.selectParent,
-    // Lo mismo que los botones B, I, U y Ctrl+B / Ctrl+I / Ctrl+U.
     toggleFormat: (format) => toggleTextFormat(items, format),
     setTextAlign: (textAlign) => setStyle({ textAlign }),
     setVerticalAlign: (verticalAlign) => setStyle({ verticalAlign }),

@@ -4,16 +4,9 @@ import { join } from 'node:path';
 import { IPC_CHANNELS, IPC_EVENTS } from '@rdlc-designer/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { IpcController } from '../../src/presentation/ipc/IpcController.js';
-import { LocaleRuntime } from '../../src/infrastructure/locale/LocaleRuntime.js';
+import { LocaleRuntime } from '../../src/application/services/LocaleRuntime.js';
 import { left, right } from '../../src/shared/either.js';
 import { UnknownSessionError } from '../../src/shared/domainError.js';
-
-/**
- * Apertura pedida **desde fuera** (2.ª instancia de la asociación de ficheros:
- * doble clic en el Explorador con la app ya abierta): la ruta se autoriza como
- * el fichero de arranque (BUG-50) y se entrega al renderer — en vivo por
- * `openRequested`, o encolada si aún no ha montado (viaja con `pendingOpen`).
- */
 
 const ipcHandlers = new Map<string, (...args: unknown[]) => unknown>();
 vi.mock('electron', () => ({
@@ -31,7 +24,6 @@ interface Sent {
   payload: unknown;
 }
 
-/** Registra un `IpcController` con dobles mínimos y una ventana que captura envíos. */
 function registerController(extraSessions: Record<string, unknown> = {}): {
   controller: IpcController;
   sent: Sent[];
@@ -47,7 +39,6 @@ function registerController(extraSessions: Record<string, unknown> = {}): {
     list: async () => [],
     add: async (path: string) => [path],
   } as unknown as ConstructorParameters<typeof IpcController>[3];
-  // Idioma fijo (`RDLC_LOCALE`) para que los títulos nativos sean estables.
   const locale = new LocaleRuntime(
     { read: async () => null, write: async () => undefined } as never,
     'en',

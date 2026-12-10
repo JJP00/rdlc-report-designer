@@ -14,10 +14,6 @@ const TAGS: Record<string, string> = {
   sizing: 'Sizing',
 };
 
-/**
- * Propiedades de un `<Image>`: origen (External/Embedded/Database), valor
- * (expresión de campo o URL), MIME y ajuste. `null` = quitar la propiedad.
- */
 export function applySetImageOptions(
   ctx: CommandContext,
   command: SetImageOptionsCommand,
@@ -35,28 +31,9 @@ export function applySetImageOptions(
     sizing: command.sizing,
   };
 
-  // El inverso SOLO toca los campos presentes en el parche.
-  const inverse: Record<string, string | null> = {};
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) continue;
-    inverse[key] = node.child(TAGS[key]!)?.text() ?? null;
-  }
-
   applyPatch(node, patch);
 
   return right({
-    inverse: [
-      {
-        cmd: 'setImageOptions',
-        id: command.id,
-        ...('source' in inverse && {
-          source: inverse.source as 'External' | 'Embedded' | 'Database' | null,
-        }),
-        ...('value' in inverse && { value: inverse.value ?? null }),
-        ...('mimeType' in inverse && { mimeType: inverse.mimeType ?? null }),
-        ...('sizing' in inverse && { sizing: inverse.sizing ?? null }),
-      },
-    ],
     applied: [{ id: command.id, values: { ...readImage(node) } }],
   });
 }
@@ -65,18 +42,11 @@ function applyPatch(node: RdlcNode, patch: Record<string, string | null | undefi
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
     const tag = TAGS[key]!;
-
-    if (value === null) {
-      node.child(tag)?.remove();
-      continue;
-    }
-
     const existing = node.child(tag);
-    if (existing) {
-      existing.setText(value);
-      continue;
-    }
-    insertCanonical(node, tag, node.createElement(tag, value));
+
+    if (value === null) existing?.remove();
+    else if (existing) existing.setText(value);
+    else insertCanonical(node, tag, node.createElement(tag, value));
   }
 }
 

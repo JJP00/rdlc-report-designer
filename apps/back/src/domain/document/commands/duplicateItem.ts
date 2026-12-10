@@ -9,7 +9,6 @@ import { hasGroupNamed } from './scopeNames.js';
 
 export type DuplicateItemCommand = Extract<RdlcCommand, { cmd: 'duplicateItem' }>;
 
-/** Clona el subárbol exacto (formato y estilos incluidos) justo después del original. */
 export function applyDuplicateItem(
   ctx: CommandContext,
   command: DuplicateItemCommand,
@@ -26,7 +25,6 @@ export function applyDuplicateItem(
     return left(CommandRejectedError.of('nameTaken', { name: command.name }));
   }
 
-  // Justo después del original, respetando el orden de los hermanos.
   const siblings = container.children();
   const position = siblings.findIndex((sibling) => sibling.equals(source));
   const index = position === -1 ? siblings.length : position + 1;
@@ -34,7 +32,6 @@ export function applyDuplicateItem(
   const { name, clone } = insertCloneAt(ctx, container, source, index, command.name);
 
   return right({
-    inverse: [{ cmd: 'removeNode', node: clone }],
     applied: [{ id: name, values: geometryOf(clone) }],
     createdId: name,
   });

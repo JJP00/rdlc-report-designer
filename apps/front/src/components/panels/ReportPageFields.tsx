@@ -7,7 +7,6 @@ import { Label } from '@/components/ui/label';
 import { NumberInput } from '@/components/ui/number-input';
 import { PAPER_PRESETS, type BandDraft, type MarginSide } from './pageDraft';
 
-/** Papel: tamaño (presets) y orientación. */
 export function PaperFields({
   uid,
   selectedPaper,
@@ -85,7 +84,6 @@ export function PaperFields({
   );
 }
 
-/** Ancho y alto de la página. */
 export function PageSizeFields({
   width,
   height,
@@ -106,7 +104,6 @@ export function PageSizeFields({
   );
 }
 
-/** Márgenes: arriba, abajo, izquierda y derecha. */
 export function MarginFields({
   margins,
   onChange,
@@ -148,7 +145,6 @@ export function MarginFields({
   );
 }
 
-/** Encabezado y pie de página: alto, impresión e inserción/borrado. */
 export function BandFields({
   uid,
   variant,
@@ -168,8 +164,6 @@ export function BandFields({
   return (
     <div className="flex flex-col gap-2">
       <Label className="text-xs text-muted-foreground">{t('report.page.headerFooter')}</Label>
-      {/* En el inspector (320 px) las tarjetas van en vertical: en dos
-            columnas la etiqueta larga saltaba de línea y descuadraba el campo. */}
       <div className={variant === 'panel' ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
         <RegionFields
           idPrefix={`${uid}-header`}
@@ -190,7 +184,6 @@ export function BandFields({
   );
 }
 
-/** Ancho de la sección y alto del cuerpo. */
 export function BodyFields({
   width,
   height,
@@ -219,7 +212,6 @@ export function BodyFields({
   );
 }
 
-/** Alto, impresión e inserción/borrado de una banda de página (encabezado o pie). */
 function RegionFields({
   idPrefix,
   title,
@@ -228,9 +220,7 @@ function RegionFields({
   onChange,
 }: {
   idPrefix: string;
-  /** Etiqueta de la banda («Encabezado»/«Pie»). */
   title: string;
-  /** Nombre de la banda para las frases («encabezado»/«pie»). */
   name: string;
   band: BandDraft;
   onChange: (patch: Partial<BandDraft>) => void;
@@ -297,7 +287,6 @@ function RegionFields({
   );
 }
 
-/** Checkbox con etiqueta (los flags de impresión de las bandas). */
 function CheckField({
   id,
   label,
@@ -334,7 +323,6 @@ function NumberField({
   label: string;
   value: number;
   onChange: (value: number) => void;
-  /** Eje del arrastre del `NumberInput` estándar. */
   axis?: 'x' | 'y';
   invert?: boolean;
 }): ReactNode {

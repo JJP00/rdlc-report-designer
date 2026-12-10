@@ -18,7 +18,6 @@ describe('roundZoom', () => {
 
 describe('fitWidthZoom', () => {
   it('reparte el ancho disponible entre el ancho del papel', () => {
-    // 794 px de A4 y 441 px disponibles → 0,555…
     expect(fitWidthZoom(441, 794)).toBe(0.555);
   });
 

@@ -28,11 +28,6 @@ import {
   tablixTree,
 } from './tablix';
 
-/**
- * F2 parte 3 · helpers del Tablix en el front: cajas de celda (con espacios),
- * hit-test de celda y árbol de miembros para el panel de estructura.
- */
-
 function textbox(id: string) {
   return {
     kind: 'textbox' as const,
@@ -113,15 +108,12 @@ describe('tablix · layout y celdas', () => {
   });
 
   it('mapea un rango de celdas por columna de rejilla (fusiones incluidas)', () => {
-    // Fila 0: A@0, B(c2)@1-2 (2 celdas para 3 columnas); fila 1: C, D, E.
     expect(selectedCellContents(TABLIX, { id: 'T', row: 0, col: 0 }).map((i) => i.id)).toEqual([
       'A',
     ]);
-    // La columna cubierta por B devuelve su ancla (no el array[2], que no existe).
     expect(selectedCellContents(TABLIX, { id: 'T', row: 0, col: 2 }).map((i) => i.id)).toEqual([
       'B',
     ]);
-    // Rango completo de la fila fusionada: B no se duplica.
     expect(
       selectedCellContents(TABLIX, {
         id: 'T',
@@ -131,7 +123,6 @@ describe('tablix · layout y celdas', () => {
         endCol: 2,
       }).map((i) => i.id),
     ).toEqual(['A', 'B']);
-    // Rango de dos filas (orden fila a fila).
     expect(
       selectedCellContents(TABLIX, {
         id: 'T',
@@ -182,7 +173,6 @@ describe('tablix · rango de celdas', () => {
     expect(selectionCols(selection)).toEqual([0, 1, 2]);
     expect(isRectangleSelection(selection)).toBe(false);
     expect(isRectangleSelection({ id: 'T', row: 0, col: 0, endRow: 1, endCol: 1 })).toBe(true);
-    // La celda suelta cuenta como seleccionada (el click derecho no la pierde).
     expect(isCellSelected({ row: 3, col: 2 }, selection)).toBe(true);
     expect(isCellSelected({ row: 3, col: 1 }, selection)).toBe(false);
     expect(formatIndexList([0, 1, 2])).toBe('1–3');
@@ -190,14 +180,9 @@ describe('tablix · rango de celdas', () => {
   });
 
   it('la fusión solo aplica a un tramo contiguo de una misma fila', () => {
-    // Una fila con celdas contiguas: se puede combinar (ColSpan).
     expect(canMergeSelection({ id: 'T', row: 1, col: 0, endRow: 1, endCol: 2 })).toBe(true);
-    // Varias filas: no (se descartaría el contenido de las celdas de abajo).
     expect(canMergeSelection({ id: 'T', row: 0, col: 0, endRow: 1, endCol: 1 })).toBe(false);
-    // Una sola celda: no.
     expect(canMergeSelection({ id: 'T', row: 0, col: 0 })).toBe(false);
-    // Sueltas de Ctrl+click en la misma fila y contiguas: también se combinan
-    // (llegan en `extra`, no en el rectángulo ancla→foco).
     expect(
       canMergeSelection({
         id: 'T',
@@ -209,9 +194,7 @@ describe('tablix · rango de celdas', () => {
         ],
       }),
     ).toBe(true);
-    // Con un hueco entre ellas: no.
     expect(canMergeSelection({ id: 'T', row: 0, col: 0, extra: [{ row: 0, col: 2 }] })).toBe(false);
-    // Si una suelta cae en otra fila: no.
     expect(canMergeSelection({ id: 'T', row: 0, col: 0, extra: [{ row: 1, col: 0 }] })).toBe(false);
   });
 
@@ -232,7 +215,6 @@ describe('tablix · rango de celdas', () => {
 
   it('la celda seleccionada se reconoce en la cadena de un hit anidado', () => {
     const selection = { id: 'LinesTable2', row: 0, col: 0, endRow: 0, endCol: 1 };
-    // Cadena de fuera a dentro: Tablix2 (contenedor) → LinesTable2 (seleccionada).
     const chain = [
       { id: 'Tablix2', row: 0, col: 0 },
       { id: 'LinesTable2', row: 0, col: 1 },
@@ -242,7 +224,6 @@ describe('tablix · rango de celdas', () => {
       row: 0,
       col: 1,
     });
-    // Celdas del mismo tablix pero fuera de la selección: no cuenta.
     expect(hitSelectionCell([{ id: 'LinesTable2', row: 1, col: 0 }], selection)).toBeUndefined();
     expect(hitSelectionCell(undefined, selection)).toBeUndefined();
     expect(hitSelectionCell(chain, null)).toBeUndefined();
@@ -294,7 +275,6 @@ describe('tablix · árbol de estructura', () => {
   });
 
   it('containerGroupPath devuelve el grupo contenedor sin contar la propia hoja', () => {
-    // En TABLIX, las hojas 1 y 2 están dentro del grupo [1]; 0 y 3 no.
     expect(containerGroupPath(TABLIX, 'row', 1)).toEqual([1]);
     expect(containerGroupPath(TABLIX, 'row', 2)).toEqual([1]);
     expect(containerGroupPath(TABLIX, 'row', 0)).toBeUndefined();
@@ -340,14 +320,12 @@ describe('tablix · tablix propietario', () => {
       },
     };
     expect(findOwnerTablix(projection, 'C')?.id).toBe('T');
-    // El propio Tablix se devuelve a sí mismo (celdas seleccionadas).
     expect(findOwnerTablix(projection, 'T')?.id).toBe('T');
     expect(findOwnerTablix(projection, 'NoExiste')).toBeUndefined();
   });
 });
 
 describe('tablix · copiar y pegar celdas', () => {
-  // Fila 0: A@0, B(c2)@1-2; fila 1: C@0, D@1, E@2.
   it('una celda suelta se copia tal cual', () => {
     expect(selectionCopyCells(TABLIX, { id: 'T', row: 1, col: 1 })).toEqual([{ row: 1, col: 1 }]);
   });
@@ -365,7 +343,6 @@ describe('tablix · copiar y pegar celdas', () => {
       { row: 0, col: 0 },
       { row: 0, col: 1 },
     ]);
-    // Seleccionando solo la columna cubierta, la posición pedida es esa.
     expect(selectionCopyCells(TABLIX, { id: 'T', row: 0, col: 2 })).toEqual([{ row: 0, col: 2 }]);
   });
 

@@ -31,26 +31,12 @@ import { toPt } from '@/lib/style';
 interface FormatToolbarProps {
   style: StyleDto | undefined;
   onSetStyle: (patch: StylePatch) => void;
-  /** Vista previa del tamaño de fuente al arrastrarlo (`null` = revertir). */
   onPreviewStyle?: (patch: StylePatch | null) => void;
-  /** Sin selección los controles de formato se muestran deshabilitados. */
   disabled?: boolean;
-  /** Insertar un item nuevo (click) o arrastrarlo al lienzo. */
   onInsert: (kind: NewItemSpec['kind']) => void;
-  /** Sin documento abierto no se puede insertar. */
   insertDisabled?: boolean;
 }
 
-/**
- * Barra de formato de texto (como la de Report Builder): fuente, tamaño,
- * negrita/cursiva/subrayado, color, resaltado, alineación/viñetas y los
- * **botones de insertar** (click o arrastrar al lienzo). En **una sola línea**
- * si cabe; al estrecharse reparte los controles en varias filas (nunca hace
- * scroll horizontal). Aplica al `<Style>` de **todos** los items seleccionados (en lote)
- * vía `setStyle`, igual que el panel de selección múltiple.
- * Las fuentes ofrecidas son las disponibles en **Business Central** (lista
- * oficial vía IPC).
- */
 export function FormatToolbar({
   style,
   onSetStyle,
@@ -62,14 +48,11 @@ export function FormatToolbar({
   const t = useT();
   const fonts = useAvailableFonts();
 
-  // La fuente del estilo actual siempre debe poder seleccionarse.
   const options =
     style?.fontFamily && !fonts.includes(style.fontFamily) ? [style.fontFamily, ...fonts] : fonts;
 
-  /** Tamaño en pt entero (pasos de 1, sin decimales). */
   const fontSizePt = style?.fontSize ? Math.round(toPt(style.fontSize)) : 10;
 
-  /** Botón de formato; `shortcut` (p. ej. Ctrl+B) va en el tooltip, no en el nombre. */
   const toggle = (
     active: boolean,
     patch: StylePatch,
@@ -241,7 +224,6 @@ export function FormatToolbar({
   );
 }
 
-/** Los cinco botones de insertar (click o arrastrar al lienzo). */
 function InsertGroup({
   disabled,
   onInsert,
@@ -292,7 +274,7 @@ function InsertGroup({
   );
 }
 
-/** Botón de la toolbox: click inserta y **arrastrar** suelta el item en el lienzo. */ function InsertButton({
+function InsertButton({
   kind,
   label,
   icon,

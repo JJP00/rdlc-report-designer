@@ -1,20 +1,12 @@
 import type { RdlcCommand, TablixMemberDto } from '@rdlc-designer/contracts';
 import type { VariableEntry } from './variables';
 
-/**
- * Borradores del diálogo «Propiedades del grupo» (F2.b.2): lo que se edita en
- * las pestañas General / Saltos de página / Ordenación / Visibilidad, y la
- * traducción a comandos (solo lo que cambió, un comando por sección).
- */
-
 export interface GroupExpressionDraft {
-  /** Identidad de UI (clave de React); no viaja a los comandos. */
   id: string;
   expression: string;
 }
 
 export interface GroupSortDraft {
-  /** Identidad de UI (clave de React); no viaja a los comandos. */
   id: string;
   expression: string;
   direction: 'Ascending' | 'Descending';
@@ -27,35 +19,28 @@ export interface GroupPageBreakDraft {
 }
 
 export interface GroupPropertiesDraft {
-  /** Nombre del grupo (`Group > @Name`); editable desde G11. */
   name: string;
   expressions: GroupExpressionDraft[];
   pageBreaks: GroupPageBreakDraft;
   sorting: GroupSortDraft[];
-  /** `null` = sin declaración (visible); `true`/expresión = oculto. */
   hidden: boolean | string | null;
-  /** `null` = sin `ToggleItem`. */
   toggleItem: string | null;
 }
 
-/** Expresión lista para RDL (`=…`); `null` si está vacía. */
 export function ensureExpression(value: string): string | null {
   const trimmed = value.trim();
   if (trimmed === '' || trimmed === '=') return null;
   return trimmed.startsWith('=') ? trimmed : `=${trimmed}`;
 }
 
-/** Fila nueva de expresión para el borrador (Group on / And on). */
 export function newExpressionDraft(expression: string): GroupExpressionDraft {
   return { id: crypto.randomUUID(), expression };
 }
 
-/** Fila nueva de ordenación para el borrador. */
 export function newSortDraft(): GroupSortDraft {
   return { id: crypto.randomUUID(), expression: '', direction: 'Ascending' };
 }
 
-/** Estado inicial del diálogo a partir del miembro proyectado. */
 export function groupPropertiesDraft(member: TablixMemberDto): GroupPropertiesDraft {
   return {
     name: member.name ?? '',
@@ -75,10 +60,6 @@ export function groupPropertiesDraft(member: TablixMemberDto): GroupPropertiesDr
   };
 }
 
-/**
- * Comandos para pasar del borrador inicial al editado: **solo las secciones que
- * cambiaron** (cada una es un paso de undo independiente).
- */
 export function groupPropertiesCommands(
   tablixId: string,
   axis: 'row' | 'column',
@@ -136,7 +117,6 @@ export function groupPropertiesCommands(
   return commands;
 }
 
-/** true si el borrador se puede aplicar (nombre, expresiones y ordenación). */
 export function isGroupPropertiesValid(draft: GroupPropertiesDraft): boolean {
   return (
     draft.name.trim() !== '' &&
@@ -146,7 +126,6 @@ export function isGroupPropertiesValid(draft: GroupPropertiesDraft): boolean {
   );
 }
 
-/** Variable del informe cuya expresión es exactamente esta (o `undefined`). */
 export function variableForExpression(
   entries: VariableEntry[],
   expression: string,

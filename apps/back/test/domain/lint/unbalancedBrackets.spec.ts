@@ -5,13 +5,7 @@ import {
   lintBracketsInExpression,
   lintUnbalancedBrackets,
 } from '../../../src/domain/lint/rules/unbalancedBrackets.js';
-import { reportRoot, textbox } from './support.js';
-
-/**
- * Regla `unbalancedBracket`: paréntesis, corchetes y llaves desemparejados
- * en expresiones VB y en el `<Code>` del informe. Las cadenas `"…"` (con
- * `""` escapada) y los comentarios `'` no cuentan.
- */
+import { bodySection, rawReport, reportRoot, textbox } from './support.js';
 
 describe('findUnbalancedBrackets', () => {
   it('no encuentra nada en una expresión equilibrada', () => {
@@ -37,8 +31,6 @@ describe('findUnbalancedBrackets', () => {
   });
 
   it('detecta el orden incorrecto de cierre', () => {
-    // `)` no cierra el `[` más reciente: es inesperado, y `(` queda abierto.
-    // Los hallazgos salen ordenados por índice.
     expect(findUnbalancedBrackets('=([)]')).toEqual([
       { kind: 'unclosed', char: '(', index: 1 },
       { kind: 'unexpected', char: ')', index: 3 },
@@ -46,9 +38,7 @@ describe('findUnbalancedBrackets', () => {
   });
 
   it('trata "" dentro de una cadena como comilla escapada', () => {
-    // La cadena es `di "hola" (` y se cierra con la última comilla.
     expect(findUnbalancedBrackets('="di ""hola"" (" & x')).toEqual([]);
-    // La cadena es `a"(b`; el `(x)` posterior está equilibrado.
     expect(findUnbalancedBrackets('="a""(b" & (x)')).toEqual([]);
   });
 
@@ -127,11 +117,21 @@ describe('findUnbalancedBracketsInCode', () => {
     expect(findUnbalancedBracketsInCode(code)).toEqual([]);
   });
 
-  it('una cadena que no cierra en su línea no traga el resto del código', () => {
-    const code = 'x = "abc\ny = (1';
+  it.each([
+    ['LF', '\n'],
+    ['CRLF', '\r\n'],
+    ['CR', '\r'],
+  ])('una cadena que no cierra en su línea (%s) no traga el resto del código', (_name, eol) => {
+    const code = `x = "abc${eol}y = (1`;
     expect(findUnbalancedBracketsInCode(code)).toEqual([
       { kind: 'unclosed', char: '"', index: 4 },
       { kind: 'unclosed', char: '(', index: code.indexOf('(1') },
+    ]);
+  });
+
+  it('una cadena sin cerrar con "" dentro se señala en su comilla de apertura', () => {
+    expect(findUnbalancedBracketsInCode('x = "a""b')).toEqual([
+      { kind: 'unclosed', char: '"', index: 4 },
     ]);
   });
 });
@@ -157,6 +157,25 @@ describe('lintUnbalancedBrackets', () => {
         params: { char: '(', index: 11 },
       },
     ]);
+  });
+
+  it('fuera de un item de informe el hallazgo no lleva itemId', () => {
+    const root = rawReport(
+      '<DataSets><DataSet Name="D"><Fields><Field Name="Calc"><Value>=(1</Value></Field></Fields></DataSet></DataSets>',
+    );
+    expect(lintUnbalancedBrackets(root)).toStrictEqual([
+      {
+        rule: 'unbalancedBracket',
+        severity: 'error',
+        location: 'Value',
+        params: { char: '(', index: 1 },
+      },
+    ]);
+  });
+
+  it('un informe sin bloque Code no produce hallazgos', () => {
+    const root = rawReport(bodySection(textbox('T1', '=1')));
+    expect(lintUnbalancedBrackets(root)).toEqual([]);
   });
 
   it('ignora el texto plano que no empieza por =', () => {

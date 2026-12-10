@@ -1,19 +1,10 @@
 import type { ErrorCode } from '@rdlc-designer/contracts';
 import type { ErrorReason } from './errorReasons.js';
 
-/**
- * Errores de dominio (patrón 3DChess): factorías `static create()` y ningún
- * `throw` cruzando capas. `code` es el código del contrato IPC; `reason` es el
- * motivo estable (i18n) y `params` los valores de su plantilla.
- *
- * El dominio **no compone prosa**: la traducción vive en los bordes (front,
- * main, MCP) con los catálogos `errors.<reason>`.
- */
 export interface DomainError {
   readonly code: ErrorCode;
   readonly reason: ErrorReason;
   readonly params?: Readonly<Record<string, string | number>>;
-  /** Datos adjuntos para la UI (p. ej. la lista de problemas del XSD). */
   readonly data?: unknown;
 }
 
@@ -47,11 +38,6 @@ export class InvalidXmlError implements DomainError {
   }
 }
 
-/**
- * RDL/RDLC con un esquema distinto del 2016/01 (2005, 2008, 2010…). El dominio
- * escribe en orden canónico 2016 y las secciones (`ReportSections`) no existen
- * antes: editarlo como si fuera 2016 lo corrompería, así que no se abre.
- */
 export class UnsupportedRdlSchemaError implements DomainError {
   readonly code = 'E_UNSUPPORTED_SCHEMA' as const;
   readonly reason:
@@ -75,7 +61,6 @@ export class UnsupportedRdlSchemaError implements DomainError {
   }
 }
 
-/** Operaciones del puerto de fichero (`reason` = `io<X>Failed`). */
 export type IoOperation = 'read' | 'write' | 'watch';
 
 const IO_REASONS: Record<
@@ -101,12 +86,6 @@ export class IoError implements DomainError {
   }
 }
 
-/**
- * El fichero cambió en disco (mtime/tamaño/contenido) desde la última
- * referencia de la sesión y el guardado se rechaza para no pisotear la edición
- * externa. El watcher también lo detecta, pero puede perder el evento
- * (debounce, unidad de red): Guardar comprueba el disco antes de escribir.
- */
 export class FileConflictError implements DomainError {
   readonly code = 'E_CONFLICT' as const;
   readonly reason = 'fileChangedOnDisk' as const;

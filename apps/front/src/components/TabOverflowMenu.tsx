@@ -17,7 +17,6 @@ export interface TabOverflowMenuProps {
   onActivate: (sessionId: string) => void;
 }
 
-/** Menú «Todas las pestañas»: sale cuando la tira desborda y deja saltar a cualquiera. */
 export function TabOverflowMenu({
   tabs,
   activeSessionId,

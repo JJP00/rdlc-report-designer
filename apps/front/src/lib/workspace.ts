@@ -12,18 +12,6 @@ import type {
 } from '@rdlc-designer/contracts';
 import type { SelectedCell } from './tablix';
 
-/**
- * Modelo puro del workspace de pestañas (fase MVP de pestañas, bloque A): una
- * pestaña por sesión del backend, con su proyección, `dirty`, conflicto,
- * estado y errores **independientes**. Los hooks (`useWorkspace`) son la
- * autoridad de React; aquí viven las transiciones puras para poder probarlas
- * sin DOM.
- *
- * Las actualizaciones son inmutables (Map nuevo en cada cambio) para que React
- * detecte el estado nuevo; el coste es despreciable con puñados de pestañas.
- */
-
-/** Estado de UI de una pestaña: selección, zoom y paneles sobreviven al cambio. */
 export interface TabUiState {
   selectedId: string | null;
   selectedIds: string[];
@@ -35,53 +23,31 @@ export interface TabUiState {
 
 export interface TabState {
   sessionId: string;
-  /** Ruta abierta (clave del anti-duplicados; `saveAs` la actualiza). */
   path: string;
   projection: ProjectionDto;
   dirty: boolean;
-  /** Ruta del fichero que cambió por fuera mientras había cambios locales. */
   conflict: string | null;
-  /** Ruta del fichero de la sesión que ya no existe en disco (null si existe). */
   fileMissing: string | null;
-  /** Línea de estado de ESA pestaña. */
   status: string;
   error: string | null;
-  /** Recargas externas de ESA pestaña. */
   reloads: number;
-  /**
-   * La sesión ya tiene algo en su portapapeles (copiar/cortar). El portapapeles
-   * del backend es **por sesión**: este flag decide si «Pegar» está disponible
-   * en ESA pestaña (bloque E).
-   */
   hasClipboard: boolean;
   ui: TabUiState;
 }
 
 export interface WorkspaceState {
   tabs: Map<string, TabState>;
-  /** Orden de las pestañas (izquierda → derecha). */
   order: string[];
   activeSessionId: string | null;
 }
 
 type T = Translator['t'];
 
-/**
- * Traductor por defecto de las transiciones puras: las pruebas las ejercen sin
- * React y afirman los textos ES del catálogo. La app pasa siempre el traductor
- * del idioma vigente.
- */
 const defaultT: T = createTranslator('es').t;
 
-/**
- * Estado del pie sin ninguna pestaña abierta (ES del catálogo; el pie real usa
- * `app.status.idle` con el idioma vigente). Exportada para las pruebas.
- */
 export const IDLE_STATUS = defaultT('app.status.idle');
-/** Recarga externa aplicada (evento `documentChanged` con `reason: 'external'`). */
 export const RELOADED_STATUS = defaultT('app.status.reloaded');
 
-/** Estado de UI por defecto de una pestaña nueva. */
 export function createTabUiState(): TabUiState {
   return {
     selectedId: null,
@@ -93,10 +59,6 @@ export function createTabUiState(): TabUiState {
   };
 }
 
-/**
- * UI de la pestaña activa cuando no hay ninguna: referencia **estable** (no se
- * re-crea en cada render) y nunca se muta, solo se lee.
- */
 export const EMPTY_TAB_UI: TabUiState = Object.freeze(createTabUiState());
 
 function sameStringList(a: readonly string[], b: readonly string[]): boolean {
@@ -115,7 +77,6 @@ function sameExtras(
   );
 }
 
-/** Igualdad por valor del estado de UI (evita updates que no cambian nada). */
 export function sameTabUi(a: TabUiState, b: TabUiState): boolean {
   if (a === b) return true;
   return (
@@ -141,11 +102,6 @@ function sameSelectedCell(a: SelectedCell | null, b: SelectedCell | null): boole
   );
 }
 
-/**
- * Aplica un parche al `ui` de UNA pestaña (selección, zoom, paneles). Si el
- * parche no cambia nada devuelve el estado tal cual: iterar sobre el store no
- * provoca renders y no puede realimentar un bucle `setState` ↔ store.
- */
 export function updateTabUi(
   state: WorkspaceState,
   sessionId: string,
@@ -158,14 +114,8 @@ export function updateTabUi(
   return updateTab(state, sessionId, { ui });
 }
 
-/**
- * Parche al `ui` de una pestaña: un objeto, o una función que lo deriva del
- * estado actual (para lecturas-modificación-escrituras —p. ej. alternar una
- * selección— que no deben perderse si hay más de un cambio en vuelo).
- */
 export type TabUiPatch = Partial<TabUiState> | ((ui: TabUiState) => Partial<TabUiState>);
 
-/** Resuelve un parche funcional contra el `ui` actual; un objeto pasa tal cual. */
 export function resolveTabUiPatch(ui: TabUiState, patch: TabUiPatch): Partial<TabUiState> {
   return typeof patch === 'function' ? patch(ui) : patch;
 }
@@ -210,32 +160,24 @@ export function createWorkspace(): WorkspaceState {
   return { tabs: new Map(), order: [], activeSessionId: null };
 }
 
-/** true en plataformas con rutas case-insensitive (Windows). */
 export function isCaseInsensitivePathPlatform(): boolean {
   if (typeof navigator === 'undefined' || typeof navigator.userAgent !== 'string') return true;
   const userAgent = navigator.userAgent;
   if (userAgent === '') return true;
-  // El entorno de tests (vitest/Node) no es un navegador real: se asume
-  // Windows, la plataforma objetivo de la app.
   if (/node\.js/i.test(userAgent)) return true;
   return /windows/i.test(userAgent);
 }
 
-/**
- * Normaliza una ruta para comparar (anti-duplicados): separadores unificados,
- * barras repetidas y barra final fuera; en Windows además sin distinguir
- * mayúsculas.
- */
 export function normalizePath(
   path: string,
   caseInsensitive = isCaseInsensitivePathPlatform(),
 ): string {
   const collapsed = path.replace(/\\/g, '/').replace(/\/{2,}/g, '/');
-  const trimmed = collapsed.length > 1 ? collapsed.replace(/\/+$/, '') : collapsed;
+  const trimmed =
+    collapsed.length > 1 && collapsed.endsWith('/') ? collapsed.slice(0, -1) : collapsed;
   return caseInsensitive ? trimmed.toLowerCase() : trimmed;
 }
 
-/** Pestaña abierta con esa ruta (comparación normalizada), si la hay. */
 export function findTabByPath(
   state: WorkspaceState,
   path: string,
@@ -248,11 +190,6 @@ export function findTabByPath(
   });
 }
 
-/**
- * Añade una pestaña y la activa. Anti-duplicados: si la ruta ya está abierta
- * se activa la existente (nunca se reabre); si la sesión ya está en el
- * workspace se actualiza y se activa.
- */
 export function openTab(state: WorkspaceState, tab: TabState): WorkspaceState {
   const existingSession = state.tabs.get(tab.sessionId);
   if (existingSession) {
@@ -282,11 +219,6 @@ export function activateTab(state: WorkspaceState, sessionId: string): Workspace
   return { tabs: state.tabs, order: state.order, activeSessionId: sessionId };
 }
 
-/**
- * Elimina la pestaña (idempotente: el `sessionClosed` puede llegar después de
- * que el front la quitara). Si era la activa, la nueva activa es la **vecina
- * de la derecha**; si no la hay, la de la izquierda.
- */
 export function removeTab(state: WorkspaceState, sessionId: string): WorkspaceState {
   const index = state.order.indexOf(sessionId);
   if (index < 0) return state;
@@ -314,15 +246,10 @@ export function updateTab(
   return { tabs, order: state.order, activeSessionId: state.activeSessionId };
 }
 
-/**
- * El usuario copió/cortó en esa sesión: su pestaña ya puede pegar. El
- * portapapeles del backend es por sesión, así que el flag vive en `TabState`.
- */
 export function markClipboard(state: WorkspaceState, sessionId: string): WorkspaceState {
   return updateTab(state, sessionId, { hasClipboard: true });
 }
 
-/** Aplica un parche a la proyección de una pestaña concreta. */
 export function patchTabProjection(
   state: WorkspaceState,
   sessionId: string,
@@ -333,7 +260,6 @@ export function patchTabProjection(
   return updateTab(state, sessionId, { projection: patch(tab.projection) });
 }
 
-/** Rota la pestaña activa (Ctrl+Tab / Ctrl+Shift+Tab) con vuelta circular. */
 export function cycleTab(state: WorkspaceState, direction: 1 | -1): WorkspaceState {
   if (state.activeSessionId === null || state.order.length === 0) return state;
   const index = state.order.indexOf(state.activeSessionId);
@@ -343,14 +269,8 @@ export function cycleTab(state: WorkspaceState, direction: 1 | -1): WorkspaceSta
   return nextId === undefined ? state : activateTab(state, nextId);
 }
 
-/** Qué pestañas cierra una orden del menú contextual de la tira. */
 export type CloseScope = 'self' | 'saved' | 'all' | 'others' | 'right';
 
-/**
- * Pestañas que cierra `scope` desde la pestaña `anchorId` (en orden de la
- * tira): ella misma, las que no tienen cambios, todas, todas menos ella o las
- * de su derecha. Una ancla inexistente no cierra nada (salvo `all`/`saved`).
- */
 export function closeTargets(state: WorkspaceState, scope: CloseScope, anchorId: string): string[] {
   const index = state.order.indexOf(anchorId);
   switch (scope) {
@@ -367,12 +287,6 @@ export function closeTargets(state: WorkspaceState, scope: CloseScope, anchorId:
   }
 }
 
-/**
- * Mueve una pestaña a la posición `toIndex` de la tira (reordenar por arrastre
- * o con Ctrl+Shift+RePág/AvPág). El índice se acota al rango; no cambia la
- * pestaña activa ni toca ninguna sesión. Sin efecto (mismo estado) si la
- * pestaña no existe o ya está en esa posición.
- */
 export function moveTab(state: WorkspaceState, sessionId: string, toIndex: number): WorkspaceState {
   const from = state.order.indexOf(sessionId);
   if (from < 0) return state;
@@ -384,12 +298,6 @@ export function moveTab(state: WorkspaceState, sessionId: string, toIndex: numbe
   return { ...state, order };
 }
 
-/**
- * Re-adopta las sesiones vivas del backend tras recargar la interfaz: todas
- * como pestañas en orden de apertura, activa la última (BUG-51). Propaga
- * `missing` a `fileMissing` y, si se da `restoreUi`, recupera el estado de UI
- * guardado de cada sesión (selección, zoom, paneles).
- */
 export function adoptSessions(
   state: WorkspaceState,
   sessions: readonly ListedSession[],
@@ -423,13 +331,6 @@ export function adoptSessions(
   };
 }
 
-/* ------------------------- eventos (backend → front) ---------------------- */
-
-/**
- * `documentChanged` de UNA pestaña: la proyección solo avanza (un snapshot
- * viejo no pisa uno nuevo); las recargas externas cuentan y además resuelven el
- * conflicto pendiente (BUG-53).
- */
 export function applyDocumentChanged(
   state: WorkspaceState,
   event: DocumentChangedEvent,
@@ -447,20 +348,16 @@ export function applyDocumentChanged(
       conflict: null,
       reloads: tab.reloads + 1,
       status: t('app.status.reloaded'),
-      // La recarga externa descarta el documento anterior: su portapapeles
-      // (nodos del árbol viejo) también se va en el backend.
       hasClipboard: false,
     });
   }
   return next;
 }
 
-/** Mensaje de guardado: deja de ser cierto en cuanto el documento vuelve a editarse. */
 export function isSavedStatus(status: string, t: T = defaultT): boolean {
   return status.startsWith(t('app.status.savedPrefix'));
 }
 
-/** Pie vacío: el estado «neutro» de una pestaña cuando caduca un mensaje de acción. */
 export const EMPTY_STATUS = '';
 
 export function applyDirtyChanged(
@@ -469,14 +366,12 @@ export function applyDirtyChanged(
   t: T = defaultT,
 ): WorkspaceState {
   const tab = state.tabs.get(event.sessionId);
-  // Al editar, «Guardado…» miente (el título ya lleva `*`): se limpia.
   if (tab && event.dirty && isSavedStatus(tab.status, t)) {
     return updateTab(state, event.sessionId, { dirty: true, status: EMPTY_STATUS });
   }
   return updateTab(state, event.sessionId, { dirty: event.dirty });
 }
 
-/** Caducidad de un mensaje de acción: solo si el pie sigue mostrando ese mismo mensaje. */
 export function expireStatus(
   state: WorkspaceState,
   sessionId: string,
@@ -497,7 +392,6 @@ export function applyConflictDetected(
   });
 }
 
-/** Guardado consumado en el backend: limpia el conflicto (robustez). */
 export function applySavedEvent(state: WorkspaceState, event: SavedEvent): WorkspaceState {
   return updateTab(state, event.sessionId, {
     path: event.path,

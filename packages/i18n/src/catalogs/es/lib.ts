@@ -1,9 +1,3 @@
-/**
- * Utilidades de front con texto visible (ES).
- *
- * Los valores deben ser **byte a byte** los que la app mostraba con los textos
- * hardcodeados (fase 1 de `docs/features/0005-i18n.md`).
- */
 export const lib = {
   app: {
     skipToCanvas: 'Saltar al lienzo',
@@ -22,7 +16,6 @@ export const lib = {
     hint: 'Abre esta página en Electron/Chromium para medir el coste real del lienzo.',
   },
   command: {
-    // Defaults en inglés de la primitiva shadcn; la paleta pasa las suyas.
     dialogTitle: 'Command Palette',
     dialogDescription: 'Search for a command to run...',
   },
@@ -30,7 +23,6 @@ export const lib = {
     resizeAria: 'Redimensionar el diálogo',
     resizeTitle: 'Arrastra para redimensionar (doble clic: tamaño original)',
   },
-  /** Asidero del borde de un panel de la ventana. */
   panel: {
     resizeTitle: 'Arrastra para cambiar el tamaño (doble clic: tamaño original)',
     hierarchyAria: 'Ancho de Jerarquía',

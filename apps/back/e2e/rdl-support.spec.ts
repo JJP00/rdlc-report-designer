@@ -11,17 +11,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appEnv } from './launch.js';
 
-/**
- * Soporte `.rdl`: los RDL 2016 comparten el esquema 2016/01 con los RDLC
- * (misma edición y round-trip byte a byte) y los RDL anteriores se rechazan
- * al abrir con un motivo accionable.
- */
-
 const here = fileURLToPath(new URL('.', import.meta.url));
 const mainEntry = join(here, '..', 'out', 'main', 'main.js');
 const fixture = join(here, '..', '..', '..', 'fixtures', 'corpus', 'PalletOutput.rdlc');
 
-/** Cierra la app descartando cualquier guarda (como los demás specs). */
 async function closeApp(app: ElectronApplication, page: Page): Promise<void> {
   if (!app) return;
   const closing = app.close().catch(() => undefined);

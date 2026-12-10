@@ -15,11 +15,8 @@ describe('panelLayout · límites', () => {
   });
 
   it('no crece más que el sitio que le queda al lienzo', () => {
-    // 320 + 50 de hueco: como mucho 370, aunque el máximo del panel sea mayor.
     expect(clampPanelSize('inspector', 600, 320, 50)).toBe(370);
-    // Encoger siempre se puede (hasta el mínimo), quede el hueco que quede.
     expect(clampPanelSize('inspector', 290, 320, 0)).toBe(290);
-    // Sin hueco y por debajo del mínimo (ventana estrecha): el mínimo manda.
     expect(clampPanelSize('hierarchy', 150, 200, 0)).toBe(PANEL_LIMITS.hierarchy.min);
   });
 });

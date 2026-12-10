@@ -1,14 +1,3 @@
-/**
- * Shell de la aplicación: banners, pestañas, pie de estado del documento,
- * mensajes de estado de apertura/guardado/cierre y avisos de workspace
- * (barrido i18n: módulo «shell»).
- *
- * `status.copied`/`status.copiedMany` (y las parejas de cortar/pegar) son dos
- * mensajes: el singular interpola el **nombre** del elemento y el plural el
- * **conteo**, así que un único plural CLDR no puede cubrir ambos sin imprimir
- * un parámetro que no toca (el auditor de paridad exige que todo parámetro de
- * texto aparezca en la rama `other`).
- */
 export const app = {
   fatal: {
     title: 'The interface crashed',
@@ -83,7 +72,6 @@ export const app = {
   fileDrop: {
     invalid: 'Only .rdlc or .rdl files can be opened',
   },
-  /** Último recurso de `apiErrorMessage` cuando el motivo no tiene traducción. */
   error: {
     open: 'could not open',
     create: 'could not create the report',

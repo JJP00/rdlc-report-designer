@@ -4,12 +4,6 @@ import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueF
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * F2 parte 3: la proyección ya no devuelve jerarquías vacías — los grupos
- * (expresión, hijos, path) y los totales (inferidos: una fila con agregados
- * pegada a un grupo) viajan al front para el panel de estructura.
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 
@@ -77,7 +71,6 @@ describe('proyección · jerarquías del Tablix', () => {
     expect(group.children[0]?.path).toEqual([2, 0]);
     expect(group.children[1]?.path).toEqual([2, 1]);
     expect(group.total).toBe('none');
-    // La ordenación viaja con el miembro (sin dirección = ascendente).
     expect(group.sortExpressions).toEqual([{ value: '=Fields!LineNo_Line.Value' }]);
   });
 
@@ -89,11 +82,9 @@ describe('proyección · jerarquías del Tablix', () => {
 
   it('infiere la fila de total: agregados pegados al grupo (`after`)', () => {
     const tablix = tablixByName(project('SalesCreditMemoESP.rdlc'), 'LinesTable');
-    // La última fila de LinesTable son los `=Sum(...)`: total después del grupo.
     const total = tablix!.rowHierarchy[3]!;
     expect(total.expression).toBeUndefined();
     expect(total.total).toBe('after');
-    // Las cabeceras (sin agregados) no se marcan.
     expect(tablix!.rowHierarchy[0]!.total).toBe('none');
     expect(tablix!.rowHierarchy[1]!.total).toBe('none');
   });
@@ -104,9 +95,6 @@ describe('proyección · jerarquías del Tablix', () => {
   });
 
   it('proyecta grupos hoja (sin hijos) con su expresión: son filas que se repiten', () => {
-    // Tablix2 (`Details`) y Tablix7 (`VATIdentifier_VatAmountLine`): el grupo
-    // ES la fila de detalle; el front lo clasifica por `expression`, no por
-    // tener hijos.
     const details = tablixByName(project('SalesCreditMemoESP.rdlc'), 'Tablix2');
     expect(details!.rowHierarchy).toHaveLength(1);
     expect(details!.rowHierarchy[0]!.expression).toBe('=Fields!DocumentNo.Value');
@@ -219,7 +207,6 @@ const MEMBER_OPTIONS_XML = `<?xml version="1.0" encoding="utf-8"?>
   </ReportSections>
 </Report>`;
 
-/** Grupo con `StartAndEnd` (RB), otro `PageBreak` legacy con reset y `PageName`. */
 function pageBreakProjectionXml(): string {
   return MEMBER_OPTIONS_XML.replace(
     `<PageBreak>

@@ -4,13 +4,6 @@ import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueF
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * Cabeceras del Tablix (`TablixMember > TablixHeader`) y esquina
- * (`TablixCorner`): se proyectan **fuera de la rejilla** con su geometría
- * (grosor = `Size`, largo = filas/columnas que cubre) y un `offset` que desplaza
- * el body. Caso real: `Tablix7` de `SalesInvoiceESP`.
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 
@@ -66,11 +59,9 @@ describe('proyección · cabeceras del Tablix', () => {
     expect(headers).toBeDefined();
     if (!headers) return;
 
-    // El body de Tablix7 mide 4.65229 × 0.6 cm; declarado: 7.85172 × 1.2 cm.
     expectCm(headers.offset.top, 0.6);
     expectCm(headers.offset.left, 3.19943);
 
-    // Cabecera de fila (grupo por VATPct): 3.19943 cm de ancho, 0.6 de alto.
     expect(headers.rows).toHaveLength(1);
     expectCm(headers.rows[0]?.size, 3.19943);
     expect(headers.rows[0]?.cells).toHaveLength(1);
@@ -81,7 +72,6 @@ describe('proyección · cabeceras del Tablix', () => {
     expectCm(rowHeader?.width, 3.19943);
     expectCm(rowHeader?.height, 0.6);
 
-    // Cabeceras de columna: una banda de 0.6 cm con los dos rótulos.
     expect(headers.columns).toHaveLength(1);
     expectCm(headers.columns[0]?.size, 0.6);
     const [first, second] = headers.columns[0]?.cells ?? [];
@@ -94,7 +84,6 @@ describe('proyección · cabeceras del Tablix', () => {
     expectCm(second?.left, 3.19943 + 2.15229);
     expectCm(second?.width, 2.5);
 
-    // Esquina: 3.19943 × 0.6 cm en el origen.
     expect(headers.corner).toHaveLength(1);
     expect(headers.corner[0]).toHaveLength(1);
     const corner = headers.corner[0]?.[0];
@@ -109,7 +98,6 @@ describe('proyección · cabeceras del Tablix', () => {
     const tablix = findTablix(project('SalesCreditMemoESP.rdlc'), 'Tablix3');
     expect(tablix).toBeDefined();
     expect(tablix?.headers).toBeUndefined();
-    // Y la geometría del body no cambia: sin offset.
     expectCm(tablix?.body.columns[0], 2.92649);
     expect(tablix?.headers?.offset).toBeUndefined();
   });

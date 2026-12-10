@@ -17,14 +17,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ExpressionEditor } from './ExpressionEditor';
 
-/**
- * Filtros del Tablix (`Filters > Filter`, G10). Cada filtro es una expresión,
- * un operador y una lista de valores (**uno por línea**, así una expresión con
- * comas no se parte). «Aplicar» reemplaza el bloque entero: un paso de undo.
- * Marco redimensionable estándar (BUG-63): cabecera y pie fijos, scroll en el
- * cuerpo.
- */
-
 const OPERATORS: { value: TablixFilterOperator; key: CatalogKey }[] = [
   { value: 'Equal', key: 'tablix.filters.operators.equal' },
   { value: 'NotEqual', key: 'tablix.filters.operators.notEqual' },
@@ -45,7 +37,6 @@ interface FilterDraft {
   id: string;
   expression: string;
   operator: TablixFilterOperator;
-  /** Valores, uno por línea. */
   valuesText: string;
 }
 
@@ -72,7 +63,7 @@ export function TablixFiltersDialog({
 
   const valid = drafts.every((draft) => {
     const expression = draft.expression.trim();
-    return expression !== '' && expression !== '=';
+    return expression !== '' && expression !== '=' && draft.valuesText.trim() !== '';
   });
 
   const apply = (): void => {
@@ -105,7 +96,6 @@ export function TablixFiltersDialog({
       <ResizableDialogContent
         className="max-h-[90vh] max-w-2xl sm:max-w-2xl"
         onKeyDown={(event) => {
-          // Ctrl+Intro = Aplicar (teclado completo en el diálogo).
           if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && valid) {
             event.preventDefault();
             apply();
@@ -139,7 +129,6 @@ export function TablixFiltersDialog({
                   <Trash2 />
                 </Button>
               </div>
-              {/* Cada tecla llega al borrador: «Aplicar» se habilita al escribir. */}
               <ExpressionEditor
                 value={draft.expression}
                 mode="expression"

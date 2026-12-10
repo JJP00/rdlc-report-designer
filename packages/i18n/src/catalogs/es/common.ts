@@ -1,9 +1,3 @@
-/**
- * Cadenas compartidas por varias superficies (ES).
- *
- * Los valores deben ser **byte a byte** los que la app mostraba con los textos
- * hardcodeados (fase 1 de `docs/features/0005-i18n.md`).
- */
 export const common = {
   cancel: 'Cancelar',
   close: 'Cerrar',

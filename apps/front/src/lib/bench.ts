@@ -1,17 +1,12 @@
 import type { ProjectionDto, TextboxDto } from '@rdlc-designer/contracts';
 
-/** F0 — Benchmark del lienzo: proyección sintética con N textboxes. */
-
 export interface BenchResult {
   items: number;
   frames: number;
-  /** FPS mediana (p50 de los frames). */
   fpsP50: number;
-  /** FPS del percentil 95 de tiempo de frame (lo peor sostenido). */
   fpsP95: number;
   minFps: number;
   heapMB: number | null;
-  /** Tiempo desde el montaje hasta el primer paint estable. */
   mountMs: number;
 }
 

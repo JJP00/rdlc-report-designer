@@ -1,19 +1,7 @@
-/**
- * Capturas y GIF del README sobre la app real (Playwright `_electron`), en inglés.
- *
- *   pnpm --filter @rdlc-designer/back build:e2e      # build con los hooks __rdlc*
- *   node apps/back/scripts/readme-media.mjs docs/assets [escena,escena…]
- *
- * Cada escena (`readme-media/scenes/<escena>.mjs`) lanza la app con **copias**
- * del corpus (la app tiene watcher) y guarda el PNG o GIF que enlaza el README.
- * Los GIF necesitan `ffmpeg` en el PATH. Desde el terminal de VS Code hay que
- * quitar `ELECTRON_RUN_AS_NODE` (`env -u ELECTRON_RUN_AS_NODE node …`).
- */
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { INVOICE, close, launch } from './readme-media/lib.mjs';
 
-/** Orden de ejecución; cada nombre es un fichero de `readme-media/scenes`. */
 const SCENES = ['hero', 'palette', 'panels', 'expression', 'code', 'text', 'problems', 'conflict'];
 
 const outDir = resolve(process.argv[2] ?? 'docs/assets');

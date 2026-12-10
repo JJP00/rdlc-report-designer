@@ -6,13 +6,6 @@ import {
   type LifecycleDialogOptions,
 } from '../../src/lifecycle/windowLifecycle.js';
 
-/**
- * Ciclo de vida de la ventana (BUG-51): vigilante de cierre sin acuse, render
- * caído y «no responde». Sin Electron: diálogo y acciones inyectados, timers
- * falsos de vitest. La traducción usa el catálogo ES real (los textos visibles
- * son los mismos que en producción).
- */
-
 interface PendingDialog {
   options: LifecycleDialogOptions;
   answer: (button: number) => void;
@@ -60,7 +53,6 @@ function setup(overrides: { isBench?: boolean } = {}) {
   };
 }
 
-/** Respuesta del usuario y vaciado de microtareas. */
 async function answer(dialog: PendingDialog | undefined, button: number): Promise<void> {
   if (!dialog) throw new Error('no hay diálogo');
   dialog.answer(button);
@@ -148,7 +140,6 @@ describe('Ciclo de vida · cierre sin acuse (BUG-51)', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(t.showDialog).toHaveBeenCalledTimes(1);
 
-    // Al cerrar el primero, se libera y puede salir otro.
     await answer(t.dialogs[0], 1);
     t.lifecycle.armCloseWatchdog();
     await vi.advanceTimersByTimeAsync(CLOSE_ACK_TIMEOUT_MS);
@@ -276,7 +267,6 @@ describe('Ciclo de vida · unresponsive/responsive (BUG-51)', () => {
     t.lifecycle.handleResponsive();
     t.lifecycle.handleUnresponsive();
     await vi.advanceTimersByTimeAsync(0);
-    // `dialogOpen` sigue activo: no se apila.
     expect(t.showDialog).toHaveBeenCalledTimes(1);
   });
 

@@ -4,14 +4,6 @@ import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueF
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { BLANK_REPORT_XML } from '../../src/domain/document/templates/blankReport.js';
 
-/**
- * Regresión (BTCSalesQuote · `VATSpec`/`Tablix3`): en RDL las coordenadas de un
- * item son **relativas a su contenedor**. Report Builder/BC omiten el `Top`
- * cuando vale 0, y RB lo muestra como 0cm; la proyección lo heredaba del
- * rectángulo contenedor (2.85767cm), así que el panel y el lienzo los colocaban
- * desplazados (y arrastrarlos escribía esa Y falsa en el fichero).
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 
@@ -119,7 +111,6 @@ describe('proyección · hijos de un rectángulo sin Top/Left', () => {
     expect(conTop?.top).toEqual({ value: 1, unit: 'cm' });
     expect(conTop?.left).toEqual({ value: 2, unit: 'cm' });
 
-    // Caso más frecuente del corpus (BC omite `Left` cuando vale 0).
     const sinLeft = itemById(projection, 'SinLeft');
     expect(sinLeft?.top).toEqual({ value: 0.5, unit: 'cm' });
     expect(sinLeft?.left).toEqual({ value: 0, unit: 'cm' });

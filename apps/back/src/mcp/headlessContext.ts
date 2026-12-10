@@ -14,11 +14,6 @@ import { TrueFormatXmlAdapter } from '../infrastructure/rdlc/TrueFormatXmlAdapte
 import { LibXml2SchemaValidatorAdapter } from '../infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { HeadlessEventBus } from './HeadlessEventBus.js';
 
-/**
- * Esquema oficial RDL 2016/01. Orden de búsqueda: `RDLC_SCHEMA_PATH`, junto al
- * paquete npm (`dist/server.mjs` → `../resources`) y en el repo
- * (`apps/back/{src,out}/mcp` → `../../resources`).
- */
 function resolveSchemaPath(): string {
   const fromEnv = process.env['RDLC_SCHEMA_PATH'];
   if (fromEnv) return fromEnv;
@@ -41,11 +36,6 @@ export interface HeadlessContext {
   events: HeadlessEventBus;
 }
 
-/**
- * Raíz de composición **sin Electron ni Nest**: los mismos servicios de
- * aplicación que usa la app de escritorio, cableados a mano con los puertos
- * de Node. Es lo que permite a un agente editar `.rdlc` sin abrir la GUI.
- */
 export function createHeadlessContext(overrides: HeadlessOverrides = {}): HeadlessContext {
   const events = new HeadlessEventBus();
   const xml = new TrueFormatXmlAdapter();

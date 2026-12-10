@@ -7,11 +7,6 @@ import { writeStylePatch } from './setStyle.js';
 
 export type SetParagraphsCommand = Extract<RdlcCommand, { cmd: 'setParagraphs' }>;
 
-/**
- * Reemplaza los párrafos del Textbox (editor de texto: párrafos → runs, con
- * formato por run/párrafo). Es **un solo paso de undo**: el inverso devuelve el
- * nodo `<Paragraphs>` original tal cual (byte-exacto).
- */
 export function applySetParagraphs(
   ctx: CommandContext,
   command: SetParagraphsCommand,
@@ -26,7 +21,6 @@ export function applySetParagraphs(
   if (!original) {
     return left(CommandRejectedError.of('paragraphsMissing', { id: command.id }));
   }
-  // El XSD exige al menos un párrafo y un TextRun por párrafo.
   if (command.paragraphs.length === 0) {
     return left(CommandRejectedError.of('paragraphsEmpty'));
   }
@@ -42,16 +36,9 @@ export function applySetParagraphs(
   inheritItemTextStyle(textbox, created);
   container.insertChildAt(created, index);
 
-  return right({
-    inverse: [
-      { cmd: 'removeNode', node: created },
-      { cmd: 'restoreNode', node: original, container, index, name: 'Paragraphs' },
-    ],
-    snapshotOut: true,
-  });
+  return right({ snapshotOut: true });
 }
 
-/** `<Paragraphs>` nuevo con el orden que usa BC: `Label?`, `Value`, `Style?`. */
 function buildParagraphs(container: RdlcNode, paragraphs: ParagraphDto[]): RdlcNode {
   const element = container.createElement('Paragraphs');
   for (const paragraph of paragraphs) {
@@ -70,7 +57,6 @@ function buildParagraphs(container: RdlcNode, paragraphs: ParagraphDto[]): RdlcN
     paragraphNode.appendChild(runs);
     const style = styleNode(paragraphNode, paragraph.style);
     if (style) paragraphNode.appendChild(style);
-    // `ListStyle` es hijo directo de `<Paragraph>` (no vive en `<Style>`).
     if (paragraph.style?.listStyle !== undefined) {
       paragraphNode.appendChild(
         paragraphNode.createElement('ListStyle', paragraph.style.listStyle),
@@ -81,7 +67,6 @@ function buildParagraphs(container: RdlcNode, paragraphs: ParagraphDto[]): RdlcN
   return element;
 }
 
-/** `<Style>` del nivel (run/párrafo) si el DTO trae algo que escribir. */
 function styleNode(node: RdlcNode, style: StyleDto | undefined): RdlcNode | undefined {
   if (!style) return undefined;
   const element = node.createElement('Style');
@@ -89,12 +74,6 @@ function styleNode(node: RdlcNode, style: StyleDto | undefined): RdlcNode | unde
   return element.children().length > 0 ? element : undefined;
 }
 
-/**
- * Tags de texto que BC escribe en el **run** (y RB resuelve ahí). Al reemplazar
- * los párrafos, los runs nuevos nacen sin estilo: se copian las fuentes del
- * item para que RB no caiga al Arial 10 por defecto (el `<Paragraphs>` entero
- * se reemplaza, así que el undo no necesita más inversos).
- */
 const INHERITED_TEXT_TAGS = [
   'FontFamily',
   'FontSize',
@@ -111,8 +90,9 @@ function inheritItemTextStyle(textbox: RdlcNode, paragraphs: RdlcNode): void {
     for (const run of paragraph.child('TextRuns')?.children('TextRun') ?? []) {
       let style: RdlcNode | undefined;
       for (const tag of INHERITED_TEXT_TAGS) {
-        const value = itemStyle.child(tag)?.text();
-        if (value === undefined) continue;
+        const inherited = itemStyle.child(tag)?.text();
+        if (inherited === undefined) continue;
+        const value = paragraph.child('Style')?.child(tag)?.text() ?? inherited;
         style ??= run.child('Style') ?? appendStyle(run);
         if (!style.child(tag)) style.appendChild(style.createElement(tag, value));
       }

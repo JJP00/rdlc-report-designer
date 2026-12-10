@@ -6,12 +6,6 @@ import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueF
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
 
-/**
- * Regresión: en RDL, el contenido de una celda de Tablix **no declara tamaño**
- * (lo define la celda, con ColSpan/RowSpan). Si la proyección no lo hereda, el
- * item se dibuja 0×0 y la celda aparece en blanco.
- */
-
 const xmlAdapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
 
@@ -87,7 +81,6 @@ describe('proyección · geometría de celdas de Tablix', () => {
     expect(spanned).toBeDefined();
 
     const content = spanned!.content!;
-    // Un item con ColSpan debe ser más ancho que la primera columna suelta.
     expect(content.width.value).toBeGreaterThan(0);
   });
 
@@ -119,7 +112,6 @@ describe('proyección · geometría de celdas de Tablix', () => {
     const contentOf = (tablix: TablixDto, id: string) =>
       tablix.body.rows.flatMap((row) => row.cells).find((cell) => cell.content?.id === id)?.content;
 
-    // La fila 4 tiene [Textbox170, Textbox187, Textbox190, Textbox192].
     const antes = tablixOf(projectDoc())!;
     expect(contentOf(antes, 'Textbox192')?.width.value).toBeCloseTo(3.35146, 4);
 
@@ -130,16 +122,11 @@ describe('proyección · geometría de celdas de Tablix', () => {
     expect(applied.isRight()).toBe(true);
 
     const despues = tablixOf(projectDoc())!;
-    // El ancla hereda la suma de sus dos columnas…
     expect(contentOf(despues, 'Textbox187')?.width.value).toBeCloseTo(2.57094 + 3.53031, 4);
-    // …y la celda de su derecha mantiene el ancho de SU columna (no el de la
-    // fusionada): la columna de cada celda se acumula con los `ColSpan`.
     expect(contentOf(despues, 'Textbox192')?.width.value).toBeCloseTo(3.35146, 4);
   });
 
   it('una fila más ancha que las columnas declaradas no deja el contenido a 0', () => {
-    // LinesTable2 (SalesInvoiceESP) tiene una fila con 6 posiciones y solo 4
-    // columnas declaradas: la última celda usa la última columna como referencia.
     const projection = project('SalesInvoiceESP.rdlc');
     const items = allItems(projection);
     const textbox70 = items.find((item) => item.id === 'Textbox70');
@@ -153,7 +140,6 @@ describe('proyección · geometría de celdas de Tablix', () => {
       (item): item is TablixDto => item.kind === 'tablix' && item.id === 'SalesLine',
     );
     expect(tablix).toBeDefined();
-    // Fila original: textbox30 | textbox32 (ColSpan 5) | 4 rellenos | Textbox55 | Textbox64.
     const row = tablix!.body.rows[2]!;
     expect(row.cells.map((cell) => cell.content?.id)).toEqual([
       'textbox30',
@@ -165,7 +151,6 @@ describe('proyección · geometría de celdas de Tablix', () => {
 
     const widthOf = (id: string): number | undefined =>
       row.cells.find((cell) => cell.content?.id === id)?.content?.width.value;
-    // Cada ancla hereda el ancho de SU columna (6 y 7), no el de la última.
     expect(widthOf('Textbox55')).toBeCloseTo(2.1328, 4);
     expect(widthOf('Textbox64')).toBeCloseTo(2.07988, 4);
   });
@@ -179,7 +164,6 @@ describe('proyección · geometría de celdas de Tablix', () => {
     const row = tablix!.body.rows[2]!;
     expect(row.cells.map((cell) => cell.content?.id)).toEqual(['Description_Line2', 'Textbox70']);
     expect(row.cells[0]?.colSpan).toBe(3);
-    // `Textbox70` vive en la última columna, no fuera de la rejilla.
     expect(row.cells[1]?.content?.width.value).toBeCloseTo(3.35146, 4);
   });
 });

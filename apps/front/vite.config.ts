@@ -1,11 +1,11 @@
+/// <reference types="vitest/config" />
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-/** Dev standalone del renderer en navegador (`vite` en este paquete).
- *  La app real (Electron) usa la config de `apps/back/electron.vite.config.ts`. */
 export default defineConfig({
+  root: fileURLToPath(new URL('.', import.meta.url)),
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -13,4 +13,14 @@ export default defineConfig({
     },
   },
   server: { port: 5173, strictPort: true },
+  test: {
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      reporter: [
+        'text-summary',
+        ['lcov', { projectRoot: fileURLToPath(new URL('../..', import.meta.url)) }],
+      ],
+    },
+  },
 });

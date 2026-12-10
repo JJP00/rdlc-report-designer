@@ -2,13 +2,16 @@ import type { RdlcCommand } from '@rdlc-designer/contracts';
 import { left, right } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
 import type { Either } from '../../../shared/either.js';
-import type { CommandContext, CommandOutcome, DomainCommand } from './CommandContext.js';
-import { inverseCommands } from './CommandContext.js';
-import type { AppliedEntry } from './CommandContext.js';
+import type {
+  AppliedCommand,
+  CommandContext,
+  CommandOutcome,
+  DomainCommand,
+} from './CommandContext.js';
 import { applyDeleteItem } from './deleteItem.js';
 import { applyDuplicateItem } from './duplicateItem.js';
 import { applyInsertItem } from './insertItem.js';
-import { applyInsertClone, fitInsertedClones } from './insertClone.js';
+import { applyInsertClone, applyInsertClones } from './insertClone.js';
 import { applyInsertCellClones } from './pasteCells.js';
 import { applyMoveItem } from './moveItem.js';
 import { applySetLocation } from './setLocation.js';
@@ -51,6 +54,7 @@ import { applySetVisibility } from './setVisibility.js';
 import { applySetZIndex } from './setZIndex.js';
 import { applySetMemberToggleItem, applySetMemberVisibility } from './memberVisibility.js';
 import { applyBatch } from './batch.js';
+import { applyItemsCommand } from './itemsCommand.js';
 import {
   applyAddColumnGroup,
   applyAddColumnToGroup,
@@ -65,12 +69,26 @@ import {
   applySetGroupSorting,
 } from './tablixGroups.js';
 
-/**
- * Dispatcher de comandos del dominio (públicos y los internos del journal).
- * Si un comando no está implementado todavía se rechaza explícitamente
- * (nunca se ignora en silencio).
- */
 export function applyCommand(
+  ctx: CommandContext,
+  command: DomainCommand,
+): Either<DomainError, AppliedCommand> {
+  const transaction = ctx.root.beginTransaction();
+  let result: Either<DomainError, CommandOutcome>;
+  try {
+    result = dispatch(ctx, command);
+  } catch (error) {
+    transaction.rollback();
+    throw error;
+  }
+  if (result.isLeft()) {
+    transaction.rollback();
+    return left(result.value);
+  }
+  return right({ ...result.value, change: transaction.commit() });
+}
+
+function dispatch(
   ctx: CommandContext,
   command: DomainCommand,
 ): Either<DomainError, CommandOutcome> {
@@ -183,75 +201,17 @@ export function applyCommand(
       return applyMoveItem(ctx, command);
     case 'batch':
       return applyBatch(ctx, command);
+    case 'moveItems':
+    case 'deleteItems':
+    case 'duplicateItems':
+      return applyItemsCommand(ctx, command);
 
-    /* ------------------- internos del journal (undo) ------------------- */
-
-    case 'removeNode': {
-      command.node.remove();
-      return right({ inverse: [] });
-    }
-    case 'restoreNode': {
-      command.container.insertChildAt(command.node, command.index);
-      return right({ inverse: [{ cmd: 'removeNode', node: command.node }] });
-    }
-    case 'setNodeText': {
-      command.node.setText(command.value);
-      return right({ inverse: [] });
-    }
-    case 'setAttribute': {
-      command.node.setAttribute(command.name, command.value);
-      return right({ inverse: [] });
-    }
-    case 'moveNode': {
-      // El nodo puede vivir en otro contenedor (o estar desprendido): se mueve.
-      command.node.remove();
-      command.container.insertChildAt(command.node, command.index);
-      return right({ inverse: [] });
-    }
     case 'insertClone':
       return applyInsertClone(ctx, command);
+    case 'insertClones':
+      return applyInsertClones(ctx, command);
     case 'insertCellClones':
       return applyInsertCellClones(ctx, command);
-    case 'insertClones': {
-      // Varios clones consecutivos (multiselección): un solo paso de undo.
-      const inverse: DomainCommand[] = [];
-      const applied: AppliedEntry[] = [];
-      const createdIds: string[] = [];
-      // Registro compartido: sin él, dos clones del mismo lote elegirían el
-      // mismo nombre libre (el índice no ve lo insertado hasta terminar).
-      const taken = new Set<string>();
-      for (let offset = 0; offset < command.sources.length; offset += 1) {
-        const result = applyInsertClone(
-          ctx,
-          {
-            cmd: 'insertClone',
-            scope: command.scope,
-            index: command.index + offset,
-            source: command.sources[offset]!,
-          },
-          taken,
-          false,
-        );
-        if (result.isLeft()) {
-          // Atómico: si un clon no entra, se revierten los anteriores.
-          for (const undo of [...inverse].reverse()) applyCommand(ctx, undo);
-          return left(result.value);
-        }
-        inverse.push(...inverseCommands(result.value));
-        if (result.value.applied) applied.push(...result.value.applied);
-        if (result.value.createdId) createdIds.push(result.value.createdId);
-      }
-      // En un rectángulo el lote se ajusta junto, y la geometría final sustituye
-      // a la que devolvió cada clon por separado.
-      const fitted = fitInsertedClones(ctx, command.scope, inverse);
-      const finalApplied = fitted ?? applied;
-      return right({
-        inverse,
-        ...(finalApplied.length > 0 ? { applied: finalApplied } : {}),
-        ...(createdIds.length > 0 ? { createdIds } : {}),
-        snapshotOut: true,
-      });
-    }
 
     default:
       return left(

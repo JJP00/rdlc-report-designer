@@ -38,10 +38,8 @@ function DialogOverlay({
   );
 }
 
-/** Tamaño mínimo de un diálogo redimensionable (px). */
 const MIN_DIALOG_WIDTH = 320;
 const MIN_DIALOG_HEIGHT = 220;
-/** Proporción máxima del viewport que puede ocupar un diálogo redimensionado. */
 const MAX_DIALOG_WIDTH_RATIO = 0.95;
 const MAX_DIALOG_HEIGHT_RATIO = 0.9;
 
@@ -50,21 +48,6 @@ interface DialogSize {
   height: number;
 }
 
-/**
- * Contenido de un diálogo, opcionalmente **redimensionable**.
- *
- * Con `resizable`, el marco no scrollea: la agarradera vive en su esquina
- * inferior derecha (dentro del propio contenido, BUG-61) y el scroll es
- * responsabilidad del cuerpo (`DialogBody`, ver `ResizableDialogContent`).
- *
- * El diálogo no pierde el centro al redimensionar (decisión del usuario,
- * 2026-10-13): como ambos lados crecen por igual, el delta del puntero se
- * aplica **doblado** para que el borde agarrado siga al cursor 1:1 mientras el
- * centro y la esquina opuesta se mueven simétricamente (BUG-60). El tamaño es
- * una *preferencia* recortada por el viewport (`min(px, 95vw/90vh)`), así que
- * al encoger la ventana se recorta y al crecer se recupera (BUG-62); al cerrar
- * se vuelve al estado original (BUG-65).
- */
 function DialogContent({
   className,
   children,
@@ -76,26 +59,19 @@ function DialogContent({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
-  /** El usuario puede cambiar el tamaño arrastrando la esquina inferior derecha. */
   resizable?: boolean;
 }) {
   const contentRef = React.useRef<HTMLDivElement | null>(null);
-  /** Elemento que tenía el foco al abrir: al cerrar se le devuelve (UX 20). */
   const returnFocusRef = React.useRef<HTMLElement | null>(null);
-  /** Rectángulo y puntero al empezar el arrastre de la agarradera. */
   const dragRef = React.useRef<{
     x: number;
     y: number;
     width: number;
     height: number;
   } | null>(null);
-  /** Tamaño preferido por el usuario (px); el viewport lo recorta (BUG-62). */
   const [size, setSize] = React.useState<DialogSize | null>(null);
   const t = useT();
 
-  // Al cerrar, Radix desmonta el contenido (este contenedor sigue montado): el
-  // tamaño vuelve al estado original, así el diálogo reabre como la primera vez
-  // (BUG-65). El diálogo está siempre centrado: no hay posición que reiniciar.
   const setContent = React.useCallback((node: HTMLDivElement | null): void => {
     contentRef.current = node;
     if (node === null) setSize(null);
@@ -109,7 +85,6 @@ function DialogContent({
     ),
   });
 
-  /** Redimensiona con el teclado (flechas en la agarradera). */
   const resizeBy = (dx: number, dy: number): void => {
     const rect = contentRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -123,8 +98,6 @@ function DialogContent({
     if (!rect) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    // El tamaño actual se congela como preferencia explícita; a partir de ahí
-    // manda el delta del puntero.
     const start = clampSize(rect.width, rect.height);
     setSize(start);
     dragRef.current = {
@@ -135,12 +108,6 @@ function DialogContent({
     };
   };
 
-  /**
-   * BUG-60: el diálogo está centrado, así que cada píxel del puntero se
-   * reparte entre los dos lados. Para que el borde agarrado siga al cursor 1:1
-   * sin que el centro se mueva, el tamaño crece el **doble** del delta: el
-   * borde agarrado avanza `dx` y el opuesto retrocede `dx`.
-   */
   const continueResize = (event: React.PointerEvent<HTMLDivElement>): void => {
     const start = dragRef.current;
     if (!start) return;
@@ -149,9 +116,6 @@ function DialogContent({
     setSize(clampSize(start.width + dx * 2, start.height + dy * 2));
   };
 
-  // El tamaño preferido con tope de viewport va en CSS: al encoger la ventana
-  // se recorta solo y al crecer vuelve la preferencia (BUG-62). Los topes en
-  // línea (`maxWidth`/`maxHeight: none`) siguen anulando las clases `max-w`/`max-h`.
   const sizeStyle: React.CSSProperties = size
     ? {
         width: `min(${size.width}px, ${MAX_DIALOG_WIDTH_RATIO * 100}vw)`,
@@ -169,20 +133,10 @@ function DialogContent({
         data-slot="dialog-content"
         style={{ ...style, ...sizeStyle }}
         className={cn(
-          // `duration-100` es para `animate-in/out` (leen `--tw-duration`), pero
-          // también pone `transition-duration` y, sin `transition-property`, la
-          // transición es `all`: al agarrar la esquina `width` se interpolaba
-          // desde `100%` del viewport (el diálogo se disparaba a todo el ancho)
-          // y cada movimiento llegaba con 100 ms de retraso (BUG-66).
           'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 transition-none duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
-          // Marco sin scroll: la agarradera es un hijo absoluto y no puede
-          // irse con el scroll (BUG-61); el cuerpo es quien scrollea.
           resizable && 'overflow-hidden',
           className,
         )}
-        // El disparador se captura antes de que Radix mueva el foco al
-        // diálogo; al cerrar con Esc o con un botón se le devuelve, en vez
-        // de dejarlo en `body` (hallazgo UX 20).
         onOpenAutoFocus={(event) => {
           const active = document.activeElement;
           returnFocusRef.current = active instanceof HTMLElement ? active : null;
@@ -227,7 +181,6 @@ function DialogContent({
             onPointerCancel={() => {
               dragRef.current = null;
             }}
-            // Doble clic: vuelve al tamaño original (el diálogo ya está centrado).
             onDoubleClick={() => {
               setSize(null);
             }}
@@ -261,20 +214,6 @@ function DialogContent({
   );
 }
 
-/**
- * Marco estándar de un diálogo redimensionable (BUG-63): columna con la
- * cabecera y el pie fijos y **solo el cuerpo** con scroll. La agarradera de la
- * esquina la pinta `DialogContent` dentro del marco.
- *
- * Uso:
- * ```tsx
- * <ResizableDialogContent className="max-h-[90vh] max-w-3xl sm:max-w-3xl">
- *   <DialogHeader className="shrink-0">…</DialogHeader>
- *   <DialogBody className="pr-1">…</DialogBody>
- *   <DialogFooter>…</DialogFooter>
- * </ResizableDialogContent>
- * ```
- */
 function ResizableDialogContent({
   className,
   ...props
@@ -282,10 +221,6 @@ function ResizableDialogContent({
   return <DialogContent {...props} resizable className={cn('flex flex-col', className)} />;
 }
 
-/**
- * Cuerpo de un diálogo redimensionable: el único contenedor con scroll (el
- * marco no scrollea para que la agarradera no se mueva, BUG-61).
- */
 function DialogBody({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div

@@ -54,7 +54,6 @@ describe('focusActiveTab', () => {
 });
 
 describe('isTextEditingTarget', () => {
-  /** Elemento mínimo: `insideMonaco` simula `closest('.monaco-editor')`. */
   const el = (tagName: string, opts: { editable?: boolean; insideMonaco?: boolean } = {}) =>
     ({
       tagName,

@@ -3,14 +3,6 @@ import { CommandService } from '../../src/application/services/CommandService.js
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
 import { cleanupTempDirs, makeService, writeFixture } from './test-utils.js';
 
-/**
- * Contrato de `CommandResult` desde el punto de vista del front:
- *
- * - los comandos que **crean** item devuelven su `id` (para seleccionarlo),
- * - el nombre lo decide el backend (su índice está siempre al día), así que dos
- *   inserciones seguidas nunca chocan aunque el front no haya visto la snapshot.
- */
-
 afterEach(cleanupTempDirs);
 
 async function openSession(): Promise<{

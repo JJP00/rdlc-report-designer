@@ -14,21 +14,14 @@ export interface PaperProps {
   selectedId?: string | null;
   onSelect?: (id: string | null, additive?: boolean) => void;
   onMoveTo?: (id: string, top: Length, left: Length, drop?: DropInfo) => void;
-  /** Redimensionar una columna/fila de la rejilla de un Tablix. */
   onResizeColumn?: (id: string, column: number, width: Length) => void;
   onResizeRow?: (id: string, row: number, height: Length) => void;
-  /** Celda de Tablix seleccionada. */
   selectedCell?: SelectedCell | null;
   onSelectCell?: (cell: SelectedCell, extend?: boolean, toggle?: boolean) => void;
   draggable: boolean;
-  /** Culling (T3): ventana visible en px de papel; null = pinta todo. */
   cull?: VisibleRect | null;
 }
 
-/**
- * Papel + área imprimible + bandas con sus items (los items se apilan por `ZIndex`).
- * Es un grupo, no una capa: la capa de contenido la pone `CanvasPreview`.
- */
 export function Paper({
   layout,
   selectedId,
@@ -43,7 +36,6 @@ export function Paper({
 }: PaperProps): ReactNode {
   return (
     <Group>
-      {/* Papel (A4). */}
       <Rect
         x={0}
         y={0}
@@ -57,7 +49,6 @@ export function Paper({
         shadowOffsetY={2}
         listening={false}
       />
-      {/* Área imprimible (márgenes). */}
       <Rect
         x={layout.marginLeft}
         y={layout.marginTop}
@@ -73,7 +64,6 @@ export function Paper({
         .filter((band) => band.visible)
         .map((band) => (
           <Group key={band.key} x={band.x} y={band.y}>
-            {/* Caja de la banda (tamaño real de encabezado/cuerpo/pie). */}
             <Rect
               width={layout.reportWidth}
               height={toPx(band.region.height)}

@@ -5,19 +5,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { corpusByName } from '../golden/fixtures.js';
 import { undoAll } from './command-test-utils.js';
 
-/**
- * F1 · `setItemOptions`.
- *
- * - `CanGrow`: solo Textbox.
- * - `KeepTogether`: Textbox, Tablix y Rectangle (vive en el propio item).
- * - `RepeatColumnHeaders` / `RepeatRowHeaders` / `NoRowsMessage`: solo Tablix.
- *
- * En RDL el valor por defecto de los booleanos es `false`: apagar una opción
- * **quita** la etiqueta (como Report Builder) en vez de escribir `false`, y un
- * `NoRowsMessage` vacío también la quita. El undo es byte-exacto en los tres
- * caminos (crear, cambiar texto, borrar).
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 function open(name: string): {
@@ -30,12 +17,20 @@ function open(name: string): {
   return { xml, doc, index: DocumentIndex.build(doc.root) };
 }
 
-/** Texto de la etiqueta directa `tag` del item `id` (o `undefined` si no está). */
 function optionOf(index: DocumentIndex, id: string, tag: string): string | undefined {
   const node = index.get(id);
   if (!node) throw new Error(`No existe el item ${id}`);
   const child = node.child(tag);
   return child ? (child.text() ?? '') : undefined;
+}
+
+function openLab(items: string) {
+  const source = `<?xml version="1.0" encoding="utf-8"?>
+<Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition">
+  <ReportSections><ReportSection><Body><ReportItems>${items}</ReportItems></Body></ReportSection></ReportSections>
+</Report>`;
+  const doc = adapter.parse(source);
+  return { source, doc, ctx: { root: doc.root, index: DocumentIndex.build(doc.root) } };
 }
 
 describe('F1 · setItemOptions', () => {
@@ -211,18 +206,104 @@ describe('F1 · setItemOptions', () => {
       keepTogether: true,
     });
     expect(missing.isLeft()).toBe(true);
-    if (missing.isLeft()) expect(missing.value.reason).toBe('itemMissing');
+    expect(missing.value).toMatchObject({ reason: 'itemMissing', params: { id: 'NoExiste' } });
+  });
+
+  it.each(['Image', 'Line'])('KeepTogether no se admite en %s y no se escribe', (tag) => {
+    const { source, doc, ctx } = openLab(`<${tag} Name="X" />`);
+
+    const result = applyCommand(ctx, { cmd: 'setItemOptions', id: 'X', keepTogether: true });
+
+    expect(result.isLeft()).toBe(true);
+    expect(result.value).toMatchObject({
+      reason: 'itemOptionsUnsupported',
+      params: { id: 'X' },
+    });
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+
+  const ALL_ON = {
+    KeepTogether: 'true',
+    RepeatColumnHeaders: 'true',
+    RepeatRowHeaders: 'true',
+    NoRowsMessage: 'Vacío',
+  };
+
+  it.each([
+    ['KeepTogether', { keepTogether: false }],
+    ['RepeatColumnHeaders', { repeatColumnHeaders: false }],
+    ['RepeatRowHeaders', { repeatRowHeaders: false }],
+    ['NoRowsMessage', { noRowsMessage: '' }],
+  ])('apagar solo %s deja intactas las demás opciones', (tag, change) => {
+    const tags = Object.entries(ALL_ON)
+      .map(([name, value]) => `<${name}>${value}</${name}>`)
+      .join('');
+    const { source, doc, ctx } = openLab(`<Tablix Name="X">${tags}</Tablix>`);
+
+    const applied = applyCommand(ctx, { cmd: 'setItemOptions', id: 'X', ...change });
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    const left = Object.fromEntries(
+      ctx.index
+        .get('X')!
+        .children()
+        .map((child) => [child.tagName, child.text()]),
+    );
+    const expected: Record<string, string> = { ...ALL_ON };
+    delete expected[tag];
+    expect(left).toEqual(expected);
+
+    expect(undoAll(ctx, applied.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+
+  it('cambiar KeepTogether en un Textbox no toca CanGrow', () => {
+    const { ctx } = openLab('<Textbox Name="T"><CanGrow>true</CanGrow></Textbox>');
+
+    expect(
+      applyCommand(ctx, { cmd: 'setItemOptions', id: 'T', keepTogether: true }).isRight(),
+    ).toBe(true);
+
+    expect(optionOf(ctx.index, 'T', 'CanGrow')).toBe('true');
+  });
+
+  it('apagar lo que no está declarado no cambia nada', () => {
+    const { source, doc, ctx } = openLab('<Textbox Name="T" />');
+
+    const applied = applyCommand(ctx, { cmd: 'setItemOptions', id: 'T', canGrow: false });
+    expect(applied.isRight()).toBe(true);
+    if (!applied.isRight()) return;
+
+    expect(applied.value.change.isEmpty).toBe(true);
+    expect(adapter.serialize(doc)).toBe(source);
   });
 });
 
-/** Subárbol XML del Textbox (del `Name` a su cierre). */
 function textboxSlice(output: string, id: string): string {
   const start = output.indexOf(`Name="${id}"`);
   return output.slice(start, output.indexOf('</Textbox>', start));
 }
 
-/** Subárbol XML del Tablix (del `Name` a su cierre); el primero tras el nombre. */
 function textTablixChildren(output: string, id: string): string {
   const start = output.indexOf(`<Tablix Name="${id}"`);
   return output.slice(start, output.indexOf('</Tablix>', start));
 }
+
+describe('setItemOptions · pedir lo que ya hay', () => {
+  it('no marca el documento como modificado', () => {
+    const { source, doc, ctx } = openLab(
+      '<Tablix Name="X"><NoRowsMessage>Sin &quot;datos&quot;</NoRowsMessage></Tablix>',
+    );
+
+    const applied = applyCommand(ctx, {
+      cmd: 'setItemOptions',
+      id: 'X',
+      noRowsMessage: 'Sin "datos"',
+    });
+
+    expect(applied.isRight()).toBe(true);
+    expect(doc.isDirty()).toBe(false);
+    expect(adapter.serialize(doc)).toBe(source);
+  });
+});

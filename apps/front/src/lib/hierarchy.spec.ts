@@ -2,8 +2,6 @@ import type { ProjectionDto, RectangleDto, TablixDto, TextboxDto } from '@rdlc-d
 import { describe, expect, it } from 'vitest';
 import { breadcrumbEntries, hierarchyTree, searchHierarchy } from './hierarchy';
 
-/** Jerarquía del informe: breadcrumb de la selección y árbol de items. */
-
 function textbox(id: string): TextboxDto {
   return {
     kind: 'textbox',
@@ -134,7 +132,6 @@ describe('breadcrumbEntries', () => {
       ],
     };
 
-    // El 2.º ancla vive en la **columna 3** (el índice del array sería 1).
     const entries = breadcrumbEntries(p, { itemId: 'TextboxTercero' });
     expect(entries.map((entry) => entry.label)).toEqual([
       'Informe',

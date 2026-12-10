@@ -19,7 +19,7 @@ import { BusinessCentralFontsAdapter } from '../infrastructure/fonts/BusinessCen
 import { ChokidarWatcherAdapter } from '../infrastructure/fs/ChokidarWatcherAdapter.js';
 import { NodeFileSystemAdapter } from '../infrastructure/fs/NodeFileSystemAdapter.js';
 import { JsonLocalePreferenceAdapter } from '../infrastructure/locale/JsonLocalePreferenceAdapter.js';
-import { LocaleRuntime } from '../infrastructure/locale/LocaleRuntime.js';
+import { LocaleRuntime } from '../application/services/LocaleRuntime.js';
 import { JsonRecentFilesAdapter } from '../infrastructure/recent/JsonRecentFilesAdapter.js';
 import { ElectronUpdaterAdapter } from '../infrastructure/updates/ElectronUpdaterAdapter.js';
 import { JsonUpdatePreferenceAdapter } from '../infrastructure/updates/JsonUpdatePreferenceAdapter.js';
@@ -27,19 +27,10 @@ import { TrueFormatProjectionAdapter } from '../infrastructure/rdlc/TrueFormatPr
 import { TrueFormatXmlAdapter } from '../infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { LibXml2SchemaValidatorAdapter } from '../infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 
-/**
- * Esquema oficial RDL 2016/01 (MS-RDL §5.8, XSD de ReportViewer) que viaja
- * con la app en `apps/back/resources/` (dev) o en `resources/rdl2016/` del
- * paquete (electron-builder lo copia con `extraResources`).
- */
 const RDL_SCHEMA_PATH = app.isPackaged
   ? join(process.resourcesPath, 'rdl2016', 'ReportDefinition2016.xsd')
   : join(import.meta.dirname, '../../resources/rdl2016/ReportDefinition2016.xsd');
 
-/**
- * Módulo de infraestructura: binding tokens → adaptadores.
- * Sin lógica: solo el cableado de puertos.
- */
 @Module({
   providers: [
     { provide: FILE_SYSTEM_PORT, useClass: NodeFileSystemAdapter },

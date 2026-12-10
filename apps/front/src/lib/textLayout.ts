@@ -1,25 +1,13 @@
 import type { Length, StyleDto, TextboxDto } from '@rdlc-designer/contracts';
 import { runDisplayText } from './text';
 
-/**
- * Layout del texto de un textbox para el lienzo: **un run por nodo**, con la
- * alineación del párrafo (`TextAlign` del párrafo, que es el único que BC lee:
- * el del item lo ignora) y la precedencia RDL `run > párrafo > item`.
- *
- * El alto de línea es el del párrafo (`fontSize` efectivo × 1,2) y tanto la
- * medición de ancho como la conversión de longitudes a px entran por parámetro
- * para poder testear sin canvas.
- */
-
 export interface TextRunBox {
-  /** Índice del párrafo (para tests/diagnóstico). */
   paragraph: number;
   text: string;
   x: number;
   y: number;
   fontSize: number;
   fontFamily: string;
-  /** `"bold italic"` como lo espera Konva. */
   fontStyle: string;
   fill: string;
   textDecoration?: string;
@@ -27,15 +15,12 @@ export interface TextRunBox {
 
 export interface TextLayout {
   runs: TextRunBox[];
-  /** Alto total del bloque (para alinear verticalmente). */
   height: number;
   lineHeight: number;
 }
 
 export interface TextLayoutContext {
-  /** Conversión de longitudes RDL a px del lienzo (`toPx` del canvas). */
   toPx: (length: Length) => number;
-  /** Medición de ancho de un texto para una `font` CSS. */
   measure: (text: string, font: string) => number;
 }
 
@@ -44,28 +29,10 @@ const LINE_HEIGHT_FACTOR = 1.2;
 const DEFAULT_FAMILY = 'Segoe UI';
 const DEFAULT_COLOR = '#111827';
 
-/**
- * Marco en el que se coloca el texto de un textbox según su `WritingMode`.
- *
- * El texto se maqueta **siempre en horizontal** dentro de `box`; el marco dice
- * dónde está su origen en el textbox y cuánto se gira:
- * - `Default`/`Horizontal`: sin giro, origen arriba a la izquierda del área útil.
- * - `Vertical`: 90° horario — el texto se lee de arriba abajo y las líneas se
- *   apilan de derecha a izquierda (origen arriba a la derecha).
- * - `Rotate270`: 270° — se lee de abajo arriba y las líneas se apilan de
- *   izquierda a derecha (origen abajo a la izquierda).
- *
- * En los dos giros el ancho y el alto del marco se intercambian: el «ancho» de
- * línea es el alto físico del textbox. `TextAlign`/`VerticalAlign` actúan sobre
- * ese marco girado, como en Report Builder.
- */
 export interface TextFrame {
-  /** Caja de maquetación (ancho = largo de línea, alto = apilado de líneas). */
   box: { width: number; height: number };
-  /** Posición del origen del marco dentro del textbox. */
   x: number;
   y: number;
-  /** Grados, en sentido horario (convención de Konva). */
   rotation: number;
 }
 
@@ -108,15 +75,10 @@ export function layoutTextbox(
     const currentLineHeight = fontPx(base, ctx) * LINE_HEIGHT_FACTOR;
     lineHeight = Math.max(lineHeight, currentLineHeight);
 
-    // Ancho de cada run del párrafo, para colocar el bloque según el `TextAlign`.
-    // Se mide el **texto de diseño** (etiqueta de BC, agregado o `[exp]`), que
-    // es lo que se pinta y no la expresión cruda.
     const widths = paragraph.runs.map((run) =>
       ctx.measure(runDisplayText(run), cssFont(mergeStyles(base, run.style), ctx)),
     );
     const total = widths.reduce((acc, value) => acc + value, 0);
-    // Solo el párrafo alinea: BC ignora el `<TextAlign>` del item (ver
-    // `effectiveTextStyle`).
     const align = (paragraph.style?.textAlign ?? 'Left').toLowerCase();
     const start =
       align === 'center' ? (box.width - total) / 2 : align === 'right' ? box.width - total : 0;
@@ -158,7 +120,6 @@ export function layoutTextbox(
   return { runs, height, lineHeight };
 }
 
-/** Estilo fusionado (el segundo gana); `undefined` no pisa. */
 function mergeStyles(base: StyleDto | undefined, patch: StyleDto | undefined): StyleDto {
   const result: Record<string, unknown> = { ...base };
   for (const [key, value] of Object.entries(patch ?? {})) {
@@ -177,7 +138,6 @@ function cssFontStyle(style: StyleDto): string {
     .join(' ');
 }
 
-/** `font` CSS para medir como lo hará Konva. */
 function cssFont(style: StyleDto, ctx: TextLayoutContext): string {
   const size = fontPx(style, ctx);
   const weight = style.fontWeight === 'Bold' ? 'bold ' : '';
@@ -185,11 +145,8 @@ function cssFont(style: StyleDto, ctx: TextLayoutContext): string {
   return `${italic}${weight}${size}px ${style.fontFamily ?? DEFAULT_FAMILY}`;
 }
 
-/* ----------------------------- medición real ---------------------------- */
-
 let measureCanvas: HTMLCanvasElement | null = null;
 
-/** Medidor real (canvas 2D compartido, el mismo que usa Konva por debajo). */
 export function browserTextMeasurer(): (text: string, font: string) => number {
   return (text, font) => {
     if (typeof document === 'undefined') return text.length * 6;

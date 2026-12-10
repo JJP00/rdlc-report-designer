@@ -10,17 +10,11 @@ import {
   memberLeafRange,
   positionedCells,
   tablixRows,
-} from '../../src/domain/document/commands/tablixParts.js';
+} from '../../src/domain/document/tablix/tablixParts.js';
 import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueFormatProjectionAdapter.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
 import { corpusByName } from '../golden/fixtures.js';
-
-/**
- * F2 · geometría del Tablix: la rejilla (columnas/filas del `TablixBody`) manda.
- * `resizeColumn`/`resizeRow` son las primitivas (separadores de la rejilla) y
- * `resizeTable` el redimensionado de la tabla entera con los tiradores.
- */
 
 const adapter = new TrueFormatXmlAdapter();
 const projectionAdapter = new TrueFormatProjectionAdapter();
@@ -51,7 +45,6 @@ function rowHeights(tablix: RdlcNode | undefined): number[] {
   );
 }
 
-/** Lee una longitud escrita (`3.35cm`, `25mm`…) en cm. */
 function readCm(raw: string | undefined): number | undefined {
   if (!raw) return undefined;
   const match = /^([-\d.]+)\s*(cm|mm|in|pt)$/.exec(raw.trim());
@@ -106,26 +99,41 @@ describe('F2 · resizeColumn / resizeRow', () => {
     if (row.isLeft()) expect(row.value.reason).toBe('tablixHasNoRow');
   });
 
-  it('no baja del tamaño mínimo', () => {
+  it('una columna o fila por debajo del mínimo se queda en 0.05cm', () => {
     const { doc, index } = open('SalesInvoiceESP.rdlc');
+    const ctx = { root: doc.root, index };
 
-    applyCommand(
-      { root: doc.root, index },
-      { cmd: 'resizeColumn', id: 'Tablix2', column: 0, width: { value: -5, unit: 'cm' } },
-    );
-    expect(columnWidths(index.get('Tablix2'))[0]).toBeGreaterThanOrEqual(0.05);
+    const column = applyCommand(ctx, {
+      cmd: 'resizeColumn',
+      id: 'Tablix2',
+      column: 0,
+      width: { value: -5, unit: 'cm' },
+    });
+    const row = applyCommand(ctx, {
+      cmd: 'resizeRow',
+      id: 'Tablix2',
+      row: 0,
+      height: { value: 0.1, unit: 'mm' },
+    });
+
+    expect([column.isRight(), row.isRight()]).toEqual([true, true]);
+    expect(columnWidths(index.get('Tablix2'))[0]).toBe(0.05);
+    expect(rowHeights(index.get('Tablix2'))[0]).toBe(0.05);
   });
 });
 
 describe('F2 · resizeTable (tiradores de la tabla)', () => {
   it('reparte el ancho entre las columnas y el alto entre las filas manteniendo la suma', () => {
     const { doc, index } = open('SalesInvoiceESP.rdlc');
+    const widthsBefore = columnWidths(index.get('LinesTable2'));
+    const heightsBefore = rowHeights(index.get('LinesTable2'));
+    expect([widthsBefore.length, heightsBefore.length]).toEqual([4, 5]);
 
     const applied = applyCommand(
       { root: doc.root, index },
       {
         cmd: 'resizeTable',
-        id: 'Tablix2',
+        id: 'LinesTable2',
         top: { value: 0, unit: 'cm' },
         left: { value: 0, unit: 'cm' },
         width: { value: 10, unit: 'cm' },
@@ -135,19 +143,21 @@ describe('F2 · resizeTable (tiradores de la tabla)', () => {
     expect(applied.isRight()).toBe(true);
     if (!applied.isRight()) return;
 
-    const columns = columnWidths(index.get('Tablix2'));
-    const rows = rowHeights(index.get('Tablix2'));
-    expect(columns.reduce((acc, value) => acc + value, 0)).toBeCloseTo(10, 3);
-    expect(rows.reduce((acc, value) => acc + value, 0)).toBeCloseTo(20, 3);
-    // Todas las columnas participan del reparto.
-    expect(columns.every((width) => width > 0)).toBe(true);
+    for (const [sizes, before, target] of [
+      [columnWidths(index.get('LinesTable2')), widthsBefore, 10],
+      [rowHeights(index.get('LinesTable2')), heightsBefore, 20],
+    ] as const) {
+      expect(sizes).toHaveLength(before.length);
+      expect(sizes.reduce((acc, value) => acc + value, 0)).toBeCloseTo(target, 3);
+      const factor = target / before.reduce((acc, value) => acc + value, 0);
+      sizes.forEach((size, i) => expect(size).toBeCloseTo(before[i]! * factor, 4));
+    }
   });
 
   it('el undo de la tabla entera es exacto y en un paso (aunque toque la posición)', () => {
     const { xml, doc, index } = open('SalesInvoiceESP.rdlc');
     const tablix = index.get('Tablix2');
     expect(tablix).toBeDefined();
-    // `Tablix2` no declara `Left` (es 0 en BC): el comando lo crea y el undo lo quita.
     expect(tablix?.child('Left')).toBeUndefined();
 
     const applied = applyCommand(
@@ -190,7 +200,6 @@ describe('F2 · resizeTable (tiradores de la tabla)', () => {
     const tablix = index.get('Tablix2');
     expect(tablix?.child('Width')?.text()).toBe('9cm');
     expect(tablix?.child('Height')?.text()).toBe('9cm');
-    // La posición no cambió (Top ya era 0 y Left no existe): nada que crear.
     expect(tablix?.child('Left')).toBeUndefined();
   });
 
@@ -209,11 +218,11 @@ describe('F2 · resizeTable (tiradores de la tabla)', () => {
       },
     );
     expect(applied.isLeft()).toBe(true);
+    if (applied.isLeft()) expect(applied.value.reason).toBe('notATablix');
   });
 });
 
 describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', () => {
-  /** Textbox insertado con longitud declarada (lo que deja el editor al insertar). */
   function insertTextboxIn(
     ctx: { root: RdlcNode; index: DocumentIndex },
     scope: ScopeRef,
@@ -239,7 +248,6 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
     return applied.value;
   }
 
-  /** Contenido de una celda: primer hijo de CellContents que no sea ColSpan/RowSpan. */
   function contentOfCell(cell: RdlcNode): RdlcNode | undefined {
     return cell
       .child('CellContents')
@@ -254,8 +262,6 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
     expect(tablix).toBeDefined();
     const cell = positionedCells(tablixRows(tablix!)[0]!)[0]!.cell;
 
-    // El contenido canónico de BC no declara tamaños: se sustituye por un
-    // textbox con longitud declarada, como deja el editor al insertar.
     const originalId = contentOfCell(cell)!.attribute('Name')!;
     const del = applyCommand(ctx, { cmd: 'deleteItem', id: originalId });
     expect(del.isRight()).toBe(true);
@@ -266,7 +272,6 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
       2,
       0.6,
     );
-    // Al insertar manda la celda: el ancho declarado es el suyo, no el pedido.
     const declaredWidth = contentOfCell(cell)!.child('Width')?.text();
 
     const applied = applyCommand(ctx, {
@@ -284,7 +289,6 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
     expect(undone.isRight()).toBe(true);
     expect(content.child('Width')?.text()).toBe(declaredWidth);
 
-    // Undo del resto de la cadena: byte exacto contra el corpus.
     expect(undoAll(ctx, inserted).isRight()).toBe(true);
     expect(undoAll(ctx, del.value).isRight()).toBe(true);
     expect(adapter.serialize(doc)).toBe(xml);
@@ -329,13 +333,11 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
   });
 
   it('una celda combinada toma la suma de las columnas que cubre', () => {
-    // `Tablix2` solo tiene una columna: la fusión se prueba en `LinesTable2`.
     const { doc, index } = open('SalesInvoiceESP.rdlc');
     const ctx = { root: doc.root, index };
     const tablix = index.get('LinesTable2');
     const row = tablixRows(tablix!)[0]!;
 
-    // Vacía las dos primeras celdas y deja un textbox en la primera.
     for (const positioned of positionedCells(row).slice(0, 2)) {
       const del = applyCommand(ctx, {
         cmd: 'deleteItem',
@@ -367,9 +369,7 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
 
     const anchorCell = positionedCells(tablixRows(tablix!)[0]!)[0]!.cell;
     const content = contentOfCell(anchorCell)!;
-    // En este modelo canónico el span vive dentro de `CellContents`.
     expect(anchorCell.child('CellContents')?.child('ColSpan')?.text()).toBe('2');
-    // 4cm (columna 0) + ancho actual de la columna 1.
     expect(readCm(content.child('Width')?.text())).toBeCloseTo(4 + columnWidths(tablix!)[1]!, 3);
     expect(before[1]).toBe(columnWidths(tablix!)[1]);
   });
@@ -382,10 +382,8 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
     const hierarchy = tablix!.child('TablixColumnHierarchy');
     const member = hierarchy?.child('TablixMembers')?.children('TablixMember')[0];
     expect(member?.child('TablixHeader')).toBeDefined();
-    // La cabecera que probamos cubre desde la columna 0.
     expect(memberLeafRange(hierarchy!, member!)?.start).toBe(0);
 
-    // Sustituye el contenido canónico de la cabecera por un textbox declarado.
     const headerCell = member!.child('TablixHeader')!.child('CellContents')!;
     const originalId = headerCell
       .children()
@@ -427,7 +425,7 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
   });
 
   it('resizeTable también ajusta el contenido declarado de las celdas', () => {
-    const { doc, index } = open('SalesInvoiceESP.rdlc');
+    const { xml, doc, index } = open('SalesInvoiceESP.rdlc');
     const ctx = { root: doc.root, index };
     const tablix = index.get('Tablix2');
     const cell = positionedCells(tablixRows(tablix!)[0]!)[0]!.cell;
@@ -461,6 +459,7 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
     expect(undoAll(ctx, applied.value).isRight()).toBe(true);
     expect(undoAll(ctx, inserted).isRight()).toBe(true);
     expect(undoAll(ctx, del.value).isRight()).toBe(true);
+    expect(adapter.serialize(doc)).toBe(xml);
   });
 
   it('el documento con contenidos ajustados sigue validando el XSD', () => {
@@ -470,20 +469,21 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
     const cell = positionedCells(tablixRows(tablix!)[0]!)[0]!.cell;
 
     const originalId = contentOfCell(cell)!.attribute('Name')!;
-    applyCommand(ctx, { cmd: 'deleteItem', id: originalId });
+    expect(applyCommand(ctx, { cmd: 'deleteItem', id: originalId }).isRight()).toBe(true);
     insertTextboxIn(ctx, { kind: 'tablixCell', id: 'Tablix2', row: 0, col: 0 }, 2, 0.6);
-    applyCommand(ctx, {
+    const column = applyCommand(ctx, {
       cmd: 'resizeColumn',
       id: 'Tablix2',
       column: 0,
       width: { value: 5, unit: 'cm' },
     });
-    applyCommand(ctx, {
+    const row = applyCommand(ctx, {
       cmd: 'resizeRow',
       id: 'Tablix2',
       row: 0,
       height: { value: 1.5, unit: 'cm' },
     });
+    expect([column.isRight(), row.isRight()]).toEqual([true, true]);
 
     const result = validator.validate(adapter.serialize(doc));
     expect(result.problems, result.problems.join(' | ')).toEqual([]);
@@ -495,8 +495,6 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
     const tablix = index.get('Tablix2');
     const cell = positionedCells(tablixRows(tablix!)[0]!)[0]!.cell;
 
-    // Contenido canónico sin longitudes declaradas: tras el resize la proyección
-    // lo presenta con el tamaño de la celda (el fallback manda).
     applyCommand(ctx, {
       cmd: 'resizeColumn',
       id: 'Tablix2',
@@ -507,8 +505,6 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
       .cells[0]!.content;
     expect(canonical?.width && readLengthCm(canonical.width)).toBeCloseTo(5, 3);
 
-    // Con longitud declarada la proyección usa el valor declarado (y el sync
-    // del resize lo acaba dejando en el tamaño de la celda).
     const originalId = contentOfCell(cell)!.attribute('Name')!;
     applyCommand(ctx, { cmd: 'deleteItem', id: originalId });
     insertTextboxIn(ctx, { kind: 'tablixCell', id: 'Tablix2', row: 0, col: 0 }, 2, 0.6);
@@ -524,7 +520,6 @@ describe('F2 · resize · el contenido de las celdas acompaña a la rejilla', ()
   });
 });
 
-/** Proyecta el documento y junta los items de todas las regiones. */
 function projectAll(name: string, doc: ReturnType<TrueFormatXmlAdapter['parse']>): ItemDto[] {
   const projection = projectionAdapter.project({
     sessionId: 'test',
@@ -539,7 +534,6 @@ function projectAll(name: string, doc: ReturnType<TrueFormatXmlAdapter['parse']>
   ];
 }
 
-/** Busca un Tablix por id en la proyección (dentro de rectángulos también). */
 function tablixOf(items: ItemDto[], id: string): TablixDto | undefined {
   for (const item of items) {
     if (item.kind === 'tablix' && item.id === id) return item;
@@ -551,7 +545,6 @@ function tablixOf(items: ItemDto[], id: string): TablixDto | undefined {
   return undefined;
 }
 
-/** cm de una longitud (evita depender de la proyección). */
 function readLengthCm(length: Length): number {
   switch (length.unit) {
     case 'cm':

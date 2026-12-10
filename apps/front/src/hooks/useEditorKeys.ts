@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { focusActiveTab, shouldLeaveCanvas } from './canvasA11y';
-import { deleteSelection, pasteIntoSelection, toggleTextFormat } from './editorCommands';
+import { pasteIntoSelection, toggleTextFormat } from './editorCommands';
 import { useGlobalKeys } from './useGlobalKeys';
 import type { WorkspaceCore } from './useWorkspace';
 import type { ItemEditing } from './useItemEditing';
@@ -8,23 +8,15 @@ import type { ItemEditing } from './useItemEditing';
 export interface EditorKeysOptions {
   core: WorkspaceCore;
   items: ItemEditing;
-  /** Multiselección actual (Supr borra en lote con un solo undo). */
-  selectedIds: string[];
   zoomFitWidth: () => void;
   zoomReset: () => void;
   onTogglePalette: () => void;
-  /** F2: abre el editor del textbox seleccionado (lo comprueba `App`). */
   onEditSelectedText?: () => void;
 }
 
-/**
- * Atajos globales del editor cableados con el núcleo y la edición. Vive en un
- * hook para que `App` no acumule una treintena de callbacks.
- */
 export function useEditorKeys({
   core,
   items,
-  selectedIds,
   zoomFitWidth,
   zoomReset,
   onTogglePalette,
@@ -32,8 +24,6 @@ export function useEditorKeys({
 }: EditorKeysOptions): void {
   const hasSelection = items.selectedItem !== undefined || items.selectedCell !== null;
 
-  // Salida del lienzo con teclado: con el lienzo enfocado y nada seleccionado
-  // (Esc ya subió hasta deseleccionar), Esc devuelve el foco a la pestaña activa.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       const target = event.target instanceof Element ? event.target : null;
@@ -56,7 +46,6 @@ export function useEditorKeys({
 
   useGlobalKeys({
     hasDocument: core.doc !== null,
-    // Una celda de Tablix también es selección (Esc sube a su tabla).
     hasSelection,
     onTogglePalette,
     onSave: () => void core.save(),
@@ -72,8 +61,7 @@ export function useEditorKeys({
     onZoomReset: zoomReset,
     onNudge: items.nudge,
     onFlushNudge: items.flushNudge,
-    // Borrar y pegar los comparte la paleta (`editorCommands`).
-    onDelete: () => deleteSelection(items, selectedIds),
+    onDelete: items.deleteSelected,
     onDuplicate: items.duplicateSelected,
     onCopy: items.copySelected,
     onCut: items.cutSelected,

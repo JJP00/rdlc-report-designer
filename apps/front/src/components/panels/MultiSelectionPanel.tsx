@@ -30,33 +30,17 @@ import { BorderField } from '@/components/panels/BorderField';
 import { PaddingSection } from '@/components/panels/PaddingSection';
 import { useStylePreview } from '@/hooks/scrubPreviewContext';
 import { useAvailableFonts } from '@/hooks/useAvailableFonts';
-import {
-  alignBoxes,
-  alignCommands,
-  distributeCommands,
-  topLevelIds,
-  type AlignBox,
-} from '@/lib/align';
+import { alignBoxes, alignCommands, distributeCommands, type AlignBox } from '@/lib/align';
 import { effectiveTextStyle, sameStyleValue, toPt } from '@/lib/style';
 
 export interface MultiSelectionPanelProps {
-  /** Items seleccionados (en orden de selección). */
   items: ItemDto[];
-  /** De los seleccionados, los que pueden moverse (no contenido de celda). */
   movableIds: string[];
-  /** Envía los comandos como un solo paso de undo (`batch`). */
   onBatchEdit: (commands: BatchableCommand[]) => void;
-  /** true si el id es contenido directo de una celda (para bordes/padding). */
   isCellContentId?: (id: string) => boolean;
-  /** Qué se está editando (solo cambia la cabecera): elementos o celdas. */
   label?: 'elementos' | 'celdas';
 }
 
-/**
- * Valor común entre los seleccionados, o `undefined` (mezcla). La igualdad es
- * **estructural**: los objetos de la proyección (bordes, padding…) no comparten
- * referencia aunque el valor sea idéntico.
- */
 function common<T>(
   items: ItemDto[],
   read: (item: ItemDto) => T,
@@ -67,24 +51,10 @@ function common<T>(
   return items.every((item) => equals(read(item), first)) ? first : undefined;
 }
 
-/**
- * Estilo de texto que se está **pintando**: para un textbox, el efectivo
- * (run > párrafo > item); para el resto, el declarado del item. Comparar solo
- * lo declarado marcaba «—» entre dos items que se ven iguales pero heredan el
- * estilo en niveles distintos.
- */
 function textStyleOf(item: ItemDto): StyleDto | undefined {
   return item.kind === 'textbox' ? effectiveTextStyle(item) : item.style;
 }
 
-/**
- * Panel de edición en lote (U3): propiedades comunes de estilo (texto, bordes,
- * padding, visibilidad), alinear/distribuir y borrado. Todo se envía en **un
- * solo `batch`** (un paso de undo) y el lienzo refresca con la proyección.
- *
- * Convención de estados mixtos: un control muestra «—» cuando los elementos no
- * comparten el valor; elegir uno lo aplica a todos.
- */
 export function MultiSelectionPanel({
   items,
   movableIds,
@@ -95,26 +65,12 @@ export function MultiSelectionPanel({
   const t = useT();
   const movable = alignBoxes(items, movableIds);
   const count = items.length;
-  // Un hijo seleccionado junto a su contenedor viaja con él: borrar ambos por
-  // separado rechazaba el `batch` entero (el hijo ya no existe tras quitar el
-  // padre) y no se borraba nada (BUG-35).
-  const deletableIds = useMemo(
-    () =>
-      topLevelIds(
-        items,
-        items.map((item) => item.id),
-      ),
-    [items],
-  );
-
-  /** Los bordes/padding no aplican al contenido de celdas (lo fija la celda). */
   const styledItems = useMemo(() => {
     if (!isCellContentId) return items;
     const styled = new Set(items.map((item) => item.id).filter((id) => !isCellContentId(id)));
     return items.filter((item) => styled.has(item.id));
   }, [items, isCellContentId]);
 
-  // Vista previa en el lienzo al arrastrar un valor (sin comando ni undo).
   const previewStyle = useStylePreview(styledItems.map((item) => item.id));
 
   const styleBatch = (patch: StylePatch): void => {
@@ -145,7 +101,7 @@ export function MultiSelectionPanel({
         variant="outline"
         size="sm"
         className="text-destructive"
-        onClick={() => onBatchEdit(deletableIds.map((id) => ({ cmd: 'deleteItem', id })))}
+        onClick={() => onBatchEdit([{ cmd: 'deleteItems', ids: items.map((item) => item.id) }])}
       >
         <Trash2 data-icon="inline-start" />
         {t(
@@ -159,18 +115,10 @@ export function MultiSelectionPanel({
   );
 }
 
-/* ------------------------------- secciones ------------------------------- */
-
-/** Tamaño y colores por defecto del editor cuando ningún nivel declara valor. */
 const DEFAULT_FONT_SIZE_PT = 10;
 const DEFAULT_TEXT_COLOR = '#111827';
 const DEFAULT_BACKGROUND = '#ffffff';
 
-/**
- * Fuente, tamaño y formato común del texto, sobre el **valor efectivo con su
- * defecto**: dos textboxes sin `<FontFamily>` declarado se ven igual (Arial) y
- * deben compararse igual, no como «—».
- */
 function TextSection({
   items,
   onStyle,
@@ -193,7 +141,6 @@ function TextSection({
   }, [fonts, items]);
 
   const family = common(items, (item) => textStyleOf(item)?.fontFamily ?? DEFAULT_FONT_FAMILY);
-  /** Tamaño común en pt (se compara en pt: los items pueden declararlo en mm, cm…). */
   const sizePt = useMemo(() => {
     if (items.length === 0) return null;
     const sizes = items.map(
@@ -315,7 +262,6 @@ function TextSection({
   );
 }
 
-/** Bordes (lados mezclados editables) y padding con los controles del panel de un item. */
 function BoxSection({
   items,
   onStyle,
@@ -325,7 +271,6 @@ function BoxSection({
   onStyle: (patch: StylePatch) => void;
   onPreview: (patch: StylePatch | null) => void;
 }): ReactNode {
-  /** Lados que difieren entre los seleccionados: se marcan «—» y se dejan editar. */
   const mixedSides = useMemo(() => {
     const sides: (keyof BorderSides)[] = ['top', 'left', 'bottom', 'right'];
     const mixed = new Set<keyof BorderSides>();
@@ -355,11 +300,6 @@ function BoxSection({
   );
 }
 
-/**
- * Visibilidad efectiva en lote: `Hidden` sin declarar = **Visible** (defecto
- * RDL), así que dos items sin declaración comparan igual (Visible), no «—».
- * Las expresiones no se pueden editar en lote (se muestran como mezcla).
- */
 function VisibilitySection({
   items,
   onBatchEdit,
@@ -386,8 +326,6 @@ function VisibilitySection({
         value={hidden === true ? 'hidden' : hidden === false ? 'visible' : ''}
         onChange={(event) => {
           if (!event.target.value) return;
-          // «Visible» quita la declaración (vuelve a la predeterminada), como el
-          // panel de un solo item.
           const next = event.target.value === 'hidden' ? true : null;
           onBatchEdit(items.map((item) => ({ cmd: 'setVisibility', id: item.id, hidden: next })));
         }}
@@ -400,7 +338,6 @@ function VisibilitySection({
   );
 }
 
-/** Alinear/distribuir por la caja envolvente de los items movibles. */
 function AlignSection({
   movable,
   onBatchEdit,

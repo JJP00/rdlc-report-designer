@@ -13,22 +13,12 @@ import { FormatField } from './FormatField';
 
 interface TextPanelProps {
   item: TextboxDto;
-  /** Edita UN TextRun (texto plano o `=expresión`); commit con Enter o al salir. */
   onSetText: (p: number, r: number, value: string) => void;
-  /** Etiqueta de diseñador del run (`<Label>`); `null` la quita. */
   onSetLabel: (p: number, r: number, label: string | null) => void;
-  /** Estilo del item (fuente, colores, alineación, viñetas). */
   onSetStyle: (patch: StylePatch) => void;
-  /** Abre el editor de texto (párrafos → runs). */
   onOpenEditor: () => void;
 }
 
-/**
- * Panel de texto/expresión. El caso **simple** (un párrafo, un run) se edita
- * aquí mismo (valor y **etiqueta** `<Label>`); el **texto mixto** (varios
- * párrafos o runs) se edita en el editor de texto que abre el botón (y el menú
- * contextual del item).
- */
 export function TextPanel({
   item,
   onSetText,
@@ -63,8 +53,6 @@ export function TextPanel({
             onLabel={(label) => onSetLabel(0, 0, label)}
           />
         ) : (
-          /* Caso mixto sin nota: el badge de arriba y el botón de abajo ya
-             hacen el trabajo (barrido de microcopy). */
           <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
             {item.paragraphs.slice(0, 4).map((paragraph, p) => (
               <li key={p} className="truncate">
@@ -78,9 +66,6 @@ export function TextPanel({
 
         <div className="flex flex-col gap-1.5">
           <span className="text-[11px] text-muted-foreground">{t('text.panel.formatLabel')}</span>
-          {/* Efectivo (run > párrafo > item); con runs distintos muestra «Mixto»
-              y el cambio lo aplica el comando a todos los runs. Las expresiones
-              se editan con Monaco; las cadenas .NET, con el campo simple. */}
           <FormatField
             value={commonEffectiveFormat(item.paragraphs, item.style)}
             onChange={(format) => onSetStyle({ format })}
@@ -99,7 +84,6 @@ export function TextPanel({
   );
 }
 
-/** Resumen corto de un run para el caso mixto. */
 function runSummary(t: Translator['t'], run: TextRunDto): string {
   if (run.value.trimStart().startsWith('=')) {
     return run.label !== undefined && run.label !== ''
@@ -117,7 +101,6 @@ function RunField({
   onLabel,
 }: {
   index: string;
-  /** Etiqueta de diseñador del run (`<Label>`). */
   label?: string;
   value: string;
   onCommit: (value: string) => void;
@@ -162,8 +145,6 @@ function RunField({
           <span className="text-[10px] text-muted-foreground">{t('text.run.kindText')}</span>
         )}
       </div>
-      {/* Texto y expresión en el mismo Monaco: escribir el `=` no cambia de
-          editor ni pierde el foco. */}
       <ExpressionEditor
         value={value}
         mode="expression"

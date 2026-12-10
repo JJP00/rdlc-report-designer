@@ -1,9 +1,3 @@
-/**
- * Panel de imagen (ES).
- *
- * Valores **byte a byte** los que la app mostraba con los textos hardcodeados,
- * salvo el recorte del barrido de microcopy (`canvasNote`, guía 0006 §inventario).
- */
 export const image = {
   title: 'Imagen',
   noSource: 'sin origen',

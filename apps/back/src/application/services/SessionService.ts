@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { IPC_EVENTS } from '@rdlc-designer/contracts';
 import type { ListedSession, ProjectionDto } from '@rdlc-designer/contracts';
 import { Injectable, Inject } from '@nestjs/common';
+import { selectionRoots } from '../../domain/document/selection/selectionRoots.js';
 import { copyCellContents } from '../../domain/document/commands/pasteCells.js';
 import { DocumentIndex } from '../../domain/document/index/DocumentIndex.js';
 import { lintDocument } from '../../domain/lint/lintDocument.js';
@@ -44,6 +45,7 @@ import type {
   EditTarget,
   ISessionService,
   OpenSessionResult,
+  SaveOptions,
   SaveSessionResult,
   SaveWarningReason,
   TouchOptions,
@@ -53,21 +55,15 @@ interface Session {
   sessionId: string;
   filePath: string;
   document: RdlcDocument;
-  /** Índice Name → nodo (O(1) por comando). */
   index: DocumentIndex;
-  /** Bytes leídos del disco (referencia para el guardado quirúrgico). */
   originalBytes: Buffer;
   version: number;
   dirty: boolean;
-  /** mtime de la última escritura propia (filtra el eco del watcher). */
   lastWriteMs: number;
-  /** Tamaño del fichero en la última referencia (mtime solo no basta). */
   lastWriteSize: number;
-  /** true mientras escribimos: el watcher ignora esos eventos. */
   writing: boolean;
-  /** true si el fichero desapareció del disco (borrado/movido externo, BUG-55). */
   missing: boolean;
-  /** Subárboles desprendidos copiados/cortados (portapapeles de la sesión). */
+  reportedConflict?: Buffer;
   clipboard?: ClipboardContent;
   unwatch?: Unwatch;
 }
@@ -75,7 +71,6 @@ interface Session {
 @Injectable()
 export class SessionService implements ISessionService {
   private readonly sessions = new Map<string, Session>();
-  /** Colas de operaciones por sesión (save/saveAs/reload serializados, BUG-54). */
   private readonly sessionLocks = new Map<string, Promise<unknown>>();
 
   constructor(
@@ -88,7 +83,6 @@ export class SessionService implements ISessionService {
     @Inject(EVENT_BUS_PORT) private readonly events: EventBusPort,
   ) {}
 
-  /** Sesiones vivas en orden de apertura (re-adopción del front, BUG-51). */
   listSessions(): ListedSession[] {
     return [...this.sessions.values()].map((session) => ({
       sessionId: session.sessionId,
@@ -110,8 +104,6 @@ export class SessionService implements ISessionService {
     const parsed = this.tryParse(filePath, read.value);
     if (parsed.isLeft()) return left(parsed.value);
 
-    // RDL y RDLC comparten el esquema 2016/01; otras versiones no se abren
-    // (ver `checkSupportedSchema`).
     const schemaProblem = checkSupportedSchema(filePath, parsed.value.root);
     if (schemaProblem) return left(schemaProblem);
 
@@ -122,9 +114,6 @@ export class SessionService implements ISessionService {
       return left(IoError.create('read', filePath, error));
     }
 
-    // Validación de esquema al importar: avisa, no bloquea (el usuario puede
-    // querer arreglar un fichero roto con la herramienta). Se valida antes de
-    // registrar nada: un validador que lance no deja sesión ni watcher (BUG-23).
     let validation: SchemaValidationResult;
     try {
       validation = this.schema.validate(read.value.toString('utf8'));
@@ -147,9 +136,6 @@ export class SessionService implements ISessionService {
       missing: false,
     };
 
-    // El watcher se arranca **antes** de registrar la sesión: si falla
-    // (permisos, límite de descriptores, ruta de red) no queda sesión huérfana
-    // en el mapa (BUG-24).
     let unwatch: Unwatch;
     try {
       unwatch = await this.fileWatcher.watch(
@@ -177,8 +163,6 @@ export class SessionService implements ISessionService {
   }
 
   async createNew(filePath: string): Promise<Either<DomainError, OpenSessionResult>> {
-    // La plantilla en blanco se escribe y se abre como cualquier informe: a
-    // partir de ahí la sesión no tiene nada especial (comandos normales).
     try {
       await this.fileSystem.writeFile(filePath, Buffer.from(BLANK_REPORT_XML, 'utf8'));
     } catch (error) {
@@ -187,31 +171,28 @@ export class SessionService implements ISessionService {
     return this.open(filePath);
   }
 
-  /** Serializado con las demás operaciones de fichero de la sesión (BUG-54). */
-  async save(sessionId: string): Promise<Either<DomainError, SaveSessionResult>> {
-    return this.enqueue(sessionId, () => this.saveLocked(sessionId));
+  async save(
+    sessionId: string,
+    options?: SaveOptions,
+  ): Promise<Either<DomainError, SaveSessionResult>> {
+    return this.enqueue(sessionId, () => this.saveLocked(sessionId, options?.overwrite === true));
   }
 
-  private async saveLocked(sessionId: string): Promise<Either<DomainError, SaveSessionResult>> {
+  private async saveLocked(
+    sessionId: string,
+    overwrite: boolean,
+  ): Promise<Either<DomainError, SaveSessionResult>> {
     const session = this.sessions.get(sessionId);
     if (!session) return left(UnknownSessionError.create(sessionId));
 
-    // El watcher también detecta cambios externos, pero puede perder el evento
-    // (debounce, unidad de red): Guardar comprueba el disco para no pisar una
-    // edición externa en silencio (BUG-20).
     if (!(await this.referenceStillOnDisk(session))) {
-      // La referencia avanza al estado externo actual (BUG-52): un «Guardar y
-      // sobrescribir» posterior no vuelve a rechazarse por **este mismo**
-      // cambio; otro cambio distinto sí se detectará (mtime/tamaño distintos o
-      // bytes distintos de `originalBytes`, que solo avanza en `writeTo`).
-      try {
-        const diskStat = await this.fileSystem.stat(session.filePath);
-        session.lastWriteMs = diskStat.mtimeMs;
-        session.lastWriteSize = diskStat.size;
-      } catch {
-        // No se pudo leer el estado: el siguiente intento lo comprobará igual.
+      const read = await this.tryRead(session.filePath);
+      const external = read.isRight() ? read.value : undefined;
+      const accepted = overwrite && external && session.reportedConflict?.equals(external);
+      if (!accepted) {
+        session.reportedConflict = external;
+        return left(FileConflictError.create(session.filePath));
       }
-      return left(FileConflictError.create(session.filePath));
     }
 
     const serialized = this.serializeValidated(session);
@@ -227,7 +208,6 @@ export class SessionService implements ISessionService {
     });
   }
 
-  /** Serializado con las demás operaciones de fichero de la sesión (BUG-54). */
   async saveAs(
     sessionId: string,
     filePath: string,
@@ -248,9 +228,6 @@ export class SessionService implements ISessionService {
     const written = await this.writeTo(session, filePath, serialized.value.bytes);
     if (written.isLeft()) return left(written.value);
 
-    // El watcher nuevo se crea **antes** de soltar el viejo (BUG-56): si falla
-    // (permisos, límite de descriptores…), el guardado ya está consumado y la
-    // sesión sigue siendo consistente; solo se avisa de que no hay vigilancia.
     let unwatch: Unwatch | undefined;
     let warningReason: SaveWarningReason | undefined;
     try {
@@ -267,8 +244,6 @@ export class SessionService implements ISessionService {
       warningReason = 'watchUnsupported';
     }
 
-    // La sesión pasa a apuntar al fichero nuevo; el watcher viejo (ruta
-    // antigua) se suelta en cualquier caso.
     session.unwatch?.();
     session.unwatch = unwatch;
     session.filePath = filePath;
@@ -281,7 +256,6 @@ export class SessionService implements ISessionService {
     });
   }
 
-  /** Serializado con las demás operaciones de fichero de la sesión (BUG-54). */
   async reload(sessionId: string): Promise<Either<DomainError, OpenSessionResult>> {
     return this.enqueue(sessionId, () => this.reloadLocked(sessionId));
   }
@@ -295,9 +269,6 @@ export class SessionService implements ISessionService {
     const parsed = this.tryParse(session.filePath, read.value);
     if (parsed.isLeft()) return left(parsed.value);
 
-    // Recargar pasa por las mismas comprobaciones que abrir (BUG-27): un RDL de
-    // otra versión no se carga en silencio y el siguiente guardado no lo
-    // reescribiría en orden 2016.
     const schemaProblem = checkSupportedSchema(session.filePath, parsed.value.root);
     if (schemaProblem) return left(schemaProblem);
 
@@ -308,8 +279,6 @@ export class SessionService implements ISessionService {
       return left(IoError.create('read', session.filePath, error));
     }
 
-    // Se valida antes de tocar la sesión: un validador que lance no la deja a
-    // medias (la recarga sigue avisando, no bloquea).
     let validation: SchemaValidationResult;
     try {
       validation = this.schema.validate(read.value.toString('utf8'));
@@ -317,16 +286,14 @@ export class SessionService implements ISessionService {
       return left(UnexpectedError.create(error));
     }
 
-    // Se descarta el documento local (el usuario eligió «Recargar»): journal,
-    // portapapeles y dirty se van con él.
     session.document = parsed.value;
     session.index = DocumentIndex.build(parsed.value.root);
     session.originalBytes = read.value;
+    session.reportedConflict = undefined;
     session.version += 1;
     session.lastWriteMs = diskStat.mtimeMs;
     session.lastWriteSize = diskStat.size;
     session.clipboard = undefined;
-    // La recarga leyó del disco: el fichero existe (si estaba «missing», vuelve).
     this.clearMissing(session);
     if (session.dirty) {
       session.dirty = false;
@@ -348,7 +315,6 @@ export class SessionService implements ISessionService {
     const session = this.sessions.get(sessionId);
     if (!session) return left(UnknownSessionError.create(sessionId));
 
-    // Con cambios sin guardar no se cierra en silencio: decide el usuario.
     if (session.dirty && options?.force !== true) {
       return right({ closed: false, reason: 'dirty' });
     }
@@ -359,32 +325,25 @@ export class SessionService implements ISessionService {
     return right({ closed: true });
   }
 
-  /* ------------------- acceso de edición (comandos) ------------------- */
-
   getEditTarget(sessionId: string): Either<DomainError, EditTarget> {
     const session = this.sessions.get(sessionId);
     if (!session) return left(UnknownSessionError.create(sessionId));
     return right({ document: session.document, index: session.index });
   }
 
-  /**
-   * Guarda subárboles **desprendidos** en el portapapeles de la sesión: al
-   * clonar se pierde el vínculo con el documento, así que pegarlos más tarde (o
-   * tras deshacer el borrado) no depende de que los originales sigan existiendo.
-   * Acepta varios ids (multiselección) y conserva su orden.
-   */
-  copyToClipboard(sessionId: string, ids: string[]): Either<DomainError, void> {
+  copyToClipboard(sessionId: string, ids: string[]): Either<DomainError, string[]> {
     const session = this.sessions.get(sessionId);
     if (!session) return left(UnknownSessionError.create(sessionId));
 
+    const roots = selectionRoots(session.index, ids);
     const nodes: RdlcNode[] = [];
-    for (const id of ids) {
+    for (const id of roots) {
       const node = session.index.get(id);
       if (!node) return left(CommandRejectedError.of('itemMissing', { id }));
       nodes.push(node.clone());
     }
     session.clipboard = { kind: 'items', nodes };
-    return right(undefined);
+    return right(roots);
   }
 
   copyCellsToClipboard(
@@ -401,7 +360,6 @@ export class SessionService implements ISessionService {
       cells,
     );
     if (copied.isLeft()) return left(copied.value);
-    // Todo vacío: no hay nada que copiar y el portapapeles anterior se conserva.
     if (copied.value.length === 0) return left(CommandRejectedError.of('cellsNothingToCopy'));
 
     session.clipboard = { kind: 'cells', entries: copied.value };
@@ -448,28 +406,18 @@ export class SessionService implements ISessionService {
     return this.sessions.get(sessionId)?.version ?? 0;
   }
 
-  /** Proyección vigente (el front deshace con ella un optimismo rechazado). */
   projectionOf(sessionId: string): Either<DomainError, ProjectionDto> {
     const session = this.sessions.get(sessionId);
     if (!session) return left(UnknownSessionError.create(sessionId));
     return right(this.project(session));
   }
 
-  /**
-   * Hallazgos del lint de BC sobre el documento **vigente** en memoria (solo
-   * lectura: no recarga del disco ni muta nada).
-   */
   lintOf(sessionId: string): Either<DomainError, LintFinding[]> {
     const session = this.sessions.get(sessionId);
     if (!session) return left(UnknownSessionError.create(sessionId));
     return right(lintDocument(session.document.root));
   }
 
-  /**
-   * Recalcula `dirty` contra los bytes de referencia: si deshacer/rehacer dejó
-   * el documento exactamente como estaba en disco, la sesión vuelve a estar
-   * limpia (no tiene sentido pedir «guardar» por cambios que ya no existen).
-   */
   refreshDirty(sessionId: string): void {
     const session = this.sessions.get(sessionId);
     if (!session || !session.dirty) return;
@@ -483,15 +431,6 @@ export class SessionService implements ISessionService {
     this.events.send(IPC_EVENTS.dirtyChanged, { sessionId, dirty: false });
   }
 
-  /* --------------------------- interno -------------------------------- */
-
-  /**
-   * Serializa las operaciones que escriben o releen el fichero de una sesión
-   * (save/saveAs/reload, BUG-54): un segundo Ctrl+S espera al primero y nunca
-   * ve una referencia a medias (falso E_CONFLICT). La cola absorbe los errores
-   * para no envenenar al siguiente eslabón y se retira al quedar vacía.
-   * `open`/`createNew` no pasan por aquí: crean sesiones nuevas.
-   */
   private enqueue<T>(sessionId: string, operation: () => Promise<T>): Promise<T> {
     const previous = this.sessionLocks.get(sessionId) ?? Promise.resolve();
     const task = previous.then(operation, operation);
@@ -512,38 +451,22 @@ export class SessionService implements ISessionService {
 
     try {
       const stat = await this.fileSystem.stat(session.filePath);
-      // El fichero está en disco: si se había dado por perdido, ha vuelto
-      // (BUG-55). Se emite solo en la transición.
       this.clearMissing(session);
 
-      // Camino rápido: mtime y tamaño idénticos a la referencia (eco de
-      // nuestra propia escritura o fichero intacto). Nada que hacer.
       if (stat.mtimeMs === session.lastWriteMs && stat.size === session.lastWriteSize) {
         return;
       }
 
-      // El mtime no basta para distinguir el eco propio de un reemplazo
-      // externo: Explorer/robocopy/`git restore` pueden conservar el mtime
-      // anterior. Si el mtime **no avanza**, manda el contenido comparado con
-      // la referencia (BUG-21); si avanza se conserva la semántica de siempre
-      // (cualquier escritura externa recarga o avisa).
       const bytes = await this.fileSystem.readFile(session.filePath);
       if (stat.mtimeMs <= session.lastWriteMs && bytes.equals(session.originalBytes)) {
-        // Mismo contenido: solo se actualiza la referencia del disco.
         session.lastWriteMs = stat.mtimeMs;
         session.lastWriteSize = stat.size;
         return;
       }
 
-      // El fichero cambió en disco pero hay ediciones sin guardar: no se pisa el
-      // trabajo del usuario (se perdería en silencio). Se avisa al front y la
-      // decisión (recargar / sobrescribir) queda para el diálogo de conflicto.
       if (session.dirty) {
-        // La referencia de disco pasa al estado externo: si el usuario decide
-        // «sobrescribir», el guardado posterior no vuelve a rechazarse por este
-        // mismo cambio (el aviso ya se dio); otro cambio distinto sí se detecta.
-        session.lastWriteMs = stat.mtimeMs;
-        session.lastWriteSize = stat.size;
+        if (session.reportedConflict?.equals(bytes)) return;
+        session.reportedConflict = bytes;
         this.events.send(IPC_EVENTS.conflictDetected, {
           sessionId,
           filePath: session.filePath,
@@ -551,9 +474,6 @@ export class SessionService implements ISessionService {
         return;
       }
 
-      // Sesión limpia: el cambio externo se recarga o, si no se puede, se avisa
-      // suave (BUG-53). Sin ediciones locales no hay nada que proteger: hablar
-      // de «conflicto» dejaría banner/diálogo pegados sobre un fichero bueno.
       let doc: RdlcDocument;
       try {
         doc = this.parser.parse(bytes.toString('utf8'));
@@ -562,8 +482,6 @@ export class SessionService implements ISessionService {
         return;
       }
 
-      // El cambio externo pasa por la misma comprobación de esquema que open
-      // (BUG-27): un RDL de otra versión no se carga en silencio.
       if (checkSupportedSchema(session.filePath, doc.root)) {
         this.sendExternalReloadFailed(session, 'unsupportedSchema');
         return;
@@ -572,7 +490,7 @@ export class SessionService implements ISessionService {
       session.document = doc;
       session.index = DocumentIndex.build(doc.root);
       session.originalBytes = bytes;
-      // El portapapeles guardaba nodos del documento anterior: se descarta.
+      session.reportedConflict = undefined;
       session.clipboard = undefined;
       session.version += 1;
       session.lastWriteMs = stat.mtimeMs;
@@ -584,9 +502,6 @@ export class SessionService implements ISessionService {
         reason: 'external',
       });
     } catch {
-      // stat/read fallaron (fichero a medias, permisos): la sesión se deja como
-      // está. Con ediciones locales se conserva el diálogo de conflicto; limpia,
-      // basta el aviso suave (BUG-53).
       if (session.dirty) {
         this.events.send(IPC_EVENTS.conflictDetected, {
           sessionId,
@@ -598,24 +513,14 @@ export class SessionService implements ISessionService {
     }
   }
 
-  /**
-   * El fichero de la sesión desapareció del disco (chokidar `unlink`, BUG-55).
-   * Un `unlink` puede ser la mitad de un `rename` atómico (Explorer, robocopy):
-   * si el fichero sigue ahí, no ha pasado nada. Las escrituras propias también
-   * renombran encima, así que mientras `writing` el evento se ignora. Se emite
-   * solo en la transición a «no está».
-   */
   private async onFileUnlinked(sessionId: string): Promise<void> {
     const session = this.sessions.get(sessionId);
     if (!session || session.writing) return;
 
     try {
       await this.fileSystem.stat(session.filePath);
-      // Sigue existiendo: era el lado de un reemplazo atómico.
       return;
-    } catch {
-      // Ya no está: se avisa (una sola vez por transición).
-    }
+    } catch {}
 
     if (session.missing) return;
     session.missing = true;
@@ -626,7 +531,6 @@ export class SessionService implements ISessionService {
     });
   }
 
-  /** El fichero vuelve a estar en disco: se limpia `missing` solo en la transición. */
   private clearMissing(session: Session, filePath = session.filePath): void {
     if (!session.missing) return;
     session.missing = false;
@@ -637,7 +541,6 @@ export class SessionService implements ISessionService {
     });
   }
 
-  /** Cambio externo no recargable en una sesión limpia: aviso suave, sin diálogo. */
   private sendExternalReloadFailed(
     session: Session,
     reason: 'unreadable' | 'unsupportedSchema',
@@ -655,15 +558,9 @@ export class SessionService implements ISessionService {
       filePath: session.filePath,
       document: session.document,
       version: session.version,
-    }) as ProjectionDto;
+    });
   }
 
-  /* --------------------- guardado (compartido con «Guardar como») ---------- */
-
-  /**
-   * Serializa y **valida contra el XSD antes de escribir**: BC rompe con un XML
-   * inválido, así que un guardado que lo rompería se rechaza en seco.
-   */
   private serializeValidated(
     session: Session,
   ): Either<DomainError, { bytes: Buffer; bytesIdentical: boolean }> {
@@ -672,8 +569,6 @@ export class SessionService implements ISessionService {
     try {
       validation = this.schema.validate(xml);
     } catch (error) {
-      // Sin validación no se escribe: un validador que lance se reporta como
-      // E_VALIDATION (nunca deja escapar la excepción) (BUG-23).
       const problem = error instanceof Error ? error.message : String(error);
       return left(ValidationFailedError.create([problem]));
     }
@@ -684,18 +579,11 @@ export class SessionService implements ISessionService {
     return right({ bytes, bytesIdentical: bytes.equals(session.originalBytes) });
   }
 
-  /**
-   * ¿Sigue el disco en el estado de referencia de la sesión? Compara
-   * mtime/tamaño y, si difieren, el contenido: un mtime distinto con los mismos
-   * bytes (un `touch`, una copia que preserva el contenido) no es conflicto.
-   */
   private async referenceStillOnDisk(session: Session): Promise<boolean> {
     let stat: FileStat;
     try {
       stat = await this.fileSystem.stat(session.filePath);
     } catch {
-      // No se pudo leer el estado (p. ej. borrado por fuera): se intenta la
-      // escritura, que dará el error definitivo o recreará el fichero.
       return true;
     }
     if (stat.mtimeMs === session.lastWriteMs && stat.size === session.lastWriteSize) {
@@ -704,7 +592,6 @@ export class SessionService implements ISessionService {
     try {
       const bytes = await this.fileSystem.readFile(session.filePath);
       if (bytes.equals(session.originalBytes)) {
-        // Mismo contenido: solo ha cambiado el metadato de disco.
         session.lastWriteMs = stat.mtimeMs;
         session.lastWriteSize = stat.size;
         return true;
@@ -715,7 +602,6 @@ export class SessionService implements ISessionService {
     return false;
   }
 
-  /** Escribe los bytes y actualiza la referencia del disco (mtime/original). */
   private async writeTo(
     session: Session,
     filePath: string,
@@ -728,8 +614,7 @@ export class SessionService implements ISessionService {
       session.lastWriteMs = stat.mtimeMs;
       session.lastWriteSize = stat.size;
       session.originalBytes = bytes;
-      // El guardado (re)creó el fichero: si se había dado por perdido, vuelve
-      // (BUG-55). En `saveAs` se pasó la ruta nueva.
+      session.reportedConflict = undefined;
       this.clearMissing(session, filePath);
       return right(undefined);
     } catch (error) {
@@ -739,7 +624,6 @@ export class SessionService implements ISessionService {
     }
   }
 
-  /** Guardado consumado: marca limpio y emite los avisos al front. */
   private markSaved(session: Session, filePath: string): void {
     session.document.markClean();
     if (session.dirty) {
@@ -766,15 +650,9 @@ export class SessionService implements ISessionService {
   }
 }
 
-/** Namespace del esquema que el dominio sabe editar (RDL y RDLC lo comparten). */
 const RDL_2016_NAMESPACE =
   'http://schemas.microsoft.com/sqlserver/reporting/2016/01/reportdefinition';
 
-/**
- * Comprueba que el fichero es un informe RDL/RDLC **2016/01**. Un RDL anterior
- * usa `Report > Body` (sin `ReportSections`) y el dominio lo escribiría en
- * orden canónico 2016: mejor rechazarlo con un motivo claro que abrirlo vacío.
- */
 function checkSupportedSchema(filePath: string, root: RdlcNode): DomainError | null {
   if (root.tagName !== 'Report') {
     return InvalidXmlError.create(filePath, `<${root.tagName}> no es un informe RDL/RDLC`);

@@ -3,24 +3,15 @@ import { useMemo } from 'react';
 import { findItem } from '@/lib/projection';
 import { selectedCellContents, type SelectedCell } from '@/lib/tablix';
 
-/**
- * Qué edita el panel de lote (U3): la multiselección de items o, si lo que hay
- * seleccionado es un **rango de celdas**, los contenidos de esas celdas (para
- * editar su estilo/visibilidad a la vez aunque la celda esté anclada).
- */
 export interface BatchSelection {
-  /** Items a editar en lote. */
   items: ItemDto[];
-  /** Movibles (solo items; el contenido de una celda lo fija la celda). */
   movableIds: string[];
-  /** El lote viene de celdas seleccionadas (la cabecera dice «N celdas»). */
   fromCells: boolean;
 }
 
 export function useBatchSelection(options: {
   projection: ProjectionDto | null;
   selectedIds: string[];
-  /** Items completos de la multiselección de items. */
   selectedItems: ItemDto[];
   movableIds: string[];
   selectedCell: SelectedCell | null;
@@ -31,8 +22,6 @@ export function useBatchSelection(options: {
     if (!projection || !selectedCell || selectedIds.length > 0) return [];
     const tablix = findItem(projection, selectedCell.id);
     if (tablix?.kind !== 'tablix') return [];
-    // `selectionCells` da columnas de **rejilla**: con fusiones el índice del
-    // array de celdas no coincide (antes se editaban otros textboxes).
     return selectedCellContents(tablix, selectedCell);
   }, [projection, selectedCell, selectedIds]);
 

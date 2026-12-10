@@ -5,14 +5,6 @@ import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXm
 import { corpusByName } from '../golden/fixtures.js';
 import { appliedOf, undoAll } from './command-test-utils.js';
 
-/**
- * `insertItem.item.style` viaja en el contrato (MCP/IPC). Antes se aceptaba y se
- * descartaba en silencio: el agente recibía `ok:true` y el item nacía sin fuente
- * ni bordes. Ahora se aplica con la misma lógica que `setStyle` (fuente a los
- * runs, `TextAlign` a los párrafos, bordes y `VerticalAlign` al item) y el eco
- * de `applied` lo incluye.
- */
-
 const adapter = new TrueFormatXmlAdapter();
 
 function open(name: string): {
@@ -28,7 +20,6 @@ function open(name: string): {
 const cm = (value: number): { value: number; unit: 'cm' } => ({ value, unit: 'cm' });
 const pt = (value: number): { value: number; unit: 'pt' } => ({ value, unit: 'pt' });
 
-/** XML del item `name` (de su apertura al cierre de su etiqueta). */
 function itemXml(output: string, name: string, tag: 'Textbox' | 'Rectangle'): string {
   const start = output.indexOf(`<${tag} Name="${name}"`);
   expect(start).toBeGreaterThanOrEqual(0);
@@ -72,13 +63,11 @@ describe('insertItem con style', () => {
 
     const textbox = itemXml(adapter.serialize(doc), 'ReportTitle', 'Textbox');
 
-    // Fuente en el run (lo que BC y RB leen), no solo en el item.
     const run = textbox.slice(textbox.indexOf('<TextRun>'), textbox.indexOf('</TextRun>'));
     expect(run).toContain('<FontFamily>Arial</FontFamily>');
     expect(run).toContain('<FontSize>22pt</FontSize>');
     expect(run).toContain('<FontWeight>Bold</FontWeight>');
     expect(run).toContain('<FontStyle>Italic</FontStyle>');
-    // `TextAlign` va al párrafo; `VerticalAlign` y los bordes, al item.
     expect(textbox).toContain('<TextAlign>Center</TextAlign>');
     expect(textbox).toContain('<VerticalAlign>Middle</VerticalAlign>');
     expect(textbox).toContain('<TopBorder>');
@@ -176,7 +165,6 @@ describe('insertItem con style', () => {
       },
     );
     expect(rect.isRight()).toBe(true);
-    // El caso de uso real reconstruye el índice tras comandos estructurales.
     const rebuilt = { root: doc.root, index: DocumentIndex.build(doc.root) };
 
     const child = applyCommand(rebuilt, {
@@ -255,7 +243,6 @@ describe('insertItem con style', () => {
           left: cm(1),
           width: cm(5),
           height: cm(1),
-          // El esquema Zod no deja pasar esto: se fuerza para probar el dominio.
           style: { fontFamily: 'Arial', glow: 'yes' } as never,
         },
       },

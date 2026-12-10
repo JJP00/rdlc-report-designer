@@ -2,8 +2,6 @@ import type { ItemDto, RectangleDto, TablixDto, TextboxDto } from '@rdlc-designe
 import { describe, expect, it } from 'vitest';
 import { hitTestItems } from './hit';
 
-/** Hit-test del lienzo: item de arriba + contenedor donde insertar. */
-
 function box(
   id: string,
   leftCm: number,
@@ -26,10 +24,6 @@ function box(
 
 const fallback = { kind: 'body' } as const;
 
-/**
- * Tablix con cabecera de columna ocupada (Textbox73), cabecera de fila vacía y
- * esquina vacía: los tres huecos de G8.
- */
 function tablixWithHeaders(): TablixDto {
   return {
     kind: 'tablix',
@@ -72,7 +66,6 @@ describe('hitTestItems', () => {
   });
 
   it('el ZIndex manda sobre el orden del XML (el que está encima gana)', () => {
-    // `Alto` va primero en el XML pero con ZIndex mayor: se pinta y se golpea él.
     const items = [box('Alto', 0, 0, 5, 5, 10), box('Bajo', 0, 0, 5, 5, 1)];
 
     expect(hitTestItems(items, { x: 1, y: 1 }, fallback).item?.id).toBe('Alto');
@@ -132,7 +125,6 @@ describe('hitTestItems', () => {
     expect(hit.item?.id).toBe('Dentro');
     expect(hit.scope).toEqual({ kind: 'rectangle', id: 'Interno' });
     expect(hit.index).toBe(1);
-    // El punto llega en coordenadas del contenedor de inserción.
     expect(hit.point).toEqual({ x: 1, y: 1 });
   });
 
@@ -177,7 +169,6 @@ describe('hitTestItems', () => {
     expect(hit.scope).toEqual({ kind: 'tablixCell', id: 'Tablix1', row: 0, col: 1 });
     expect(hit.cells).toEqual([{ id: 'Tablix1', row: 0, col: 1 }]);
     expect(hit.index).toBe(0);
-    // El punto llega en coordenadas de la celda.
     expect(hit.point).toEqual({ x: 1, y: 1 });
   });
 
@@ -210,7 +201,6 @@ describe('hitTestItems', () => {
     expect(hit.scope).toEqual({ kind: 'tablixCell', id: 'Tablix1', row: 0, col: 0 });
     expect(hit.cells).toEqual([{ id: 'Tablix1', row: 0, col: 0 }]);
     expect(hit.index).toBe(1);
-    // El punto sigue en coordenadas del contenedor de inserción (la celda).
     expect(hit.point).toEqual({ x: 2, y: 1 });
   });
 
@@ -246,7 +236,6 @@ describe('hitTestItems', () => {
 
     const hit = hitTestItems([tablix], { x: 2, y: 1 }, fallback);
     expect(hit.item?.id).toBe('Rect');
-    // El scope para insertar es el rectángulo, pero la celda viaja en el hit.
     expect(hit.scope).toEqual({ kind: 'rectangle', id: 'Rect' });
     expect(hit.cells).toEqual([{ id: 'Tablix1', row: 0, col: 0 }]);
   });
@@ -338,7 +327,6 @@ describe('hitTestItems', () => {
       columnHierarchy: [],
       headers: {
         offset: { top: { value: 0.6, unit: 'cm' }, left: { value: 0, unit: 'cm' } },
-        // Banda sin `members` (proyecciones antiguas): cae al Tablix.
         columns: [{ size: { value: 0.6, unit: 'cm' }, cells: [null] }],
         rows: [],
         corner: [],
@@ -351,7 +339,6 @@ describe('hitTestItems', () => {
   });
 
   describe('el anillo del borde con `tablixBorder` (click derecho)', () => {
-    /** Tablix 8×2 con contenido que cubre la celda (0,0) — el borde lo taparía. */
     function tablixWithContent(): TablixDto {
       return {
         kind: 'tablix',
@@ -392,13 +379,11 @@ describe('hitTestItems', () => {
     });
 
     it('el anillo alcanza 4 px por fuera del borde', () => {
-      // 0.05 cm ≈ 1,9 px por fuera: sigue siendo el borde.
       const hit = hitTestItems([tablixWithContent()], { x: -0.05, y: 1 }, fallback, {
         tablixBorder: true,
       });
       expect(hit.item?.id).toBe('Tablix1');
 
-      // 0.2 cm ≈ 7,6 px por fuera: fuera del anillo, ya no es la tabla.
       const lejos = hitTestItems([tablixWithContent()], { x: -0.2, y: 1 }, fallback, {
         tablixBorder: true,
       });
@@ -426,7 +411,6 @@ describe('hitTestItems', () => {
       height: { value: 5, unit: 'cm' },
       children: [nested],
     };
-    // Item suelto encima del rectángulo (último en el array = encima).
     const onTop: ItemDto = box('Suelto', 1, 1, 2, 2);
 
     const hit = hitTestItems([rectangle, onTop], { x: 1.5, y: 1.5 }, fallback);
