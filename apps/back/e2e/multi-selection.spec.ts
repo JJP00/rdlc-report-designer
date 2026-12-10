@@ -38,13 +38,28 @@ test.beforeEach(async () => {
     env: appEnv(),
   });
   page = await app.firstWindow();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1024, 728));
   await page.waitForFunction(() =>
     Boolean((window as never as Record<string, unknown>)['__rdlcStage']),
   );
   await page.waitForFunction(() =>
     Boolean((window as never as Record<string, unknown>)['__rdlcProjection']),
   );
+  await page.waitForFunction(() => window.innerWidth <= 1024);
+  await zoomOutUntilTheTableFits();
 });
+
+async function zoomOutUntilTheTableFits(): Promise<void> {
+  await expect
+    .poll(async () => {
+      const table = await screenBox('Tablix4');
+      const visible = await page.evaluate(() => window.innerHeight);
+      if (table.y + table.height + 40 < visible) return true;
+      await page.getByRole('button', { name: 'Reducir zoom' }).click();
+      return false;
+    })
+    .toBe(true);
+}
 
 test.afterEach(async () => {
   const closing = app.close().catch(() => undefined);
