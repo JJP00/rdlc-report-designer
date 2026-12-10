@@ -207,6 +207,8 @@ pnpm --filter @rdlc-designer/back dev     # Electron in dev mode (renderer HMR)
 | `pnpm dist`                               | Windows installers (NSIS + MSI) in `apps/back/release/`               |
 | `pnpm dist:dir`                           | Unpacked app, for a smoke test without an installer                   |
 
+The E2E windows are kept off screen. To watch them, set `RDLC_E2E_VISIBLE=1` (PowerShell: `$env:RDLC_E2E_VISIBLE='1'; pnpm e2e`).
+
 ### Architecture
 
 ```

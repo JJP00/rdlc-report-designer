@@ -110,7 +110,7 @@ async function createWindow(): Promise<BrowserWindow> {
   window.on('resize', applyMinimumSize);
 
   window.once('ready-to-show', () => {
-    if (!E2E_MODE) {
+    if (!E2E_MODE || process.env['RDLC_E2E_VISIBLE'] === '1') {
       window.show();
       return;
     }
