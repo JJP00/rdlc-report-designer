@@ -15,7 +15,7 @@ import type {
 import { useT, useTranslator } from '@rdlc-designer/i18n/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { insertDestinationLabel } from '@/hooks/canvasA11y';
-import { topLevelIds } from '@/lib/align';
+import { movingIds, topLevelIds } from '@/lib/align';
 import { apiErrorMessage } from '@/lib/errors';
 import type { CanvasHit } from '@/lib/hit';
 import { insertSpecAt } from '@/lib/insert';
@@ -459,10 +459,10 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
   const nudge = useCallback(
     (dxCm: number, dyCm: number): void => {
       if (!doc) return;
-      const movable = new Set(movableIds);
+      const movers = new Set(movingIds(doc.projection, selectedIds));
       const group =
         selectedIds.length > 1
-          ? selectedItems.filter((item) => movable.has(item.id))
+          ? selectedItems.filter((item) => movers.has(item.id))
           : selectedItem
             ? [selectedItem]
             : [];
@@ -518,7 +518,7 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
         pending.frame = window.requestAnimationFrame(() => commitRef.current());
       }
     },
-    [doc, movableIds, selectedIds, selectedItem, selectedItems, setStatus, t],
+    [doc, selectedIds, selectedItem, selectedItems, setStatus, t],
   );
 
   const moveTo = useCallback(
@@ -940,7 +940,10 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
       flushNudge();
       void sendCommand({
         cmd: 'batch',
-        commands: selectedIds.map((id) => ({ cmd: 'duplicateItem' as const, id })),
+        commands: topLevelIds(selectedItems, selectedIds).map((id) => ({
+          cmd: 'duplicateItem' as const,
+          id,
+        })),
       }).then((result) => {
         if (result?.ok && result.ids && result.ids.length > 0) setSelectedIds(result.ids);
       });
@@ -950,7 +953,15 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     void sendCommand({ cmd: 'duplicateItem', id: selectedItem.id }).then((result) => {
       if (result?.ok && result.id) setSelectedId(result.id);
     });
-  }, [flushNudge, selectedIds, selectedItem, sendCommand, setSelectedId, setSelectedIds]);
+  }, [
+    flushNudge,
+    selectedIds,
+    selectedItem,
+    selectedItems,
+    sendCommand,
+    setSelectedId,
+    setSelectedIds,
+  ]);
 
   const deleteSelected = useCallback((): void => {
     if (selectedItems.length === 0) return;
@@ -1023,7 +1034,7 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
       copyCells(false, cellsToCopy);
       return;
     }
-    const ids = selectedIds.length > 0 ? selectedIds : selectedItem ? [selectedItem.id] : [];
+    const ids = topLevelIds(selectedItems, selectedIds);
     if (!doc || ids.length === 0) return;
     void window.api.copy(doc.sessionId, ids).then((result) => {
       if (!result.ok) {
@@ -1043,7 +1054,7 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     doc,
     markClipboard,
     selectedIds,
-    selectedItem,
+    selectedItems,
     setError,
     setStatus,
     t,
@@ -1055,7 +1066,7 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
       copyCells(true, cellsToCopy);
       return;
     }
-    const ids = selectedIds.length > 0 ? selectedIds : selectedItem ? [selectedItem.id] : [];
+    const ids = topLevelIds(selectedItems, selectedIds);
     if (!doc || ids.length === 0) return;
     flushNudge();
     void window.api.cut(doc.sessionId, ids).then((result) => {
@@ -1078,7 +1089,7 @@ export function useItemEditing(core: WorkspaceCore): ItemEditing {
     flushNudge,
     markClipboard,
     selectedIds,
-    selectedItem,
+    selectedItems,
     setError,
     setSelectedIds,
     setStatus,

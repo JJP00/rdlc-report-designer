@@ -1,6 +1,7 @@
 import type { Length, ProjectionDto, ScopeRef } from '@rdlc-designer/contracts';
 import type Konva from 'konva';
 import type { RefObject } from 'react';
+import { movingIds } from '@/lib/align';
 import type { DropInfo } from '@/lib/dragTypes';
 import { cm, findItem, findItemScope, scopeInsideItem, toCm } from '@/lib/projection';
 import type { PaperLayout } from './bands';
@@ -37,7 +38,7 @@ export function useMoveEnd({
         const dTop = toCm(top) - toCm(origin.top);
         const dLeft = toCm(left) - toCm(origin.left);
         if (round4(dTop) === 0 && round4(dLeft) === 0) return;
-        const moves = group.flatMap((memberId) => {
+        const moves = movingIds(projection, group).flatMap((memberId) => {
           const member = findItem(projection, memberId);
           if (!member) return [];
           return [

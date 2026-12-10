@@ -1,5 +1,5 @@
-import type { BatchableCommand, ItemDto } from '@rdlc-designer/contracts';
-import { cm, tablixHeaderItems, toCm } from './projection';
+import type { BatchableCommand, ItemDto, ProjectionDto } from '@rdlc-designer/contracts';
+import { cm, flattenItems, isCellContent, tablixHeaderItems, toCm } from './projection';
 
 export interface AlignBox {
   id: string;
@@ -43,6 +43,13 @@ export function topLevelIds(items: ItemDto[], ids: string[]): string[] {
   }
 
   return ids.filter((id) => selected.has(id) && !nested.has(id));
+}
+
+export function movingIds(projection: ProjectionDto, ids: string[]): string[] {
+  return topLevelIds(
+    flattenItems(projection),
+    ids.filter((id) => !isCellContent(projection, id)),
+  );
 }
 
 export function alignBoxes(items: ItemDto[], ids: string[]): AlignBox[] {

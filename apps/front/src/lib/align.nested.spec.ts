@@ -1,6 +1,13 @@
-import type { ItemDto, TablixDto } from '@rdlc-designer/contracts';
+import type { ItemDto, ProjectionDto, TablixDto } from '@rdlc-designer/contracts';
 import { describe, expect, it } from 'vitest';
-import { alignBoxes, alignCommands, distributeCommands, topLevelIds, type AlignBox } from './align';
+import {
+  alignBoxes,
+  alignCommands,
+  distributeCommands,
+  movingIds,
+  topLevelIds,
+  type AlignBox,
+} from './align';
 
 const cm = (value: number) => ({ value, unit: 'cm' as const });
 const base = (id: string) => ({ id, left: cm(1), top: cm(2), width: cm(3), height: cm(4) });
@@ -57,6 +64,37 @@ describe('topLevelIds', () => {
       { id: 'loose', top: 2, left: 1, width: 3, height: 4 },
       { id: 'rect', top: 2, left: 1, width: 3, height: 4 },
     ]);
+  });
+});
+
+describe('movingIds', () => {
+  const region = (items: ItemDto[]) => ({ width: cm(10), height: cm(10), items, present: true });
+  const child = textbox('child');
+  const projection: ProjectionDto = {
+    sessionId: 's',
+    version: 1,
+    reportName: 'r',
+    meta: { code: { text: '', functions: [] }, fields: [], parameters: [] },
+    page: {
+      width: cm(21),
+      height: cm(29),
+      margins: { top: cm(0), left: cm(0), bottom: cm(0), right: cm(0) },
+      header: region([]),
+      body: region([tablix, rectangle('rect', [child]), textbox('loose')]),
+      footer: region([]),
+    },
+  };
+
+  it.each([
+    [
+      'con todo seleccionado solo mueve los contenedores',
+      ['deep', 'inCell', 'header', 'table', 'child', 'rect', 'loose'],
+      ['table', 'rect', 'loose'],
+    ],
+    ['los anidados sin su contenedor se mueven solos', ['child', 'deep'], ['child', 'deep']],
+    ['el contenido de celda no se mueve ni arrastra a sus hijos', ['inCell', 'deep'], ['deep']],
+  ])('%s', (_, ids, expected) => {
+    expect(movingIds(projection, ids)).toEqual(expected);
   });
 });
 

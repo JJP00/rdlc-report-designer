@@ -1,6 +1,7 @@
 import type { ProjectionDto } from '@rdlc-designer/contracts';
 import type Konva from 'konva';
 import { useEffect, useMemo, type RefObject } from 'react';
+import { movingIds } from '@/lib/align';
 import type { SelectedCell } from '@/lib/tablix';
 import type { CanvasPreviewProps } from './CanvasPreview';
 import { computeSelectedFrame, selectionFrameProps } from './canvasFrame';
@@ -74,11 +75,10 @@ export function useSelectionFrame({
   const extraKey = extraSelectedIds.join('|');
   useEffect(() => {
     const extra = extraKey === '' ? [] : extraKey.split('|');
-    stageRef.current?.setAttr(
-      'rdlcSelection',
-      [selectedId, ...extra].filter((value): value is string => !!value),
-    );
-  }, [selectedId, extraKey, stageRef]);
+    const selection = [selectedId, ...extra].filter((value): value is string => !!value);
+    stageRef.current?.setAttr('rdlcSelection', selection);
+    stageRef.current?.setAttr('rdlcMovers', movingIds(projection, selection));
+  }, [selectedId, extraKey, projection, stageRef]);
 
   return { frameId, selectedFrame, frameProps };
 }

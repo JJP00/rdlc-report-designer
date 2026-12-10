@@ -88,6 +88,7 @@ function NodeGroup({
     grabCmX: number;
     grabCmY: number;
     followers: { node: Konva.Node; x: number; y: number }[];
+    lead: { node: Konva.Node; x: number; y: number } | undefined;
   } | null>(null);
 
   const clampToBounds = (node: MovableNode): void => {
@@ -148,9 +149,10 @@ function NodeGroup({
         const selection = stage?.getAttr('rdlcSelection') as string[] | undefined;
         const group = selection && selection.length > 1 && selection.includes(itemId);
         if (!group) onSelect?.(itemId);
+        const movers = (stage?.getAttr('rdlcMovers') as string[] | undefined) ?? [];
         const followers =
           group && stage
-            ? selection
+            ? movers
                 .filter((id) => id !== itemId)
                 .flatMap((id) => {
                   const other = stage.findOne((candidate: Konva.Node) => candidate.id() === id);
@@ -172,6 +174,10 @@ function NodeGroup({
             ? (event.evt.clientY - (containerRect.top + box.y * zoom)) / zoom / PX_PER_CM
             : 0,
           followers,
+          lead:
+            group && !movers.includes(itemId)
+              ? followers.find((follower) => (follower.node as Konva.Group).isAncestorOf(node))
+              : undefined,
         };
       }}
       onDragMove={(event) => {
@@ -181,11 +187,17 @@ function NodeGroup({
 
         const node = event.target;
         const zoom = node.getStage()?.scaleX() ?? 1;
-        node.x(state.nodeX + (event.evt.clientX - state.pointerX) / zoom);
-        node.y(state.nodeY + (event.evt.clientY - state.pointerY) / zoom);
-        clampToBounds(node);
-        const dx = node.x() - state.nodeX;
-        const dy = node.y() - state.nodeY;
+        let dx = (event.evt.clientX - state.pointerX) / zoom;
+        let dy = (event.evt.clientY - state.pointerY) / zoom;
+        if (state.lead) {
+          node.position({ x: state.nodeX, y: state.nodeY });
+        } else {
+          node.x(state.nodeX + dx);
+          node.y(state.nodeY + dy);
+          clampToBounds(node);
+          dx = node.x() - state.nodeX;
+          dy = node.y() - state.nodeY;
+        }
         for (const follower of state.followers) {
           follower.node.x(Math.max(0, follower.x + dx));
           follower.node.y(Math.max(0, follower.y + dy));
@@ -198,20 +210,26 @@ function NodeGroup({
         const state = dragState.current;
         dragState.current = null;
 
+        const lead = state?.lead;
+        const dragged = lead?.node ?? node;
+        const dragBounds = lead ? undefined : bounds;
         const { top, left } = computeDragEnd({
-          x: node.x(),
-          y: node.y(),
-          itemSize: itemSize ?? { width: 0, height: 0 },
-          ...(bounds ? { bounds } : {}),
+          x: dragged.x(),
+          y: dragged.y(),
+          itemSize: (lead ? undefined : itemSize) ?? { width: 0, height: 0 },
+          ...(dragBounds ? { bounds: dragBounds } : {}),
           snap: !event.evt.shiftKey,
           pxPerCm: PX_PER_CM,
           snapCm: SNAP_CM,
         });
 
-        node.position({ x: left * PX_PER_CM, y: top * PX_PER_CM });
         if (state) {
-          const dx = node.x() - state.nodeX;
-          const dy = node.y() - state.nodeY;
+          const origin = lead ?? { x: state.nodeX, y: state.nodeY };
+          const dx = left * PX_PER_CM - origin.x;
+          const dy = top * PX_PER_CM - origin.y;
+          node.position(
+            lead ? { x: state.nodeX, y: state.nodeY } : { x: left * PX_PER_CM, y: top * PX_PER_CM },
+          );
           for (const follower of state.followers) {
             follower.node.x(Math.max(0, follower.x + dx));
             follower.node.y(Math.max(0, follower.y + dy));
@@ -222,7 +240,12 @@ function NodeGroup({
           clientY: event.evt.clientY,
           grabCm: state ? { x: state.grabCmX, y: state.grabCmY } : { x: 0, y: 0 },
         };
-        onMoveTo?.(itemId, { value: top, unit: 'cm' }, { value: left, unit: 'cm' }, drop);
+        onMoveTo?.(
+          lead ? dragged.id() : itemId,
+          { value: top, unit: 'cm' },
+          { value: left, unit: 'cm' },
+          drop,
+        );
       }}
     >
       {children}
