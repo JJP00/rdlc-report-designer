@@ -1,605 +1,403 @@
 # RDLC Report Designer — Arquitectura
 
-Documento técnico del proyecto. Complementa al `README.md` (visión, alcance y características).
+Documento técnico del proyecto: describe **cómo está hecho hoy** el código. Complementa al `README.md` (qué hace la app y cómo se usa).
+
+> Revisado contra el código el 2026-11-28. Si algo de aquí no coincide con el código, manda el código y hay que corregir este documento. Los cambios de arquitectura previstos están en [docs/refactor/0001-plan-de-cambios-2026-11-28.md](./docs/refactor/0001-plan-de-cambios-2026-11-28.md).
+
+# Visión general
+
+Editor de escritorio (Electron) para layouts `.rdlc`/`.rdl` con el esquema RDL 2016/01. Tres ideas guían todo el diseño:
+
+1. **El backend posee el documento.** El proceso main guarda el XML en memoria como un árbol _lossless_ (`xml-trueformat`). Lo que no se toca se escribe byte a byte igual que en el original: nunca se regenera el XML completo.
+2. **El front solo envía comandos.** El renderer nunca toca el XML. Manda comandos tipados por IPC; el backend aplica cada uno como una transacción y responde con los valores normalizados o con una proyección nueva.
+3. **La proyección solo sirve para pintar.** El JSON que recibe el front es un modelo de lectura con pérdida a propósito: geometría, estilos, texto, tablix y metadatos. No lleva comentarios, orden de atributos ni whitespace.
+
+El mismo motor (sesiones, comandos y dominio) también corre sin Electron como servidor MCP.
+
+## Paquetes del monorepo
+
+| Paquete                                          | Qué contiene                                                                                    |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `apps/back` (`@rdlc-designer/back`)              | Proceso main de Electron con NestJS (solo DI), dominio, preload, servidor MCP (`src/mcp`) y E2E |
+| `apps/front` (`@rdlc-designer/front`)            | Renderer: React 19, Konva, Monaco, Tailwind v4 y shadcn                                         |
+| `packages/contracts`                             | Esquemas zod compartidos: comandos, proyección, IPC, estilos y fuentes de Business Central      |
+| `packages/i18n`                                  | Catálogos ICU en/es con claves tipadas; los usan el main y el renderer                          |
+| `packages/rdlc-mcp` (`@jjp00/rdlc-designer-mcp`) | Empaqueta para npm el servidor MCP de `apps/back/src/mcp`                                       |
+| `fixtures/corpus`                                | 10 informes reales para los golden tests                                                        |
+
+Orquestación con `turborepo` y workspaces de `pnpm`. Todo es TypeScript.
 
 # Librerías
 
-## Escritorio / Monorepo
+## Backend (`apps/back`)
 
-- `electron`: shell de escritorio (procesos main + renderer)
-- `electron-vite`: tooling (Vite para renderer + build de main/preload, HMR en dev)
-- `electron-builder`: empaquetado y distribución (MSI/NSIS)
-- `turborepo` + `pnpm`: monorepo (`apps/back`, `apps/front`, `packages/contracts`)
-- `electron-log`: logging con niveles
-- TypeScript en todo el proyecto
+- `electron` 44, `electron-vite` (build de main, preload y renderer; HMR en dev) y `electron-builder` (NSIS, MSI, portable y zip).
+- `@nestjs/common` / `@nestjs/core` 12: solo inyección de dependencias por tokens; los módulos no tienen lógica.
+- `xml-trueformat`: parser y serializer lossless (dependencia de npm).
+- `zod` 4 (a través de `contracts`): valida los payloads que llegan por IPC y por MCP.
+- `chokidar`: vigilancia de ficheros.
+- `libxml2-wasm`: validación contra el XSD oficial RDL 2016/01 (`apps/back/resources/rdl2016`).
+- `electron-log`, `electron-updater`, `@modelcontextprotocol/sdk`.
+- `fast-xml-parser`: solo lo usa un test de diagnóstico (`test/golden/parser-comparison.diagnostic.spec.ts`), resto de la comparativa de parsers de la Fase 0.
 
-## Backend
+## Frontend (`apps/front`)
 
-- `nestjs`: framework principal (DI + módulos, sin lógica)
-- `xml-trueformat` (vendida al repo): parser/serializer lossless con round-trip exacto
-- `zod`: define esquema json, validación json en los bordes.
-- `chokidar`: file watching fiable (adaptador de `FileWatcherPort`)
-- IPC: `ipcMain.handle` / `ipcRenderer.invoke` con preload tipado (sustituye a `nest-electron-ipc`).
-- `vitest`: tests de dominio, comandos y golden tests
+- `react` 19, `konva` 10 y `react-konva` (lienzo).
+- `monaco-editor`: editor de expresiones y del bloque `<Code>` con un lenguaje VB propio.
+- `tailwindcss` v4, `shadcn` (sobre `radix-ui`), `cmdk` (paleta de comandos) y `lucide-react`.
+- **Sin store externa**: no se usan `zustand` ni `zundo`. El estado vive en hooks de React que llaman a funciones puras (ver [Frontend](#frontend)).
 
-## Frontend
+## Calidad
 
-- `react`: framework principal
-- `tailwindcss` v4 + `shadcn/ui`: chrome del editor (pestañas, paneles, diálogos, command palette para el buscador)
-- `zustand`: json en memoria, sincronizar el lienzo y el documento json.
-- `zundo`: funcionalidades de hacer/deshacer (estado de UI)
-- `react-konva`: lienzo (selección, snap, drag, rejilla, tablix)
-- `monaco-editor`: editor de expresiones con lenguaje VB-like custom
-- `contracts` (workspace): tipos + zod schemas compartidos con el backend
+- `vitest` para unit y golden tests; `@testing-library/react` con `jsdom` en el front.
+- `@playwright/test` contra la app Electron real (`apps/back/e2e`).
+- Stryker para mutation testing (`stryker/`) y SonarQube (`sonar/`, `sonar-project.properties`).
+- ESLint (typescript-eslint y react-hooks), Prettier, Husky y lint-staged.
+- CI en GitHub Actions (`.github/workflows/ci.yml`, en PR contra `main`): format, lint, typecheck, unit y E2E. Release (`release.yml`, en tags `v*`): instaladores de Windows y publicación del paquete MCP en npm.
 
-## Calidad y apertura (Fase 4)
+# Backend
 
-- `vitest` + golden tests: corpus de los 9 ficheros .rdlc como fixtures
-- `playwright`: E2E del lienzo (vía Electron)
-- ESLint + Prettier
-- GitHub Actions: CI (lint + tests + release open source MIT)
-
-# Apps
-
-## ReportDesigner_Back
-
-La aplicación del backend va a ser el proceso principal (Electron main, NestJS). El proceso se encargará de importar, editar y exportar el fichero rdlc.
-
-- Posee el **documento autoritativo** en memoria: un DOM _lossless_ donde cada nodo conserva su texto fuente exacto, atributos en orden original, comentarios y whitespace.
-- Una de las responsabilidades principales va a ser solo modificar aquellas partes que son diferentes en vez de importar, traducir a json y exportar como un fichero nuevo. Los nodos no tocados se vuelcan **byte a byte idénticos** al original (parcheo quirúrgico; nunca se regenera el XML completo).
-- Recibe **comandos** del frontend por IPC y los aplica al DOM al instante — el modelo está siempre al día. El disco solo se escribe al guardar (Ctrl+S), tras validar (BC rompe con un XML inválido).
-- Vigila el fichero con `fs.watch`: si cambia externamente, re-parsea y empuja la nueva snapshot al frontend.
-
-Arquitectura totalmente modular:
-
-- Importar
-- Exportar
-- Crear nuevo
-- Acciones (mover, eliminar, editar texto, editar expresión...)
-- (Evolutivo) previsualizar
-- (Evolutivo) implementación con IA
-
-## ReportDesigner_Front
-
-Aplicación frontend, es una webapp hecho con react sobre electron. Encargado de obtener el diseño json del backend y dibujarlo en el lienzo (Konva).
-
-- El json de Zustand es una **proyección para renderizar**, no la verdad del documento.
-- Cada edición se aplica localmente al instante (UI fluida) y se envía un **comando** al backend por IPC — el backend queda sincronizado sin esperar al guardado.
-- El botón de guardar **no manda el json completo**: solo ordena al backend persistir su DOM al disco.
-- `zundo` gestiona el undo/redo de estado de UI (selección, zoom, paneles); el undo del documento vive en el backend (pila de comandos).
-
-## Sincronización front ↔ back
-
-```
-[React + Konva]  edición (drag, tecleo, redimensionar)
-      │  aplica el cambio localmente al instante (optimista)
-      │  y envía un COMANDO por IPC:
-      ▼
-{ cmd: "setLocation", id: "Textbox42", top: "2.1cm", left: "1.4cm" }
-      │
-      ▼
-[NestJS backend]  aplica el comando a su DOM en memoria  ← modelo siempre al día
-      │  (sin tocar el disco todavía)
-      ▼
-Ctrl+S  →  valida → serializa DOM → escribe el .rdlc en disco
-```
-
-Flujo inverso (edición externa del XML):
-
-```
-fs.watch detecta cambio → re-parsea → compara → snapshot nueva → el lienzo se redibuja
-```
-
-- **Guardado explícito por defecto** (sin autosave): un estado intermedio inválido rompería el informe en BC. Autosave opcional y configurable.
-- Candidato de parser para el DOM lossless: `xml-trueformat` (round-trip exacto). `fast-xml-parser` no garantiza preservar formato, comentarios ni orden de atributos. Decisión final en la Fase 0 con golden tests sobre los 9 ficheros.
-
-## El rol del JSON
-
-El JSON **solo existe para renderizar**; no es el documento. Flujo completo:
-
-```
-Abrir/importar fichero
-   .rdlc ──► [Backend] parsea a DOM lossless (verdad)
-                  │  proyecta solo lo que el lienzo necesita
-                  ▼
-             JSON de renderizado ──► [Front] Zustand ──► Konva dibuja
-
-Edición (en vivo)
-   [Front] cambia su JSON local al instante (fluidez)
-           + envía comando por IPC ──► [Backend] aplica al DOM
-```
-
-Matices:
-
-1. **El JSON de renderizado no es el documento.** Contiene lo que el lienzo necesita dibujar: estructura del report, elementos con geometría (`Top/Left/Width/Height`), estilos, expresiones, la rejilla del Tablix y sus jerarquías. No contiene comentarios XML, orden de atributos ni texto fuente — eso solo existe en el DOM del backend.
-2. **Los nodos desconocidos también se proyectan.** Si un fichero trae algo que el editor no entiende, el JSON incluye un placeholder (rectángulo fantasma con su geometría) para que el lienzo lo dibuje y no se pise. El DOM del backend conserva el original intacto para re-emitirlo al guardar.
-3. **El backend no re-envía el árbol completo tras cada comando.** El front aplica optimista y el backend responde por comando con `ok/error` + los valores normalizados (ej: coordenadas ya snapdeadas, unidades convertidas). El JSON completo solo se re-envía en:
-   - abrir/importar
-   - cambio externo del fichero (`fs.watch`)
-   - undo/redo de documento (la pila vive en el backend)
-   - tras guardar, si el backend normalizó algo que convenga reflejar
-
-Así el IPC se mantiene barato (los drags mandan muchos comandos por segundo) y la verdad nunca diverge: si el backend rechaza un comando, el front revierte su optimismo con los datos normalizados.
-
-# Arquitectura
-
-El backend se desarrolla con **arquitectura hexagonal** (puertos y adaptadores). El frontend es la presentación de la aplicación y habla con el backend únicamente a través del contrato compartido (`packages/contracts`).
-
-## El hexágono
-
-```
-       ┌─────────────── front (React/Electron renderer) ───────────────┐
-       │           preload tipado → IPC (sessionId en todo)            │
-       └──────────────────────────┬────────────────────────────────────┘
-                                  │ driving (entrada)
-             ┌────────────────────▼────────────────────┐
-             │        ReportEditorApi  (puerto IN)      │
-             │  openFile · createNew · save · saveAs   │
-             │  close · executeCommand · undo · redo   │
-             └────────────────────┬────────────────────┘
-                                  │
-  ┌───────────────────────────────▼──────────────────────────────┐
-  │                     APLICACIÓN (casos de uso)                 │
-  │  SessionService      CommandService    TemplateService        │
-  │  ProjectionService   (pestañas, dirty, conflictos, journal)   │
-  └──────┬───────────────┬──────────────┬─────────────┬──────────┘
-         │               │              │             │  puertos OUT
-  ┌──────▼─────┐  ┌──────▼─────┐  ┌─────▼────┐  ┌─────▼─────┐
-  │ RdlcParser │  │ RdlcSer-   │  │ FileSys- │  │ FileWatch-│
-  │ Port       │  │ ializerPort│  │ temPort  │  │ erPort    │
-  └──────┬─────┘  └──────┬─────┘  └─────┬────┘  └─────┬─────┘
-         │               │              │             │
-  ┌──────▼─────────────┐ ┌▼────────────┐ ▼ NodeFs    ▼ Chokidar
-  │ INFRAESTRUCTURA    │ │             │  Adapter     Adapter
-  │ TrueFormatXml /    │ │ RdlcSeria-  │
-  │ FastXmlParser      │ │ lizer      │
-  │ (intercambiables)  │ └────────────┘
-  └────────────────────┘
-
-  En el centro, sin depender de nada: el DOMINIO (puro TS)
-```
-
-## Estructura de carpetas
+## Capas y carpetas
 
 ```
 apps/back/src/
-├── domain/                      # PURO TS: sin imports de NestJS, Electron ni Node
-│   ├── document/                # la verdad: DOM lossless + vistas tipadas
-│   │                            #   entidades: Textbox, Tablix, Rectangle...; value objects: Position, Size, Style
-│   ├── commands/                # comandos + lógica de aplicar/invertir (moveTo, setExpression, resizeColumn...)
-│   └── events/                  # DocumentChanged, ExternalChangeDetected, ConflictDetected, DirtyChanged
-│
+├── domain/                     # TS puro: no importa Nest, Electron ni Node
+│   ├── document/
+│   │   ├── tree/               # RdlcNode / RdlcDocument: interfaz propia del árbol + transacciones
+│   │   ├── commands/           # un fichero por comando o familia; applyCommand hace el dispatch
+│   │   ├── index/              # DocumentIndex: Name → nodo, región y límites de página
+│   │   ├── geometry/           # leer/escribir Top/Left/Width/Height, clamp, inserción en orden XSD
+│   │   ├── style/              # Length: parseo y formato de medidas; readStyle: lectura de <Style>
+│   │   ├── tablix/             # lectura de la rejilla y la jerarquía del tablix (comandos y proyección)
+│   │   └── templates/          # BLANK_REPORT_XML (plantilla de «Nuevo»)
+│   └── lint/                   # lintDocument + reglas del panel de Problemas
 ├── application/
-│   ├── ports/
-│   │   ├── in/  ReportEditorApi.ts              # puerto de entrada (lo implementa el IPC)
-│   │   └── out/ FileSystemPort.ts               # read/write
-│   │            FileWatcherPort.ts              # watch/unwatch
-│   │            RdlcParserPort.ts               # string → dominio
-│   │            RdlcSerializerPort.ts           # dominio → string
-│   │            EventBusPort.ts                 # publicar eventos al front
-│   └── services/
-│       ├── SessionService.ts     # pestañas: open/save/close/watch/conflictos/dirty
-│       ├── CommandService.ts     # execute + undo/redo (journal por sesión)
-│       ├── TemplateService.ts    # crear nuevo (esqueleto BC válido)
-│       └── ProjectionService.ts  # dominio → JSON de renderizado (DTOs de contracts)
-│
-├── presentation/                # ADAPTADORES DE ENTRADA (controllers)
-│   └── ipc/
-│       ├── IpcController.ts     # implementa ReportEditorApi con ipcMain.handle
-│       ├── validation/          # zod: valida los payloads que llegan por IPC
-│       └── mapping/             # DTO (contracts) ↔ dominio
-│
-├── infrastructure/              # ADAPTADORES DE SALIDA
-│   ├── fs/      NodeFileSystemAdapter.ts, ChokidarWatcherAdapter.ts
-│   ├── rdlc/    TrueFormatXmlAdapter.ts, FastXmlAdapter.ts, RdlcSerializerAdapter.ts
-│   └── events/  IpcEventPublisher.ts       # EventBusPort → webContents.send
-│
-└── main.ts                       # bootstrap NestJS + binding de puertos→adaptadores (DI por tokens)
-
-packages/contracts/               # DTOs + zod: comandos, JSON de renderizado, eventos, códigos de error
-apps/front/                       # llama a ReportEditorApi vía preload tipado
+│   ├── ports/out/              # puertos de salida: interfaz + token Symbol
+│   └── services/               # SessionService, CommandService, UpdateService, LocaleRuntime (+ ISessionService, ICommandService)
+├── infrastructure/             # adaptadores de salida
+│   ├── rdlc/                   # TrueFormatXmlAdapter, TrueFormatProjectionAdapter, trueformat/ (TrueFormatDocument, ChangeRecorder)
+│   └── fs/ events/ validation/ fonts/ recent/ locale/ updates/
+├── presentation/ipc/           # IpcController, UpdateController, ipcErrorMapper, PendingOpenQueue
+├── mcp/                        # servidor MCP headless: createServer, tools, outline, headlessContext
+├── modules/                    # módulos Nest: solo cableado
+├── lifecycle/                  # argumentos de arranque y ciclo de la ventana
+├── security/                   # endurecimiento de la navegación del renderer
+├── shared/                     # Either, DomainError, ERROR_REASONS, describeError
+├── main.ts                     # arranque de Electron + Nest, instancia única, modo QA
+└── preload.ts                  # contextBridge: expone window.api (RdlcApi)
 ```
 
-## Mapeo de los módulos a hexagonal
-
-| Módulo funcional                                   | En hexagonal                                                                   |
-| -------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Importar                                           | Caso de uso `SessionService.open()` → `FileSystemPort` + `RdlcParserPort`      |
-| Exportar                                           | `SessionService.save()` → `RdlcSerializerPort` + `FileSystemPort` + validación |
-| Crear nuevo                                        | `TemplateService` (aplicación)                                                 |
-| Acciones (mover, eliminar, editar texto/expresión) | `CommandService` (aplicación) + comandos del dominio                           |
-| Pestañas / dirty / conflictos                      | `SessionService` (aplicación) + `FileWatcherPort`                              |
-| Proyección JSON                                    | `ProjectionService` (aplicación, DTOs de `contracts` + zod en el borde)        |
-| IPC                                                | Adaptador de entrada (`IpcController`) implementando `ReportEditorApi`         |
-
-## Presentación (controllers)
-
-Los controllers son la piel del hexágono: todo lo que sabe de transporte (canales IPC, serialización, decoradores NestJS) vive aquí. Son finos, con solo 4 responsabilidades: **validar** (zod), **llamar** al caso de uso, **mapear** resultado a DTO y **mapear** errores a códigos.
-
-| Handler                          | Recibe       | Llama a                    | Devuelve                                 |
-| -------------------------------- | ------------ | -------------------------- | ---------------------------------------- |
-| `openFile(path)`                 | path         | `SessionService.open`      | `{ sessionId, projection }`              |
-| `createNew()`                    | —            | `TemplateService.create`   | `{ sessionId, projection }`              |
-| `save(sessionId)`                | sessionId    | `SessionService.save`      | `{ ok }`                                 |
-| `close(sessionId)`               | sessionId    | `SessionService.close`     | `{ ok } \| { needsConfirmation, dirty }` |
-| `executeCommand(sessionId, cmd)` | DTO validado | `CommandService.execute`   | `CommandResult`                          |
-| `undo / redo(sessionId)`         | sessionId    | `CommandService.undo/redo` | `CommandResult`                          |
-
-**Contrato de errores** (en `contracts`; nunca excepciones crudas por el canal):
-
-| Error dominio                    | Código IPC                              | Reacción del front                                 |
-| -------------------------------- | --------------------------------------- | -------------------------------------------------- |
-| `InvalidCommandPayload`          | `E_INVALID_COMMAND`                     | rechaza antes de enviar (zod lo caza)              |
-| `CommandRejected` (normalizado)  | `E_COMMAND_REJECTED` + `{ normalized }` | revierte el optimismo con los valores normalizados |
-| `ExternalChangeDetected` + dirty | `E_CONFLICT`                            | diálogo: Recargar / Sobrescribir / Guardar como    |
-| `ValidationFailed` (al guardar)  | `E_VALIDATION`                          | lista de problemas, no escribe en disco            |
-| `FileNotFound`                   | `E_NOT_FOUND`                           | toast + cerrar pestaña                             |
-
-**Eventos backend → front**: los controllers manejan peticiones; las notificaciones van por `EventBusPort` → `IpcEventPublisher` → `webContents.send({ sessionId, type })`. Eventos del MVP: `projectionReady`, `documentChanged` (cambio externo), `dirtyChanged`, `conflictDetected`, `saved`, `sessionClosed`.
-
-## Frontend (espejo de la presentación)
-
-```
-apps/front/src/
-├── api/            # cliente IPC tipado: los MISMOS métodos de ReportEditorApi
-├── preload.ts      # contextBridge: expone window.api (nada entra sin tipar)
-├── stores/         # zustand: workspaceStore (tabs, activa, dirty) + documentStore por pestaña
-└── components/     # tabs, lienzo Konva, paneles (propiedades/expresión/variables)
-```
-
-El lienzo nunca llama a `window.api` directamente: los componentes emiten intenciones → la store genera el comando → `api.executeCommand`. Así el undo/redo de UI (zundo) y el del documento (backend) no se pisan.
-
-El **workspace de pestañas** (cada pestaña es un informe) se detalla en la § «Fase MVP — Pestañas»: modelo de `TabState`/`TabUiState`, componentes y flujos.
+No hay carpeta `ports/in`: el puerto de entrada son las interfaces `ISessionService` e `ICommandService`, que usan tanto `IpcController` como las herramientas MCP.
 
 ## Cableado NestJS
 
-```
-AppModule
-├── PresentationModule   # declara IpcController (se registra ipcMain.handle aquí)
-├── ApplicationModule    # SessionService, CommandService, TemplateService, ProjectionService
-├── InfrastructureModule # bindings: FILE_SYSTEM_PORT → NodeFileSystemAdapter, ...
-└── DomainModule         # solo providers, sin controllers
-```
+`AppModule` importa `DomainModule` (vacío), `ApplicationModule`, `InfrastructureModule` y `PresentationModule`. Los módulos solo enlazan tokens con clases:
 
-Los módulos NestJS son **solo el cableado de DI** (binding por tokens: `provide: FILE_SYSTEM_PORT, useClass: NodeFileSystemAdapter`), no contienen lógica.
+| Token                                        | Adaptador                                                | Para qué                                               |
+| -------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
+| `FILE_SYSTEM_PORT`                           | `NodeFileSystemAdapter`                                  | leer, escribir, `stat`, `exists`                       |
+| `FILE_WATCHER_PORT`                          | `ChokidarWatcherAdapter`                                 | cambios y borrados externos (`awaitWriteFinish` 80 ms) |
+| `RDLC_PARSER_PORT` / `RDLC_SERIALIZER_PORT`  | `TrueFormatXmlAdapter`                                   | XML ↔ árbol lossless                                   |
+| `RDLC_PROJECTION_PORT`                       | `TrueFormatProjectionAdapter`                            | árbol → `ProjectionDto`                                |
+| `XML_SCHEMA_VALIDATOR_PORT`                  | `LibXml2SchemaValidatorAdapter`                          | XSD RDL 2016/01                                        |
+| `AVAILABLE_FONTS_PORT`                       | `BusinessCentralFontsAdapter`                            | fuentes que admite Business Central                    |
+| `RECENT_FILES_PORT`                          | `JsonRecentFilesAdapter`                                 | `userData/recent-files.json`                           |
+| `LOCALE_PREFERENCE_PORT` (+ `LocaleRuntime`) | `JsonLocalePreferenceAdapter`                            | `userData/locale.json`; override con `RDLC_LOCALE`     |
+| `UPDATER_PORT` / `UPDATE_PREFERENCE_PORT`    | `ElectronUpdaterAdapter` / `JsonUpdatePreferenceAdapter` | actualizaciones y versión omitida                      |
+| `EVENT_BUS_PORT`                             | `ElectronEventBusAdapter`                                | eventos al renderer (`webContents.send`)               |
+| `SESSION_SERVICE` / `COMMAND_SERVICE`        | `SessionService` / `CommandService`                      | casos de uso                                           |
 
-## Flujo completo de una edición
+El servidor MCP **no usa Nest**: `mcp/headlessContext.ts` crea a mano `SessionService` y `CommandService` con los mismos adaptadores (sin Electron) y un `HeadlessEventBus`. Si un servicio recibe una dependencia nueva, hay que añadirla en los dos sitios.
 
-```
-1. Usuario arrastra un textbox en Konva
-2. store del front aplica el cambio local (optimista) + zundo registra
-3. api.executeCommand(sessionId, { cmd:"setLocation", id, top, left })
-4. IpcController: zod valida → CommandService.execute(sessionId, cmd)
-5. dominio aplica en una transacción; el journal de la sesión guarda lo que cambió
-6. CommandResult { ok:true } → controller mapea → front
-   (si ok:false → front revierte optimismo con los valores normalizados)
-7. dominio emite DirtyChanged → EventBusPort → webContents.send
-8. front pinta "*" en la pestaña
-9. Ctrl+S → api.save(sessionId) → SessionService.save → serializer + NodeFs
-   → se limpia dirty → evento saved → se quita el "*"
-```
+## Servicios de aplicación
 
-## Puntos clave
+### `SessionService`
 
-1. **Zod en el borde, no en el dominio**: los DTOs se validan en el adaptador IPC (entrada) y en `ProjectionService` (salida). El dominio mantiene sus invariantes propias (ej: un tablix siempre tiene `columnas ≥ jerarquía de columnas`).
-2. **El journal de undo** es estado de sesión (aplicación). Ningún comando describe cómo invertirse: el documento registra lo que cambia cada transacción y deshacer lo devuelve byte a byte.
-3. **La Fase 0 es un experimento de adaptadores**: `TrueFormatXmlAdapter` y `FastXmlAdapter` implementan el mismo `RdlcParserPort`; los golden tests corren contra ambos y se elige. El dominio no cambia.
-4. **Pestañas múltiples desde el MVP**: `SessionService` mantiene `Map<sessionId, Session>` con `{ document, filePath, watcher, dirty, lastMtime, journal }`. El watcher filtra la propia escritura por `mtime` para evitar bucles. Política de conflicto: diálogo explícito (Recargar / Sobrescribir / Guardar como), nunca decisión automática. **En el front**, llevar esa capacidad a la UI es la fase § «Fase MVP — Pestañas».
-5. **Evolutivos encajan solos**: `PreviewModule` consumiría una sesión; la IA emitiría comandos a una sesión como si fuera el usuario (otro adaptador de entrada, o un CLI/HTTP implementando `ReportEditorApi`).
+Guarda `Map<sessionId, Session>`. Cada sesión tiene: `filePath`, `document`, `index`, `originalBytes`, `version`, `dirty`, `lastWriteMs`/`lastWriteSize`, `writing`, `missing`, `reportedConflict`, `clipboard` y `unwatch`.
 
-# Fase MVP — Pestañas: una pestaña por informe
+- **Abrir** (`open`): lee, parsea, comprueba que la raíz es `Report` con el namespace RDL 2016/01, valida el XSD (solo avisa: `warnings`), construye el índice y empieza a vigilar el fichero.
+- **Nuevo** (`createNew`): escribe `BLANK_REPORT_XML` en la ruta elegida y la abre.
+- **Guardar** (`save`): si el fichero cambió en disco desde la última lectura o escritura, devuelve `E_CONFLICT` salvo que se pida `overwrite` sobre ese mismo cambio ya avisado. Después serializa, **valida el XSD (si falla no escribe: `E_VALIDATION`)**, escribe y marca limpio. `saveAs` hace lo mismo en otra ruta y mueve el watcher.
+- **Recargar** (`reload`): vuelve a leer del disco y descarta los cambios.
+- **Cerrar** (`close`): con cambios sin guardar devuelve `{ closed: false, reason: 'dirty' }` salvo `force`.
+- `save`, `saveAs` y `reload` se ejecutan en serie por sesión (`enqueue`).
+- **Portapapeles por sesión**: `items` (subárboles XML exactos) o `cells` (contenido de celdas con su desplazamiento).
+- **Dirty**: `touch()` lo activa cuando el documento queda sucio; `refreshDirty()` (tras undo/redo) lo quita si el XML serializado vuelve a ser idéntico a `originalBytes`.
+- **Cambio externo**: se ignora si `mtime` y tamaño coinciden con la última escritura propia o si los bytes no cambiaron. Si la sesión está limpia, re-parsea y emite `documentChanged` con `reason: 'external'`. Si está sucia, emite `conflictDetected` (una vez por contenido) y no toca nada. Si el fichero se borra, emite `fileMissingChanged`; guardar lo vuelve a crear.
 
-> **Estado (2026-10-08): implementada (bloques A–E) y verificada.** Una pestaña por
-> informe: store `apps/front/src/lib/workspace.ts` + `hooks/useWorkspace.ts`
-> (sustituye a `useDocumentCore`), `TabStrip`, `ReportTab key={sessionId}`, guardas
-> por pestaña y cierre de ventana «Guardar todas / Descartar todas / Cancelar».
-> Verificación: `typecheck` 3/3, **254 front** unit y **114/114 E2E**
-> (`apps/back/e2e/tabs.spec.ts` cubre dos informes, undo/`dirty` independientes,
-> selección+zoom por pestaña y los cierres). Queda **fuera de la fase** (evolutivo,
-> sin cambios): restaurar al arrancar, reordenar por arrastre, split view y
-> comparación. Riesgos vigilados en `RDLC Report Designer - Pendientes.md` (bug
-> abierto de `Maximum update depth exceeded`; memoria con muchos informes).
+### `CommandService`
 
-## Lo que ya está listo (no se toca)
+Guarda un journal por sesión: `{ document, undoStack, redoStack }`. Si el documento de la sesión cambia (recarga o cambio externo), el journal se reinicia.
 
-| Pieza       | Detalle                                                                                                                                                            |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sesiones    | `SessionService.sessions: Map<sessionId, Session>`; cada sesión tiene documento, índice, bytes originales, versión, `dirty`, mtime, portapapeles y unwatch propios |
-| Journal     | `CommandService.journals: Map<sessionId, SessionJournal>`; undo/redo por sesión                                                                                    |
-| Vigilancia  | Un watcher por sesión; el conflicto (`dirty` + cambio externo) también es por sesión                                                                               |
-| Eventos IPC | `documentChanged`, `dirtyChanged`, `conflictDetected`, `saved` y `sessionClosed` llevan `sessionId`; el front los ignora si no son de su documento                 |
-| Superficie  | `openFile`/`createNew` crean sesión nueva; `save`, `saveAs`, `reload`, `close`, `executeCommand`, `undo`, `redo`, `copy`, `cut` y `paste` ya reciben `sessionId`   |
+- `execute`: `getEditTarget` → `applyCommand` → apila el `DocumentChange`, vacía el redo → `rebuildIndex` → `touch` (con proyección completa si el comando la pide; ver [Catálogo de comandos](#catálogo-de-comandos)).
+- `undo` / `redo`: `change.undo()` / `change.redo()` → `rebuildIndex` → `touch` con proyección completa → `refreshDirty`.
+- `copy`, `cut` (copia + `batch` de `deleteItem`), `paste`, `copyCells` y `pasteCells` usan el portapapeles de la sesión y los comandos internos `insertClones` / `insertCellClones`.
+- `drop(sessionId)` borra el journal. **Lo tiene que llamar quien cierra la sesión**: hoy `IpcController` (canal `close`) y tres sitios de `mcp/tools.ts`.
 
-Conclusión: **el hexágono (dominio y aplicación) no cambia**. El trabajo es el
-estado de workspace del front, el chrome y las guardas de la ventana.
+### `UpdateService`
 
-## Modelo del workspace (front)
+Busca, descarga e instala actualizaciones a través de `UpdaterPort`, y recuerda la versión omitida. Lo expone `UpdateController`.
+
+## Dominio
+
+### Árbol y transacciones
+
+Los comandos trabajan sobre la interfaz `RdlcNode` (`domain/document/tree/RdlcNode.ts`): atributos, hijos, texto, crear, clonar, insertar, quitar y `beginTransaction()`. La implementa `TrueFormatNode` en infraestructura.
+
+El undo es **genérico**: `ChangeRecorder` guarda una foto de cada elemento la primera vez que una transacción abierta lo modifica (hijos, textos, atributos, `selfClosing`, whitespace de atributos). Al confirmar, guarda también la foto final. Deshacer y rehacer restauran esas fotos, así que **ningún comando describe cómo invertirse** y el undo devuelve el XML byte a byte.
+
+### Comandos
+
+Todos tienen la misma forma:
 
 ```ts
-type TabState = {
+applyX(ctx: CommandContext, command: XCommand): Either<DomainError, CommandOutcome>
+// ctx = { root: RdlcNode, index: DocumentIndex }
+```
+
+`applyCommand` abre la transacción, despacha por `command.cmd`, hace rollback si el resultado es `Left` o si salta una excepción, y si no confirma y devuelve el outcome con el `change`. El outcome puede llevar:
+
+- `applied`: valores normalizados por id, que el front aplica sobre su proyección.
+- `createdId` / `createdIds`: ids de los items creados.
+- `cells`: cuántas celdas se pegaron.
+- `snapshotOut`: pide proyección completa aunque el comando normalmente no la mande.
+
+Además de los comandos públicos hay **comandos internos** (`domain/document/commands/internal.ts`: `insertClone`, `insertClones`, `insertCellClones`). Llevan nodos `RdlcNode` y por eso no están en el contrato; los usa el pegado.
+
+Los errores son `CommandRejectedError.of(reason, params)`, con `reason` dentro de `ERROR_REASONS` (`shared/errorReasons.ts`). El front los traduce con `packages/i18n`.
+
+### Índice
+
+`DocumentIndex.build(root)` mapea `Name` → nodo para los report items (`Line`, `Rectangle`, `Textbox`, `Image`, `Subreport`, `Chart`, `GaugePanel`, `Map`, `Tablix`, `CustomReportItem`), y guarda la región de cada uno, los nombres anidados y los límites de página. Se reconstruye entero tras cada comando, undo/redo, recarga y cambio externo.
+
+### Lint (panel de Problemas)
+
+`lintDocument(root)` aplica las reglas de `domain/lint/rules` (`unknownField`, `reportItemMissing`, `unbalancedBrackets`) y ordena por severidad y posición en el documento. Se pide por el canal IPC `lint` y desde MCP.
+
+El catálogo de expresiones para el autocompletado y el resaltado (`Fields!`, `Parameters!`, `Globals!`, `User!`, funciones RDL y funciones del `<Code>`) **vive en el front**: `lib/expressionCatalog.ts` y `lib/monacoSetup.ts`.
+
+## Proyección
+
+`TrueFormatProjectionAdapter.project({ sessionId, filePath, document, version })` devuelve el `ProjectionDto`.
+
+- **Lee el árbol por `RdlcNode`**, igual que los comandos: no depende de `xml-trueformat`. Medidas (`parseLength`), estilos (`readStyle`) y rejilla del tablix (`domain/document/tablix`) se leen con las mismas funciones que usan los comandos.
+- **La salida no se valida con zod en ejecución**: el puerto está tipado como `ProjectionDto` y `test/projection/corpus.snapshot.spec.ts` valida y fija la proyección de los 10 informes del corpus.
+- Los items desconocidos salen como `kind: 'unknown'` con su geometría. Su id es el `Name` o `<Tag>__N` si no tiene.
+
+## Presentación (IPC)
+
+`IpcController.register()` registra un `ipcMain.handle` por canal. Casi todos pasan por `handle(schema, payload, caso de uso, mapeo)`:
+
+1. `schema.safeParse(payload)`; si falla devuelve `E_INVALID_COMMAND` con los problemas de zod.
+2. Llama al caso de uso, que devuelve `Either<DomainError, T>`.
+3. `Right` → DTO de respuesta. `Left` → `toIpcError` (`code`, `reason`, `params`, `message`, `data`). Una excepción → `E_UNEXPECTED`.
+
+**Rutas de confianza**: el renderer solo puede abrir rutas que el usuario eligió en un diálogo, soltó en la ventana, pasó por línea de comandos o tiene en recientes. Para crear o guardar como, solo rutas elegidas en el diálogo de guardar.
+
+**Canales** (`IPC_CHANNELS` en `packages/contracts/src/ipc.ts`):
+
+| Grupo         | Canales                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------- |
+| Ficheros      | `pickFile`, `pickSavePath`, `pendingOpen`, `registerDroppedFile`, `recentFiles`                                |
+| Sesiones      | `openFile`, `createNew`, `save`, `saveAs`, `reloadFile`, `close`, `listSessions`, `readProjection`, `lint`     |
+| Edición       | `executeCommand`, `undo`, `redo`, `copy`, `cut`, `paste`, `copyCells`, `pasteCells`                            |
+| Ventana       | `confirmWindowClose`, `acknowledgeCloseRequest`                                                                |
+| Varios        | `listFonts`, `getLocale`, `setLocale`                                                                          |
+| Actualización | `getUpdateState`, `checkForUpdates`, `downloadUpdate`, `installUpdate`, `skipUpdateVersion`, `openReleasePage` |
+
+**Eventos backend → front** (`IPC_EVENTS`): `documentChanged`, `dirtyChanged`, `conflictDetected`, `saved`, `sessionClosed`, `fileMissingChanged`, `externalReloadFailed`, `closeRequested`, `openRequested`, `updateStateChanged`. `projectionReady` está definido pero no se emite.
+
+**Errores** (`ERROR_CODES`):
+
+| Código                 | Cuándo                                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `E_INVALID_COMMAND`    | el payload no pasa el esquema zod                                                               |
+| `E_COMMAND_REJECTED`   | el dominio rechaza el comando (`reason` explica por qué); el front vuelve a pedir la proyección |
+| `E_CONFLICT`           | el fichero cambió en disco y hay cambios sin guardar                                            |
+| `E_VALIDATION`         | el XML no cumple el XSD al guardar; no se escribe nada                                          |
+| `E_NOT_FOUND`          | el fichero o la sesión no existen                                                               |
+| `E_INVALID_XML`        | el fichero no es XML válido                                                                     |
+| `E_UNSUPPORTED_SCHEMA` | la raíz no es `Report` o el namespace no es RDL 2016/01                                         |
+| `E_IO`                 | fallo de lectura, escritura o vigilancia                                                        |
+| `E_UNEXPECTED`         | excepción no prevista                                                                           |
+
+El front traduce primero por `reason` y, si no hay traducción, por `code` (`apps/front/src/lib/errors.ts`).
+
+# Contrato (`packages/contracts`)
+
+| Fichero         | Qué define                                                                                    |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| `commands.ts`   | `commandSchema` (unión discriminada por `cmd`), `ScopeRef`, `NewItemSpec`, `BatchableCommand` |
+| `projection.ts` | `ProjectionDto` y todos los DTO de items, tablix y metadatos                                  |
+| `style.ts`      | `StyleDto` y `StylePatch`                                                                     |
+| `ipc.ts`        | canales, eventos, códigos de error, esquemas de petición y de respuesta                       |
+| `api.ts`        | `RdlcApi`: la interfaz de `window.api` que implementa `preload.ts`                            |
+| `fonts.ts`      | fuentes de Business Central                                                                   |
+| `common.ts`     | `Length` (`{ value, unit: 'cm' \| 'mm' \| 'in' \| 'pt' }`)                                    |
+
+Los tipos TS salen de los esquemas con `z.infer`. El servidor MCP genera su catálogo de comandos (`rdlc_list_commands`) a partir de `commandSchema.options`, así que **un comando nuevo aparece en MCP sin tocar nada más**.
+
+# Frontend
+
+## Carpetas
+
+```
+apps/front/src/
+├── App.tsx, main.tsx     # composición raíz
+├── hooks/                # useWorkspace (pestañas, IPC, eventos), useItemEditing (selección + comandos),
+│                         # teclado (useGlobalKeys, useEditorKeys), paleta, tema, updater, lint...
+├── lib/                  # funciones puras con tests: workspace, projection, tablix, hit, textEditor,
+│                         # palette, monacoSetup, expressionCatalog, windowClose...
+├── components/
+│   ├── canvas/           # lienzo Konva: ItemView, SelectionFrame, PageResizeLayer, reglas y hooks de puntero/zoom/marquee
+│   ├── panels/           # inspector, diálogos (texto, grupo, filtros, expresión), jerarquía, variables, paleta
+│   └── ui/               # componentes shadcn
+└── test/                 # utilidades de test
+```
+
+## Estado
+
+No hay store externa. `useWorkspace()` guarda un `WorkspaceState` con `useState` (y un `stateRef` para los callbacks), y todas las transiciones son funciones puras de `lib/workspace.ts` (`openTab`, `removeTab`, `applyDocumentChanged`, `closeTargets`…), testeadas sin React.
+
+```ts
+interface WorkspaceState {
+  tabs: Map<string, TabState>;
+  order: string[];
+  activeSessionId: string | null;
+}
+
+interface TabState {
   sessionId: string;
-  path: string;                  // ruta abierta (clave del anti-duplicados)
+  path: string; // clave del anti-duplicados (comparación normalizada)
   projection: ProjectionDto;
   dirty: boolean;
   conflict: string | null;
-  status: string;                // línea de estado de ESA pestaña
+  fileMissing: string | null;
+  status: string;
   error: string | null;
-  reloads: number;               // recargas externas de ESA pestaña
-  ui: TabUiState;                // sobrevive al cambio de pestaña
-};
+  reloads: number;
+  hasClipboard: boolean;
+  ui: TabUiState; // sobrevive al cambio de pestaña
+}
 
-type TabUiState = {
+interface TabUiState {
   selectedId: string | null;
   selectedIds: string[];
   selectedCell: SelectedCell | null;
   zoom: number;
   showVariables: boolean;
   showHierarchy: boolean;
-};
-
-// workspaceStore
-{
-  tabs: Map<string, TabState>;
-  order: string[];               // orden de las pestañas
-  activeSessionId: string | null;
 }
 ```
 
-- El store es la **única autoridad del front** sobre qué hay abierto y qué pestaña
-  está activa; los hooks leen/escriben en él en vez de guardar `doc` local.
-- **Tecnología**: este documento preveía `zustand` (hoy el front no usa ninguna
-  store externa). La fase puede mantenerse **sin dependencias** con un hook
-  `useWorkspace` de estado elevado, o estrenar `zustand`; el diseño de datos es el
-  mismo. Decisión al empezar el bloque A.
-- La proyección de cada pestaña se actualiza con los eventos enrutados por
-  `sessionId`, manteniendo la guarda de versión actual (un snapshot viejo no pisa
-  uno nuevo).
-- `saveAs` actualiza el `path` de la pestaña (clave del anti-duplicados).
+`TabUiState` se guarda en `sessionStorage` con un retardo de 300 ms (`lib/tabUiPersister.ts`, `lib/tabUiStorage.ts`).
+
+`useWorkspace` devuelve `WorkspaceCore`: el documento activo, las pestañas, `sendCommand`, `updateProjection`, abrir/guardar/cerrar, undo/redo y la resolución de conflictos y del cierre de ventana (`lib/windowClose.ts`).
+
+`useItemEditing(core)` construye `ItemEditing`: la selección (que se escribe en `tab.ui`) y una función por cada acción de edición. Son unas 75 propiedades.
 
 ## Componentes
 
 ```
-App
-├── TabStrip                           (siempre visible)
-├── ReportTab  key={activeSessionId}   ← SOLO la pestaña activa se monta
-│   ├── EditorToolbar / FormatToolbar
-│   ├── EditorBanners (error / conflicto / sin backend)
-│   ├── LeftPanels · CanvasColumn (stage Konva) · InspectorColumn
-│   └── StatusBar de la pestaña
-└── CommandPalette / WorkspaceDialogs  (operan sobre la activa)
+App                                   # useWorkspace + useItemEditing + diálogos de nivel app
+├── ReportTab                         # marco estable: EditorToolbar, FormatToolbar, TabStrip
+│   └── ReportBody key={sessionId}    # se vuelve a montar al cambiar de pestaña
+│       ├── EditorBanners
+│       ├── LeftPanels                # Jerarquía y Variables
+│       ├── CanvasColumn → CanvasArea # stage Konva
+│       ├── InspectorColumn           # propiedades del item seleccionado
+│       ├── ProblemsPanel
+│       └── StatusBar
+├── WorkspaceDialogs
+└── CommandPalette
 ```
 
-- **Solo la pestaña activa monta el editor**: un único stage Konva, un único juego
-  de paneles y un único Monaco. Es la condición que T3 dejó como N/A («solo la
-  pestaña activa monta el stage») y con pestañas vuelve a aplicar.
-- `ReportTab` se monta con `key={sessionId}`: al cambiar de pestaña, React desmonta
-  la anterior y monta la nueva. El estado que debe sobrevivir (selección, celdas,
-  zoom, paneles) vive en `tab.ui`, no dentro de los componentes; `useItemEditing`
-  arranca de `tab.ui` y persiste cada cambio.
-- `TabStrip`: una pestaña por sesión — nombre del fichero (`basename`, tooltip con
-  la ruta completa), `*` si hay `dirty`, marca de conflicto y botón de cerrar; menú
-  `+` con Nuevo… / Abrir… / recientes (**retirado**: se abre desde «Fichero» o
-  arrastrando ficheros); la activa se resalta. Con muchas pestañas, scroll horizontal.
-  Va bajo la barra de formato (marco estable de `ReportTab`). Se **reordenan** arrastrando (HTML5 DnD, `moveTab`), con
-  `Ctrl+Shift+RePág/AvPág` (activa) o `Alt+←/→` (enfocada). El **menú contextual**
-  ofrece Cerrar / guardadas / otras / a la derecha / todas (`closeTargets`); con
-  sucias abre «Guardar todas / Descartar todas / Cancelar» (intención `closeMany`,
-  atómica).
-- Diálogos y paleta pertenecen a la pestaña activa: cambiar de pestaña los cierra
-  (no viajan entre documentos).
+Solo la pestaña activa monta el editor: un stage Konva, un juego de paneles y un Monaco. Lo que debe sobrevivir al cambio de pestaña vive en `tab.ui`, no en los componentes.
 
-## Flujos
+`ItemEditing` y `WorkspaceCore` viajan **por props**: App → ReportTab → CanvasColumn → CanvasArea (`CanvasAreaProps` tiene unas 60 propiedades). Solo hay tres contextos de React: abrir el editor de texto (`canvas/textEditContext.ts`), el preview en vivo mientras se arrastra un valor del inspector (`hooks/scrubPreviewContext.ts`) y el updater (`hooks/updaterContext.ts`).
 
-**Abrir / Nuevo** (`open`, `openPath`, `createNew`, recientes y drag&drop):
+## Sincronización con el backend
 
-1. Si la ruta pedida ya está en `order` → `activate(sessionId)` (anti-duplicados;
-   comparación normalizada, case-insensitive en Windows).
-2. Si no → `api.openFile(path)` / `api.createNew(path)` → se añade el `TabState` y
-   se activa.
-3. Nunca se cierra la sesión anterior. Si se sueltan varios ficheros, cada uno abre
-   su pestaña.
+1. Un componente llama a una acción de `ItemEditing` (p. ej. `moveTo`).
+2. Muchas acciones aplican primero un parche local sobre la proyección (`updateProjection` + `patchItem`) para que la UI responda al instante.
+3. `sendCommand` llama a `window.api.executeCommand(sessionId, command)`.
+4. Respuesta `ok` con `applied` → el front aplica esos valores normalizados sobre su proyección.
+5. Respuesta de error → muestra el error de la pestaña y **vuelve a pedir la proyección completa** (`readProjection`), que deshace el parche optimista.
+6. Si el comando cambia la estructura, el backend emite además `documentChanged` (`reason: 'internal'`) con la proyección completa. `applyDocumentChanged` solo la acepta si su `version` no es anterior a la de la pestaña.
 
-**Cerrar pestaña** (botón o `Ctrl+W`):
+Undo y redo siempre devuelven la proyección completa por `documentChanged`.
 
-1. Si está sucia → diálogo de guardas existente (guardar / descartar / cancelar),
-   ahora por sesión.
-2. Al resolver: `api.close(sessionId, force)` + `commands.drop` en el backend (ya
-   lo hace el IPC); el `sessionClosed` resultante limpia la pestaña del workspace.
-3. La nueva activa es la vecina de la derecha; si no la hay, la de la izquierda.
+# MCP
 
-**Eventos** (siempre enrutados por `event.sessionId`):
+`apps/back/src/mcp` expone por stdio 16 herramientas: `rdlc_open`, `rdlc_create`, `rdlc_list_sessions`, `rdlc_get_report`, `rdlc_get_outline`, `rdlc_get_item`, `rdlc_find`, `rdlc_lint`, `rdlc_list_commands`, `rdlc_apply_commands`, `rdlc_undo`, `rdlc_redo`, `rdlc_save`, `rdlc_save_as`, `rdlc_reload` y `rdlc_close`. Usa los mismos `SessionService` y `CommandService` que la app (vía `createHeadlessContext`), así que tiene el mismo round-trip, el mismo undo y la misma validación del XSD al guardar. Los eventos que en la app son diálogos (conflicto, fichero borrado, recarga externa) llegan al agente como `notices` en la siguiente respuesta de la sesión. Más en [docs/features/0004-servidor-mcp.md](./docs/features/0004-servidor-mcp.md).
 
-| Evento             | Efecto en su pestaña                                                                                             |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `documentChanged`  | Actualiza la proyección si la versión no es anterior; cuenta `reloads` solo si `reason === 'external'`           |
-| `dirtyChanged`     | Actualiza el `*` de la pestaña                                                                                   |
-| `conflictDetected` | Marca conflicto (banner + aviso) en esa pestaña                                                                  |
-| `saved`            | Limpia el conflicto de esa pestaña (hoy el front ya lo hace con la respuesta de `save`; suscribirse es robustez) |
-| `sessionClosed`    | Elimina la pestaña si el cierre lo inició el backend                                                             |
+# i18n
 
-**Cierre de ventana** (`closeRequested` del main):
+`packages/i18n` tiene los catálogos ICU (en y es) con claves tipadas a partir del catálogo EN: una clave que no existe rompe `tsc`. El idioma se resuelve por preferencia guardada → idioma del sistema → EN, con override `RDLC_LOCALE`. El main traduce los diálogos nativos; el renderer usa `useT()`. Ver `packages/i18n/README.md`.
 
-1. Recoger las pestañas sucias. Sin ninguna → `confirmWindowClose(true)`.
-2. Con una → diálogo actual (guardar / descartar / cancelar).
-3. Con varias → diálogo **«Guardar todas / Descartar todas / Cancelar»**; se guarda
-   en orden y **al primer fallo** (p. ej. `E_VALIDATION`) se cancela el cierre, esa
-   pestaña queda **activa** y su error visible.
-4. `confirmWindowClose(true)` una sola vez, cuando ya no queda trabajo sin guardar.
-
-**Título de ventana** (opcional): `nombre * — RDLC Report Designer` con la pestaña
-activa.
-
-## Cambios en el backend (menores)
-
-- **Ninguno** en dominio, comandos ni sesiones: la fase se apoya en lo existente.
-- `preload` / `RdlcApi`: exponer `onSessionClosed` (y, opcionalmente, `onSaved`);
-  los eventos ya existen y se emiten.
-- Opcional (endurecimiento): `open` idempotente por ruta en `SessionService` (hoy
-  dos aperturas del mismo fichero crean dos sesiones y dos watchers); el
-  anti-duplicados del front cubre el caso normal.
-- `confirmWindowClose` no cambia: el front resuelve todas las pestañas y llama una
-  sola vez.
-
-## Pruebas
-
-- **Unit (front)**: store del workspace — abrir añade, activar, cerrar elige
-  vecina, anti-duplicado por ruta, eventos enrutados por `sessionId`, snapshot
-  viejo ignorado por pestaña y `TabUiState` por pestaña.
-- **E2E**: dos informes abiertos con `dirty`/undo independientes; cambio de pestaña
-  que conserva selección y zoom; cerrar pestaña sucia (guardar / descartar /
-  cancelar); `Ctrl+W` y `Ctrl+Tab`; cierre de ventana con dos sucias («Guardar
-  todas» y cancelación por fallo de validación); reordenar por arrastre y por
-  teclado; menú contextual (cerrar otras / a la derecha / guardadas / todas con guarda).
-- **Regresión**: la suite actual asume **una** pestaña; el reset entre tests pasa a
-  cerrar todas las pestañas abiertas.
-
-## Riesgos y notas
-
-- `useItemEditing` es un hook grande con estado interno: lo más delicado es el
-  aislamiento por pestaña (evitar ciclos `setState` ↔ store al persistir
-  selección/zoom).
-- El bug abierto de `Maximum update depth exceeded` (Tablix anidados) puede
-  reaparecer al desmontar/montar el editor con un Tablix seleccionado: cubrir el
-  cambio de pestaña en E2E.
-- Memoria: cada pestaña mantiene su proyección y su watcher; abrir muchos informes
-  grandes pesa (sin límite duro en el MVP; a vigilar).
-- «Cerrar la última pestaña» deja el **estado vacío** del editor, no cierra la
-  ventana.
-
-# Dominios
-
-Dos dominios reales; el resto son servicios de aplicación.
-
-> **Estado de implementación (sesión 2026-09-16)** — de este diseño ya están en código:
-> el árbol de dominio propio sobre `xml-trueformat`, ambos dominios (`document` y
-> `expression` — el tokenizador/catálogo vive hoy en el front, `lib/expressionCatalog.ts`
->
-> - `lib/monacoSetup.ts`, porque solo lo consume Monaco), los comandos con inverso
->   (con soporte de **varios inversos por comando** y **comandos internos del journal**
->   `removeNode`/`restoreNode`/`setNodeText`/`insertClone` para insertar/duplicar/eliminar/pegar),
->   los puertos
->   `RdlcParser`/`RdlcSerializer`/`RdlcProjection`/`FileSystem`/`FileWatcher`/`EventBus` y
->   dos puertos añadidos después del diseño inicial:
->
-> * **`XmlSchemaValidatorPort`** → validación con el XSD oficial RDL 2016/01
->   (`libxml2-wasm`): al importar avisa, al guardar bloquea la escritura.
-> * **`AvailableFontsPort`** → fuentes disponibles en Business Central (la lista oficial
->   de la documentación, compartida en `packages/contracts`): la única que pueden usar
->   los informes. Alimenta la barra de formato (canal IPC `listFonts`).
->
-> Además de los comandos públicos, la API del editor tiene **`copy`/`cut`/`paste`**
-> (portapapeles de sesión con el XML exacto del subárbol, como `undo`/`redo`: no son
-> comandos porque copiar no muta el documento).
->
-> Comandos implementados hoy: `setLocation`, `setSize`, `setText`, `setStyle`,
-> `setImageOptions`, `insertItem`, `duplicateItem`, `deleteItem`, `setPageSize`,
-> `setPageMargins`, `setReportCode`. Pendientes: `moveItem`, `setName`,
-> `setZIndex`, `setVisibility`, `setItemOptions` y toda la familia Tablix/Matrix
-> (F2/F3). El catálogo de `packages/contracts` ya los define todos.
-
-## Dominio 1: `document` — el documento RDLC (el grande)
-
-El corazón: el aggregate root `Document` (árbol + índice) y toda la semántica RDL.
-
-| Concepto                               | Qué es                                                                                                             | Ejemplos del corpus                                                                          |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| **Árbol genérico**                     | Modelo de nodos propio (interfaz tuya, no la de la librería): elementos, atributos, texto, comentarios, flag dirty | `<Textbox Name="H1">`, `rd:DefaultName`                                                      |
-| **Items (wrappers tipados)**           | Entidades que leen/escriben sobre su nodo                                                                          | `Textbox`, `Tablix`, `Rectangle`, `Line`, `Image`                                            |
-| **Tablix**                             | La parte más compleja: `TablixBody` + `RowHierarchy` + `ColumnHierarchy` + miembros con totales                    | `LinesTbl`, `OuterPickUpGrp`                                                                 |
-| **Estilo / geometría (value objects)** | `Style`, `Border`, `Position`, `Size`, `Length` (con unidad `cm`)                                                  | `Top/Left/Width/Height`, `FontWeight`, `BackgroundColor`                                     |
-| **Índice**                             | `Map<Name, nodo>` + reglas de unicidad                                                                             | `H1`, `H2`, `BTC_PickUpGroupKeyCtx`                                                          |
-| **`ReportItemFactory`**                | Construye subárboles nuevos válidos según el orden del XSD                                                         | insertar un Textbox genera `Paragraphs, Style, Top, Left...`                                 |
-| **Comandos (servicios de dominio)**    | La semántica de editar: aplicar + marcar dirty (el undo lo registra el documento)                                  | `setLocation`, `insertItem`, `deleteItem`, `resizeColumn`, `setExpression`, `addRowGroup`... |
-| **Invariantes**                        | Reglas que no se pueden violar                                                                                     | tablix coherente con sus jerarquías, bounds dentro de la página, ZIndex válido               |
-
-## Dominio 2: `expression` — las expresiones RDL (pequeño pero real)
-
-Trabaja con **strings**, no con el árbol, y tiene su propio lenguaje ubicuo:
-
-| Pieza                   | Para qué                                                                                                       |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Tokenizer/parser ligero | syntax highlighting y autocompletado en Monaco                                                                 |
-| Modelo de referencias   | `Fields!X`, `Parameters!X`, `Globals!X`, `User!X`, `ReportItems!X`                                             |
-| Catálogo de funciones   | `IIf`, `Sum`, `Count`, `First`, `Last`, `Format` + funciones del bloque `<Code>` (parseadas de los bloques VB) |
-| Validación de sintaxis  | avisar antes de que BC rechace la expresión                                                                    |
-
-Es dominio propio porque la lista de variables y el autocompletado (dos features del MVP) son exactamente este modelo.
-
-## Lo que NO es dominio (capa de aplicación)
-
-| Servicio                                       | Por qué no es dominio                                                       |
-| ---------------------------------------------- | --------------------------------------------------------------------------- |
-| `SessionService` (pestañas, dirty, conflictos) | Estado de sesión, sin reglas de negocio — una pestaña no es un concepto RDL |
-| `CommandService` (orquestar execute/undo/redo) | El _cómo invertir_ es dominio; el _journal_ y el flujo son aplicación       |
-| `ProjectionService` (→ JSON renderizado)       | Es un read-model para el lienzo                                             |
-| `TemplateService` (crear nuevo)                | Compone: lee template + parsea + reutiliza el dominio Document              |
-
-## Cómo queda en carpetas
+# Flujo completo de una edición
 
 ```
-domain/
-├── document/
-│   ├── tree/        # tu modelo de nodos genérico (interfaz propia + dirty)
-│   ├── items/       # Textbox, Tablix, Rectangle, Line, Image
-│   ├── tablix/      # body, row/column hierarchies, grupos, totales
-│   ├── style/       # Style, Border, Position, Size, Length
-│   ├── index/       # Name → nodo, unicidad
-│   ├── factory/     # ReportItemFactory + orden canónico XSD
-│   ├── commands/    # comandos con aplicar/invertir
-│   └── events/      # DocumentChanged, DirtyChanged, ...
-└── expression/
-    ├── model/       # referencias, llamadas, literales
-    ├── parser/      # tokenizer para highlighting
-    └── functions/   # catálogo built-in + descubrimiento de <Code>
-
-application/
-├── ports/           # ReportEditorApi (in) + FileSystem/FileWatcher/RdlcParser/RdlcSerializer/EventBus (out)
-└── services/        # SessionService, CommandService, TemplateService, ProjectionService
+1. El usuario arrastra un textbox en Konva y suelta
+2. useItemEditing.moveTo → parche local de top/left en la proyección
+3. window.api.executeCommand(sessionId, { cmd: 'setLocation', id, top, left })
+4. IpcController: zod valida → CommandService.execute
+5. applyCommand abre transacción → applySetLocation → commit; el journal apila el cambio
+6. SessionService.touch: version + 1; si el documento pasa a sucio → evento dirtyChanged
+7. Respuesta { ok: true, version, applied } → el front aplica los valores normalizados
+   (si ok: false → el front pide la proyección completa y deshace su parche)
+8. El front pinta «*» en la pestaña al recibir dirtyChanged
+9. Ctrl+S → api.save(sessionId) → conflicto en disco? → serializa → XSD → escribe
+   → markClean → eventos dirtyChanged(false) y saved
 ```
-
-## Regla práctica para decidir si algo es dominio
-
-- ¿Describe una regla de RDL o de edición de informes (qué es válido, qué significa)? → **dominio**
-- ¿Describe el estado de la herramienta (qué pestaña está abierta, qué está guardado)? → **aplicación**
-- ¿Toca ficheros, XML, IPC, discos? → **infraestructura**
-
-Ejemplos: _"un tablix no puede tener más columnas de jerarquía que de body"_ → dominio. _"una pestaña con cambios sin guardar muestra \*"_ → aplicación. _"leer el fichero del disco"_ → infraestructura.
 
 # Catálogo de comandos
 
-Contrato de edición del MVP (Fase 1) con la Fase 2/3 ya definida para no romper el contrato después.
-
-## Envolvente común (el contrato)
+Envolvente común:
 
 ```ts
-// IPC: sessionId + comando. Validado con zod en el borde.
-api.executeCommand(sessionId, command): CommandResult
+api.executeCommand(sessionId, command): Promise<CommandResult>
 
 type CommandResult =
-  | { ok: true, id?: string, applied?: Partial<ItemDto> }   // id nuevo al insertar, applied = valores normalizados
-  | { ok: false, code: ErrorCode, data?: unknown }
+  | {
+      ok: true;
+      version?: number;
+      id?: string; // primer item creado
+      ids?: string[]; // todos los creados
+      applied?: { id: string; values: Record<string, unknown> }[]; // valores normalizados
+      cells?: { done: number; total: number; source?: 'cells' | 'items' };
+    }
+  | { ok: false; code: ErrorCode; reason?: string; params?: Record<string, string | number>; message?: string; data?: unknown };
 ```
 
-- **IDs = `Name` del elemento** (el índice del dominio). Al insertar, el **front propone el nombre** (lo calcula de la proyección: `Textbox17` libre) → el backend valida unicidad → permite UI optimista sin esperar round-trip.
-- **`Length`**: `{ value: number, unit: 'cm' | 'mm' | 'in' | 'pt' }` (en el corpus todo es `cm`). El backend lo serializa al formato XML.
-- **Semántica de commit**: los comandos representan **acciones completadas** (mouseup, blur, "Aplicar"), no cada frame. Un drag = un comando. Esto simplifica el undo (un drag = un paso) y elimina el problema de batching.
-- **Todo comando es una transacción**: se aplica entero o nada, y el undo/redo sale del registro de cambios del documento.
+- **Ids = `Name` del elemento** (la clave del índice). Al insertar, `name` es opcional: si falta, el backend elige el siguiente libre (`nextItemName`).
+- **Un comando = una acción terminada** (soltar el ratón, salir del campo, «Aplicar»), no un frame. Un drag es un paso de undo.
+- **Todo comando es una transacción**: se aplica entero o no se aplica, y el undo sale del registro de cambios del documento.
+- La columna **Proy.** indica si el comando hace que el backend emita la proyección completa (`RESENDS_PROJECTION` en `CommandService.ts`). Un comando puede pedirla también caso a caso con `snapshotOut`.
 
-## 1. Forma y estructura (items)
+## Items y geometría
 
-| Comando          | Payload                               | Notas                                                                                              |
-| ---------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `setLocation`    | `{ id, top, left }`                   | drag = 1 comando al soltar                                                                         |
-| `setSize`        | `{ id, width, height }`               |                                                                                                    |
-| `setZIndex`      | `{ id, zIndex }`                      | orden de apilado                                                                                   |
-| `setName`        | `{ id, name }`                        | rename; valida unicidad y actualiza índice                                                         |
-| `setVisibility`  | `{ id, hidden: boolean \| Expr }`     | `true/false` o expresión (evolutivo)                                                               |
-| `setItemOptions` | `{ id, canGrow?, keepTogether? }`     | propiedades del item, no de Style                                                                  |
-| `setStyle`       | `{ id, style: Partial<StyleBag> }`    | nivel item: fuente, color, fondo, bordes, padding… (`TextAlign` → párrafos, `ListStyle` → `Paragraph`, `Format` → runs: donde lo lee BC) |
-| `insertItem`     | `{ scope, index, item: NewItemSpec }` | `NewItemSpec` = textbox/rectangle/line/image (tablix en F2). La factory rellena hijos obligatorios |
-| `deleteItem`     | `{ id }`                              |                                                                                                    |
-| `moveItem`       | `{ id, toScope, toIndex }`            | reparentar/reordenar (rectángulo, header, celda...). Atómico para undo limpio                      |
-| `duplicateItem`  | `{ id, name? }`                       | clona el subárbol XML exacto (copy/paste fiel). Puede caer a F2                                    |
+| Comando            | Payload                                                                                                         | Proy. |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- | ----- |
+| `setLocation`      | `{ id, top, left }`                                                                                             | no    |
+| `setSize`          | `{ id, width, height }`                                                                                         | no    |
+| `setBounds`        | `{ id, top, left, width, height }`                                                                              | no    |
+| `setZIndex`        | `{ id, zIndex }`                                                                                                | no    |
+| `setName`          | `{ id, name }`                                                                                                  | sí    |
+| `setVisibility`    | `{ id, hidden: boolean \| string \| null }` (`null` quita `Hidden`)                                             | no    |
+| `setItemOptions`   | `{ id, canGrow?, keepTogether?, repeatColumnHeaders?, repeatRowHeaders?, noRowsMessage? }`                      | no    |
+| `setItemPageBreak` | `{ id, breakLocation: 'None' \| 'Start' \| 'End' \| 'Between' \| null }`                                        | no    |
+| `setStyle`         | `{ id, style: StylePatch }`; `textAlign`, `listStyle` y `format` se escriben donde los lee BC (párrafos y runs) | no    |
+| `setImageOptions`  | `{ id, source?, value?, mimeType?, sizing? }` (`null` quita el valor)                                           | no    |
+| `insertItem`       | `{ scope, index, item: NewItemSpec }`                                                                           | sí    |
+| `deleteItem`       | `{ id }`                                                                                                        | sí    |
+| `moveItem`         | `{ id, toScope, toIndex, top?, left? }`: cambia de contenedor u orden                                           | sí    |
+| `duplicateItem`    | `{ id, name? }`: clona el subárbol XML exacto                                                                   | sí    |
+| `batch`            | `{ commands: BatchableCommand[] }`: varios comandos en un paso de undo                                          | sí    |
+
+`BatchableCommand`: `setLocation`, `setSize`, `setBounds`, `resizeTable`, `setZIndex`, `setName`, `setVisibility`, `setItemOptions`, `setItemPageBreak`, `setStyle`, `setParagraphs`, `deleteItem`, `duplicateItem`.
+
+`NewItemSpec`: `textbox` (con `text?`), `rectangle`, `line`, `image` o `tablix`, con `name?`, `top`, `left`, `width`, `height` y `style?`.
 
 ```ts
 type ScopeRef =
@@ -607,91 +405,97 @@ type ScopeRef =
   | { kind: 'pageHeader' }
   | { kind: 'pageFooter' }
   | { kind: 'rectangle'; id: string }
-  | { kind: 'tablixCell'; id: string; row: number; col: number }; // F2
+  | { kind: 'tablixCell'; id: string; row: number; col: number }
+  | { kind: 'tablixHeader'; id: string; axis: 'row' | 'column'; path: number[] }
+  | { kind: 'tablixCorner'; id: string; row: number; col: number };
 ```
 
-## 2. Texto y expresiones
+## Texto
 
-| Comando         | Payload                                       | Notas                                                                                                                                 |
-| --------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `setText`       | `{ id, p: number, r: number, value: string }` | edita el valor de **un** TextRun (texto plano o `=expresión`). Cubre el caso simple (1 párrafo / 1 run) y la edición por run en mixto |
-| `setParagraphs` | `{ id, paragraphs: ParagraphDto[] }`          | reemplaza la estructura completa de párrafos/runs (commit del editor de texto mixto: añadir/quitar runs, estilos por run)             |
+| Comando         | Payload                                                                   | Proy. |
+| --------------- | ------------------------------------------------------------------------- | ----- |
+| `setText`       | `{ id, p, r, value }`: valor de **un** run (texto o `=expresión`)         | no    |
+| `setParagraphs` | `{ id, paragraphs: ParagraphDto[] }`: reemplaza todos los párrafos y runs | no    |
+| `setRunLabel`   | `{ id, p, r, label: string \| null }`: etiqueta de diseño del run         | no    |
 
-Con estos dos se cubre el 100% del texto: el caso normal usa `setText` (mínimo cambio en el XML), y el caso mixto complejo usa `setParagraphs` (se regenera ese subárbol canónicamente, asumible porque el usuario lo editó).
+`setText` es el cambio mínimo en el XML; `setParagraphs` es el commit del editor de texto y regenera ese subárbol.
 
-## 3. Página e informe
+## Página e informe
 
-| Comando                  | Payload                                           | Notas                                |
-| ------------------------ | ------------------------------------------------- | ------------------------------------ |
-| `setPageSize`            | `{ width, height }`                               | orientación = swap en el front       |
-| `setPageMargins`         | `{ top, bottom, left, right }`                    |                                      |
-| `setRegionHeight`        | `{ region: 'header' \| 'footer', height }`        |                                      |
-| `setHeaderFooterOptions` | `{ region, printOnFirstPage?, printOnLastPage? }` |                                      |
-| `setReportCode`          | `{ code: string }`                                | atómico                              |
+| Comando                  | Payload                                                                         | Proy. |
+| ------------------------ | ------------------------------------------------------------------------------- | ----- |
+| `setPageSize`            | `{ width, height }`                                                             | sí    |
+| `setPageMargins`         | `{ top, bottom, left, right }`                                                  | sí    |
+| `setRegionHeight`        | `{ region: 'pageHeader' \| 'pageFooter' \| 'body', height }`                    | sí    |
+| `setSectionWidth`        | `{ width }`                                                                     | sí    |
+| `setHeaderFooterOptions` | `{ region: 'pageHeader' \| 'pageFooter', printOnFirstPage?, printOnLastPage? }` | no    |
+| `setRegionPresent`       | `{ region: 'pageHeader' \| 'pageFooter', present }`                             | sí    |
+| `setReportCode`          | `{ code }`                                                                      | sí    |
 
-## 4. Tablix — Fase 2
+## Tablix: cuerpo
 
-Implementados (F2 parte 2, parte 3 y F2.b):
+| Comando                                                    | Payload                                               | Proy. |
+| ---------------------------------------------------------- | ----------------------------------------------------- | ----- |
+| `resizeTable`                                              | `{ id, top, left, width, height }`                    | no    |
+| `resizeColumn`                                             | `{ id, column, width }`                               | no    |
+| `resizeRow`                                                | `{ id, row, height }`                                 | no    |
+| `addRow`                                                   | `{ id, row, where?: 'above' \| 'below', height? }`    | sí    |
+| `addRowOutsideGroup` / `addRowInsideGroup` / `addTotalRow` | `{ id, row, where: 'above' \| 'below', height? }`     | sí    |
+| `deleteRow` / `deleteRows`                                 | `{ id, row }` / `{ id, rows: number[] }`              | sí    |
+| `addColumn`                                                | `{ id, column, where?: 'left' \| 'right', width? }`   | sí    |
+| `deleteColumn` / `deleteColumns`                           | `{ id, column }` / `{ id, columns: number[] }`        | sí    |
+| `mergeCells`                                               | `{ id, row, col, rowSpan, colSpan }`                  | sí    |
+| `unmergeCells`                                             | `{ id, row, col }`                                    | sí    |
+| `setTablixFilters`                                         | `{ id, filters: { expression, operator, values }[] }` | no    |
 
-| Comando                        | Payload                                                                                                                                                                   |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `resizeColumn`                 | `{ id, column: number, width }`                                                                                                                                           |
-| `resizeRow`                    | `{ id, row: number, height }`                                                                                                                                             |
-| `resizeTable`                  | `{ id, top, left, width, height }` (reparto proporcional de la rejilla)                                                                                                   |
-| `addRow` / `deleteRow`         | `{ id, row: number }` — sincroniza `TablixRowHierarchy`; respeta `RowSpan`/`ColSpan`                                                                                      |
-| `addColumn` / `deleteColumn`   | `{ id, column: number }` — sincroniza `TablixColumnHierarchy`                                                                                                             |
-| `deleteRows` / `deleteColumns` | `{ id, rows/columns: number[] }` — varias en un solo paso de undo                                                                                                         |
-| `mergeCells`                   | `{ id, row, col, rowSpan, colSpan }` — solo tramos horizontales (`rowSpan = 1`): el ancla absorbe las celdas contiguas de su fila (las cubiertas desaparecen)             |
-| `unmergeCells`                 | `{ id, row, col }` — separa la celda combinada y rellena con celdas vacías                                                                                                |
-| `setGroupExpression`           | `{ id, axis: 'row' \| 'column', path, expression }` — edita la expresión; sincroniza la ordenación que espejaba la anterior                                               |
-| `setGroupExpressions`          | `{ id, axis, path, expressions: string[] }` — reemplaza la lista (`Group on` / `And on`)                                                                                  |
-| `addRowGroup`                  | `{ id, row: number, expression }` — envuelve la hoja en un grupo nuevo (`Group` + `SortExpressions` + `TablixMembers`); no crea cabecera ni toca el body                  |
-| `addRowToGroup`                | `{ id, row: number, groupPath }` — mueve una fila contigua al grupo (antes de su primera hoja o después de la última); los grupos hoja lo rechazan                        |
-| `addRowOutsideGroup`           | `{ id, row, where: 'above' \| 'below', height? }` — fila de relleno pegada al borde del grupo, con el miembro en el contenedor del padre                                  |
-| `addRowInsideGroup`            | `{ id, row, where, height? }` — fila de relleno dentro del grupo pegada a la fila; un grupo hoja se convierte en contenedor conservando su fila                           |
-| `deleteRowGroup`               | `{ id, axis, path }` — grupo hoja: la fila queda estática; grupo con hijos: **eleva las filas** al padre y quita el miembro (con `TablixHeader` con contenido se rechaza) |
-| `setGroupPageBreaks`           | `{ id, axis, path, between, start, end }` — un `PageBreak > BreakLocation` por opción (`Between`/`Start`/`End`); otros valores no se tocan                                |
-| `setGroupSorting`              | `{ id, axis, path, sorts: { expression, direction? }[] }` — reemplaza `SortExpressions` (sin dirección = ascendente; lista vacía quita el bloque)                         |
-| `setMemberToggleItem`          | `{ id, axis, path, item: string \| null }` — escribe/quita `Visibility > ToggleItem` (y `Visibility` si queda vacía)                                                      |
+## Tablix: grupos y miembros
 
-Pendiente (F2.c, opcional):
+`axis` es `'row'` o `'column'`; `path` es la posición del miembro en su jerarquía (la misma que `TablixMemberDto.path`).
 
-| Comando          | Payload                                                              |
-| ---------------- | -------------------------------------------------------------------- |
-| `setGroupTotals` | `{ id, memberPath: number[], total: 'none' \| 'before' \| 'after' }` |
+| Comando                              | Payload                                                               | Proy. |
+| ------------------------------------ | --------------------------------------------------------------------- | ----- |
+| `addRowGroup` / `addColumnGroup`     | `{ id, row, expression }` / `{ id, column, expression }`              | sí    |
+| `addRowToGroup` / `addColumnToGroup` | `{ id, row, groupPath }` / `{ id, column, groupPath }`                | sí    |
+| `deleteRowGroup`                     | `{ id, axis, path }`                                                  | sí    |
+| `setGroupName`                       | `{ id, axis, path, name }`                                            | sí    |
+| `setGroupExpression`                 | `{ id, axis, path, expression }`                                      | no    |
+| `setGroupExpressions`                | `{ id, axis, path, expressions: string[] }`                           | no    |
+| `setGroupSorting`                    | `{ id, axis, path, sorts: { expression, direction? }[] }`             | no    |
+| `setGroupPageBreaks`                 | `{ id, axis, path, between, start, end, resetPageNumber? }`           | no    |
+| `setGroupPageName`                   | `{ id, axis, path, pageName }`                                        | no    |
+| `setMemberVisibility`                | `{ id, axis, path, hidden: boolean \| string \| null }`               | no    |
+| `setMemberToggleItem`                | `{ id, axis, path, item: string \| null }`                            | no    |
+| `setMemberOptions`                   | `{ id, axis, path, repeatOnNewPage?, keepWithGroup?, keepTogether? }` | no    |
 
-Los totales de RDL no tienen XML propio (son filas estáticas con agregados), así
-que la vía barata es insertar la fila y precargar `Sum`/`Count`/`First` por
-columna desde la UI, sin comando nuevo.
+## Lo que no son comandos
 
-## 5. Matrix — Fase 3
+- `undo`, `redo`, `copy`, `cut`, `paste`, `copyCells` y `pasteCells` son métodos de la API, no comandos: no van en `commandSchema` (copiar no cambia el documento).
+- Selección, zoom y paneles son estado de UI del front (`TabUiState`).
 
-Misma familia que los grupos de fila, sobre `TablixColumnHierarchy`:
-`setGroupExpression` y `deleteRowGroup` ya aceptan `axis: 'column'`; faltarían
-`addColumnGroup`, `deleteColumnGroup` y `setColumnGroupTotals`.
+## Añadir un comando hoy
 
-## Lo que NO son comandos
+1. Esquema zod en `packages/contracts/src/commands.ts` y entrada en `commandSchema` (y en `batchableCommandSchema` si se puede agrupar).
+2. `applyX` en `apps/back/src/domain/document/commands/` y su `case` en `applyCommand.ts`.
+3. Entrada en `RESENDS_PROJECTION` (`CommandService.ts`); si falta, `tsc` falla.
+4. Si la proyección debe mostrar un dato nuevo: campo en `projection.ts` y lectura en `TrueFormatProjectionAdapter.ts`.
+5. Nuevos `reason` de error en `shared/errorReasons.ts` y su texto en `packages/i18n`.
+6. Acción en `useItemEditing.ts` (interfaz `ItemEditing`, implementación y objeto devuelto) con su parche optimista si hace falta.
+7. UI: panel, menú o paleta, y las props que haga falta pasar hasta el componente.
+8. Tests: dominio (`apps/back/test/domain`), front y, si es interacción, E2E.
 
-- `undo` / `redo`: son métodos de la API (`api.undo(sessionId)` / `api.redo(sessionId)`), no comandos.
-- Selección, zoom, snap, paneles: estado de UI (zundo, frontend).
-
-## Patrones clave
-
-1. **Acción completada = 1 comando** (no por frame).
-2. **Front propone nombre, back valida** (UI optimista sin round-trip).
-3. **Todo comando es una transacción** reversible (undo/redo en el journal del backend).
+Undo/redo, validación del payload y MCP salen gratis.
 
 # Esquema de proyección
 
-El JSON de renderizado (ver "El rol del JSON" en Apps). Es **lossy a propósito**: solo contiene lo que el canvas y los paneles necesitan. Los schemas zod viven en `packages/contracts` y los tipos TS se infieren con `z.infer`.
+El JSON de renderizado tiene **pérdida a propósito**: solo lo que necesitan el lienzo y los paneles. Los esquemas están en `packages/contracts/src/projection.ts` y `style.ts`.
 
-## Raíz y página
+## Raíz, página y metadatos
 
 ```ts
 type ProjectionDto = {
   sessionId: string;
-  version: number; // contador monotónico; sube con cada mutación (reconciliación del optimismo)
-  reportName: string;
+  version: number; // sube con cada cambio; el front descarta snapshots más antiguos
+  reportName: string; // nombre del fichero sin extensión
   meta: ReportMetaDto;
   page: PageDto;
 };
@@ -700,20 +504,25 @@ type PageDto = {
   width: Length;
   height: Length;
   margins: { top: Length; bottom: Length; left: Length; right: Length };
-  header: RegionDto; // RegionDto = { height: Length; items: ItemDto[]; printOnFirstPage?; printOnLastPage? }
-  body: RegionDto; // body.height = altura del cuerpo
+  header: RegionDto;
+  body: RegionDto;
   footer: RegionDto;
 };
-```
 
-## Meta (alimenta el buscador, la lista de variables y el panel de código)
+type RegionDto = {
+  width: Length; // ancho de la sección
+  height: Length;
+  items: ItemDto[];
+  printOnFirstPage?: boolean;
+  printOnLastPage?: boolean;
+  present?: boolean; // si la cabecera/pie existe en el XML
+};
 
-```ts
 type ReportMetaDto = {
   code: { text: string; functions: { name: string; parameters?: string[] }[] }; // bloque <Code> VB
-  fields: { name: string; dataType?: string }[]; // dataset fields
+  fields: { name: string; dataType?: string }[];
   parameters: { name: string; dataType?: string; default?: string; prompt?: string }[];
-  // Globals!, User! y funciones agregadas = listas estáticas en el front (no viajan)
+  embeddedImages?: { name: string; mimeType?: string }[];
 };
 ```
 
@@ -722,82 +531,108 @@ type ReportMetaDto = {
 ```ts
 type ItemDto = TextboxDto | RectangleDto | LineDto | ImageDto | TablixDto | UnknownItemDto;
 
-type ItemBase = {
-  id: string; // = Name del elemento (clave del índice)
+type ItemBaseDto = {
+  id: string; // = Name
   top: Length;
   left: Length;
   width: Length;
   height: Length;
-  zIndex?: number; // orden de apilado (el canvas ordena por esto)
-  hidden?: boolean | string; // boolean literal o expresión (string)
+  zIndex?: number;
+  hidden?: boolean | string; // literal o expresión
+  pageBreak?: 'None' | 'Start' | 'End' | 'StartAndEnd' | 'Between';
   style?: StyleDto;
 };
 
-type TextboxDto = ItemBase & {
+type TextboxDto = ItemBaseDto & {
   kind: 'textbox';
   paragraphs: ParagraphDto[];
   canGrow?: boolean;
   keepTogether?: boolean;
 };
-type RectangleDto = ItemBase & { kind: 'rectangle'; children: ItemDto[] }; // contenedor
-type LineDto = ItemBase & { kind: 'line' };
-type ImageDto = ItemBase & {
+type RectangleDto = ItemBaseDto & {
+  kind: 'rectangle';
+  children: ItemDto[];
+  keepTogether?: boolean;
+};
+type LineDto = ItemBaseDto & { kind: 'line' };
+type ImageDto = ItemBaseDto & {
   kind: 'image';
-  source?: string;
-  sourceKind?: 'External' | 'Embedded' | 'Database';
+  source?: 'External' | 'Embedded' | 'Database';
+  value?: string;
+  mimeType?: string;
   sizing?: string;
 };
-type UnknownItemDto = ItemBase & { kind: 'unknown'; tagName: string; path: string; id?: string }; // placeholder fantasma
+type UnknownItemDto = ItemBaseDto & { kind: 'unknown'; tagName: string; path: string };
 
-type ParagraphDto = { runs: TextRunDto[]; style?: StyleDto }; // style: textAlign, lineHeight...
-type TextRunDto = { value: string; style?: StyleDto }; // value: literal o '=expresión'
+type ParagraphDto = { runs: TextRunDto[]; style?: StyleDto };
+type TextRunDto = { value: string; label?: string; style?: StyleDto }; // value: literal o '=expresión'
 ```
 
-## Tablix (modelo completo desde F1, edición visual en F2/F3)
+## Tablix
 
 ```ts
-type TablixDto = ItemBase & {
+type TablixDto = ItemBaseDto & {
   kind: 'tablix';
-  body: {
-    columns: Length[]; // ancho por columna
-    rows: { height: Length; cells: TablixCellDto[] }[];
-  };
-  rowHierarchy: TablixMemberDto[]; // árbol de miembros (filas)
-  columnHierarchy: TablixMemberDto[]; // árbol de miembros (columnas / matrix)
-  corner?: TablixCellDto | null;
+  body: { columns: Length[]; rows: { height: Length; cells: TablixCellDto[] }[] };
+  rowHierarchy: TablixMemberDto[];
+  columnHierarchy: TablixMemberDto[];
+  headers?: TablixHeadersDto; // cabeceras de grupo (TablixHeader) por bandas + esquina
+  filters?: { expression: string; operator: TablixFilterOperator; values: string[] }[];
+  keepTogether?: boolean;
+  repeatColumnHeaders?: boolean;
+  repeatRowHeaders?: boolean;
+  noRowsMessage?: string;
 };
 
 type TablixCellDto = { colSpan?: number; rowSpan?: number; content: ItemDto | null };
 
 type TablixMemberDto = {
-  path: number[]; // posición en el árbol = memberPath de los comandos
-  name?: string; // Group > @Name (solo grupos)
-  expression?: string; // presente = grupo dinámico; ausente = estático
+  path: number[];
+  name?: string; // Group/@Name
+  expression?: string; // con valor = grupo dinámico; sin valor = miembro estático
   total: 'none' | 'before' | 'after';
   hidden?: boolean | string;
   sortExpressions?: { value: string; direction?: 'Ascending' | 'Descending' }[];
-  pageBreaks?: ('Start' | 'End' | 'Between')[]; // PageBreak > BreakLocation
-  toggleItem?: string; // Visibility > ToggleItem
+  pageBreaks?: ('Start' | 'End' | 'Between')[];
+  resetPageNumber?: boolean;
+  pageName?: string;
+  toggleItem?: string;
+  repeatOnNewPage?: boolean;
+  keepWithGroup?: 'None' | 'Before' | 'After';
+  keepTogether?: boolean;
   children: TablixMemberDto[];
+};
+
+type TablixHeadersDto = {
+  offset: { top: Length; left: Length };
+  columns: TablixHeaderBandDto[];
+  rows: TablixHeaderBandDto[];
+  corner: (ItemDto | null)[][];
+};
+type TablixHeaderBandDto = {
+  size: Length;
+  cells: (ItemDto | null)[];
+  members?: { path: number[]; start: number; span: number }[];
 };
 ```
 
-## Estilo y value objects (compartidos con los comandos)
+## Estilo
 
 ```ts
 type Length = { value: number; unit: 'cm' | 'mm' | 'in' | 'pt' };
 
 type StyleDto = {
-  // mismo bag en item / párrafo / run; el backend solo emite lo aplicable a cada nivel
+  // el mismo bag en item, párrafo y run; el backend solo emite lo que aplica a cada nivel
   fontFamily?: string;
   fontSize?: Length;
   fontWeight?: 'Normal' | 'Bold';
   fontStyle?: 'Normal' | 'Italic';
   textDecoration?: 'None' | 'Underline' | 'LineThrough' | 'Overline';
   color?: string;
-  backgroundColor?: string; // 'Silver', '#F0F0F0'...
+  backgroundColor?: string;
   textAlign?: 'Left' | 'Center' | 'Right' | 'Justify';
   verticalAlign?: 'Top' | 'Middle' | 'Bottom';
+  writingMode?: 'Default' | 'Horizontal' | 'Vertical' | 'Rotate270';
   padding?: { top?: Length; left?: Length; bottom?: Length; right?: Length };
   border?: {
     top?: BorderSideDto;
@@ -806,6 +641,7 @@ type StyleDto = {
     right?: BorderSideDto;
   };
   format?: string;
+  listStyle?: 'None' | 'Bulleted' | 'Numbered';
 };
 type BorderSideDto = {
   style: 'None' | 'Solid' | 'Dashed' | 'Dotted' | 'Double';
@@ -814,21 +650,41 @@ type BorderSideDto = {
 };
 ```
 
-## Reglas de normalización (lo que el backend resuelve al proyectar)
+`StylePatch` (en los comandos) tiene la misma forma, con `null` para quitar un valor.
 
-| En el XML                                                   | En la proyección                                                                                                           |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `"18.738cm"`                                                | `{ value: 18.738, unit: 'cm' }`                                                                                            |
-| `<Border>` genérico + overrides por lado (`<TopBorder>`...) | `border` **resuelto por lado** (el front no piensa en herencia)                                                            |
-| `<Hidden>true</Hidden>` / expresión                         | `boolean` literal o `string` expresión                                                                                     |
-| Estilos en 3 niveles (item/párrafo/run)                     | **el mismo `StyleDto`** en los tres sitios; el backend solo emite lo aplicable                                             |
-| Nodos desconocidos                                          | `UnknownItemDto` con geometría (solo los que están dentro de un `ReportItems`; los elementos opacos no visuales no viajan) |
+## Normalización al proyectar
 
-## Lo que deliberadamente NO viaja (vive solo en el dominio)
+| En el XML                                       | En la proyección                                                                             |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `"18.738cm"`                                    | `{ value: 18.738, unit: 'cm' }`                                                              |
+| `<Border>` genérico + `<TopBorder>`… por lado   | `border` **resuelto por lado** (el front no calcula herencia)                                |
+| `<Hidden>true</Hidden>` o una expresión         | `boolean` o `string`                                                                         |
+| Estilos en tres niveles (item, párrafo, run)    | el mismo `StyleDto` en los tres                                                              |
+| Report item desconocido dentro de `ReportItems` | `UnknownItemDto` con su geometría                                                            |
+| Página o márgenes que faltan                    | valores por defecto: A4 (21 × 29,7 cm), márgenes de 2,5 cm arriba/abajo y 1,9 cm a los lados |
 
-Comentarios XML, orden de atributos, whitespace, `rd:DefaultName`, el árbol XML crudo, nodos no visuales. Todo eso se conserva en el DOM del backend y se re-emite al guardar.
+## Lo que no viaja
 
-## Para el código
+Comentarios XML, orden de atributos, whitespace, `rd:DefaultName`, el árbol XML crudo y los nodos no visuales. Todo eso se queda en el árbol del backend y se escribe tal cual al guardar.
 
-- Cada tipo tiene su schema zod en `packages/contracts`; los tipos TS se infieren con `z.infer`.
-- Con este esquema, el frontend puede empezar con **fixtures JSON de ejemplo** (generados del corpus real) sin esperar al backend.
+# Calidad y pruebas
+
+| Dónde                            | Qué                                                                                       |
+| -------------------------------- | ----------------------------------------------------------------------------------------- |
+| `apps/back/test/golden`          | round-trip byte a byte del corpus real                                                    |
+| `apps/back/test/domain`          | comandos, índice y lint (`domain/lint`)                                                   |
+| `apps/back/test/…`               | aplicación, infraestructura, presentación, proyección, esquema, MCP, seguridad            |
+| `apps/front/src/**/*.spec.ts(x)` | funciones de `lib/`, hooks y componentes                                                  |
+| `apps/back/e2e`                  | Playwright contra Electron: lienzo, tablix, pestañas, ciclo de vida de ficheros, formato… |
+| `stryker/`                       | mutation testing de back, front e i18n (`pnpm test:mutation`)                             |
+
+En dev y en el build `--mode e2e`, el renderer expone ganchos para scripts (`__rdlcSelection`, `__rdlcCell`, `__rdlcMenuHit`, `__rdlcResizeHandle`, `__rdlcStage`, `__rdlcProjection`); ver el README (modo QA).
+
+# Puntos débiles conocidos
+
+Están descritos, con su plan, en [docs/refactor/0001-plan-de-cambios-2026-11-28.md](./docs/refactor/0001-plan-de-cambios-2026-11-28.md):
+
+- `useItemEditing.ts` (≈1.360 líneas) y `useWorkspace.ts` (≈1.090) concentran casi toda la lógica del front, y `CanvasAreaProps` tiene unas 60 props.
+- `applied.values` viaja como `Record<string, unknown>` y el front lo convierte con un cast.
+- El journal de undo se borra a mano (`commands.drop`) en cada sitio que cierra una sesión.
+- Añadir un tipo de report item nuevo toca muchos `switch` repartidos, sin un registro central.
