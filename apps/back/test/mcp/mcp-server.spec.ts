@@ -490,6 +490,65 @@ describe('servidor MCP rdlc', () => {
     expect((await call('rdlc_list_commands', { names: ['nope'] })).isError).toBe(true);
   });
 
+  it('moveItems, duplicateItems y deleteItems actúan una vez sobre lo anidado', async () => {
+    const { sessionId } = await createBlank();
+    const box = (value: number) => ({ value, unit: 'cm' });
+    await call('rdlc_apply_commands', {
+      sessionId,
+      commands: [
+        {
+          cmd: 'insertItem',
+          scope: { kind: 'body' },
+          index: 0,
+          item: {
+            kind: 'rectangle',
+            name: 'Box',
+            top: box(0),
+            left: box(1),
+            width: box(8),
+            height: box(1),
+          },
+        },
+        {
+          cmd: 'insertItem',
+          scope: { kind: 'rectangle', id: 'Box' },
+          index: 0,
+          item: {
+            kind: 'textbox',
+            name: 'Inner',
+            top: box(0),
+            left: box(0),
+            width: box(2),
+            height: box(0.5),
+            text: 'x',
+          },
+        },
+      ],
+    });
+    const apply = async (command: Record<string, unknown>) => {
+      const reply = await call('rdlc_apply_commands', { sessionId, commands: [command] });
+      expect(reply.isError).toBe(false);
+      return (reply['results'] as { ids?: string[]; applied?: { id: string }[] }[])[0]!;
+    };
+    const itemOf = async (id: string) =>
+      (await call('rdlc_get_item', { sessionId, id }))['item'] as Record<string, unknown>;
+    const ids = ['Inner', 'Box'];
+    const inner = await itemOf('Inner');
+
+    const moved = await apply({ cmd: 'moveItems', ids, dx: box(1), dy: box(0.5) });
+    expect(moved.applied?.map((entry) => entry.id)).toEqual(['Box']);
+    expect(await itemOf('Box')).toMatchObject({ top: box(0.5), left: box(2) });
+    expect(await itemOf('Inner')).toEqual(inner);
+
+    const duplicated = await apply({ cmd: 'duplicateItems', ids });
+    expect(duplicated.ids).toHaveLength(1);
+
+    await apply({ cmd: 'deleteItems', ids });
+    const outline = (await call('rdlc_get_outline', { sessionId }))['text'] as string;
+    expect(outline).not.toContain('"Box"');
+    expect(outline).not.toContain('"Inner"');
+  });
+
   it('rechaza rutas que no son .rdlc/.rdl y no pisa ficheros existentes', async () => {
     expect((await call('rdlc_create', { path: join(tmp, 'x.txt') }))['code']).toBe(
       'E_INVALID_PATH',
