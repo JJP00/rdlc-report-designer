@@ -1,3 +1,4 @@
+import type { ProjectionDto } from '@rdlc-designer/contracts';
 import type { RdlcDocument } from '../../../domain/document/tree/RdlcDocument.js';
 
 export const RDLC_PROJECTION_PORT = Symbol('RdlcProjectionPort');
@@ -10,5 +11,5 @@ export interface RdlcProjectionInput {
 }
 
 export interface RdlcProjectionPort {
-  project(input: RdlcProjectionInput): unknown;
+  project(input: RdlcProjectionInput): ProjectionDto;
 }

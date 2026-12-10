@@ -3,7 +3,7 @@ import { IPC_EVENTS } from '@rdlc-designer/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandService } from '../../src/application/services/CommandService.js';
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
-import { positionedCells, tablixColumns } from '../../src/domain/document/commands/tablixParts.js';
+import { positionedCells, tablixColumns } from '../../src/domain/document/tablix/tablixParts.js';
 import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { cleanupTempDirs, makeService, writeFixture } from './test-utils.js';
 

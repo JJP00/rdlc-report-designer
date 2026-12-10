@@ -1,6 +1,5 @@
 import type {
   BorderSide,
-  BorderSides,
   BorderSidesPatch,
   RdlcCommand,
   StyleDto,
@@ -8,28 +7,13 @@ import type {
 } from '@rdlc-designer/contracts';
 import { left, right, type Either } from '../../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../../shared/domainError.js';
-import { childOrCreate, insertCanonical, readLength, writeLength } from '../geometry/geometry.js';
-import { formatLength, parseLength, type Length } from '../style/Length.js';
+import { childOrCreate, insertCanonical, writeLength } from '../geometry/geometry.js';
+import { formatLength, type Length } from '../style/Length.js';
+import { BORDER_SIDES, PADDING_SIDES, readStyle } from '../style/readStyle.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
 
 export type SetStyleCommand = Extract<RdlcCommand, { cmd: 'setStyle' }>;
-
-const PADDING_SIDES = [
-  { key: 'top', tag: 'PaddingTop' },
-  { key: 'left', tag: 'PaddingLeft' },
-  { key: 'bottom', tag: 'PaddingBottom' },
-  { key: 'right', tag: 'PaddingRight' },
-] as const;
-
-const BORDER_SIDES = [
-  { key: 'top', tag: 'TopBorder' },
-  { key: 'left', tag: 'LeftBorder' },
-  { key: 'bottom', tag: 'BottomBorder' },
-  { key: 'right', tag: 'RightBorder' },
-] as const;
-
-const BORDER_STYLES = new Set(['None', 'Solid', 'Dashed', 'Dotted', 'Double']);
 
 const SIMPLE_TAGS: Record<string, string> = {
   fontFamily: 'FontFamily',
@@ -103,7 +87,7 @@ export function applyStyleToNode(
     synced || listStyle !== undefined || format !== undefined || textAlign !== undefined;
 
   return right({
-    applied: [{ id: command.id, values: style ? { style: readStyle(style) } : {} }],
+    applied: [{ id: command.id, values: style ? { style: readStyle(style) ?? {} } : {} }],
     ...(needsSnapshot ? { snapshotOut: true } : {}),
   });
 }
@@ -350,57 +334,3 @@ function writeTextAlign(item: RdlcNode, value: NonNullable<StyleDto['textAlign']
   if (value === null) removeTag(itemStyle, 'TextAlign');
   else writeTag(itemStyle, 'TextAlign', value);
 }
-
-export function readStyle(style: RdlcNode): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-
-  for (const [key, tag] of Object.entries(SIMPLE_TAGS)) {
-    const text = style.child(tag)?.text();
-    if (text !== undefined) result[key] = text;
-  }
-
-  const fontSize = readLength(style, 'FontSize');
-  if (fontSize) result.fontSize = fontSize;
-
-  const padding: Record<string, unknown> = {};
-  for (const side of PADDING_SIDES) {
-    const length = readLength(style, side.tag);
-    if (length) padding[side.key] = length;
-  }
-  if (Object.keys(padding).length > 0) result.padding = padding;
-
-  const border = readBorder(style);
-  if (border) result.border = border;
-
-  return result;
-}
-
-export function readBorder(style: RdlcNode): BorderSides | undefined {
-  const generic = style.child('Border');
-  const border: BorderSides = {};
-  let any = false;
-
-  for (const side of BORDER_SIDES) {
-    const node = style.child(side.tag);
-    if (!node && !generic) continue;
-
-    const styleValue = node?.child('Style')?.text() ?? generic?.child('Style')?.text();
-    const color = node?.child('Color')?.text() ?? generic?.child('Color')?.text();
-    const width = parseLength(node?.child('Width')?.text() ?? generic?.child('Width')?.text());
-    const resolvedStyle =
-      styleValue !== undefined && BORDER_STYLES.has(styleValue) ? styleValue : undefined;
-    if (resolvedStyle === undefined && color === undefined && width === undefined) continue;
-
-    border[side.key] = {
-      style: (resolvedStyle as BorderSide['style'] | undefined) ?? 'None',
-      ...(color !== undefined ? { color } : {}),
-      ...(width !== undefined ? { width } : {}),
-    };
-    any = true;
-  }
-
-  return any ? border : undefined;
-}
-
-export const formatStyleLength = formatLength;
-export const parseStyleLength = parseLength;

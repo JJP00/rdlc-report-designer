@@ -556,7 +556,7 @@ export class SessionService implements ISessionService {
       filePath: session.filePath,
       document: session.document,
       version: session.version,
-    }) as ProjectionDto;
+    });
   }
 
   private serializeValidated(

@@ -5,7 +5,12 @@ import { readLength, writeLength } from '../geometry/geometry.js';
 import { formatLength, fromCm, toCm, type Length } from '../style/Length.js';
 import type { RdlcNode } from '../tree/RdlcNode.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
-import { positionedCells, tablixColumns, tablixHierarchy, tablixRows } from './tablixParts.js';
+import {
+  positionedCells,
+  tablixColumns,
+  tablixHierarchy,
+  tablixRows,
+} from '../tablix/tablixParts.js';
 
 export type ResizeColumnCommand = Extract<RdlcCommand, { cmd: 'resizeColumn' }>;
 export type ResizeRowCommand = Extract<RdlcCommand, { cmd: 'resizeRow' }>;

@@ -12,7 +12,7 @@ import {
   tablixHierarchy,
   tablixRows,
   usesSlotCells,
-} from './tablixParts.js';
+} from '../tablix/tablixParts.js';
 
 export function resolveScope(ctx: CommandContext, scope: ScopeRef): RdlcNode | undefined {
   switch (scope.kind) {

@@ -14,7 +14,7 @@ import {
   tablixColumns,
   tablixRows,
   usesSlotCells,
-} from '../../src/domain/document/commands/tablixParts.js';
+} from '../../src/domain/document/tablix/tablixParts.js';
 import { DocumentIndex } from '../../src/domain/document/index/DocumentIndex.js';
 import type { RdlcNode } from '../../src/domain/document/tree/RdlcNode.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';

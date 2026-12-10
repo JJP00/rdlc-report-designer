@@ -10,6 +10,10 @@ describe('parseLength', () => {
     ['-0.5cm', -0.5, 'cm'],
     [' 3cm\n', 3, 'cm'],
     ['3', 3, 'cm'],
+    ['.5cm', 0.5, 'cm'],
+    ['-.5in', -0.5, 'in'],
+    ['2pc', 24, 'pt'],
+    ['-1in', -1, 'in'],
   ])('%j', (raw, value, unit) => {
     expect(parseLength(raw)).toEqual({ value, unit });
   });

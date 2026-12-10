@@ -5,7 +5,13 @@ import type { RdlcNode } from '../tree/RdlcNode.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
 import { detach, insertAfterTags } from './nodeChanges.js';
 import { findMember } from './memberVisibility.js';
-import { leafAt, memberAt, memberLeafRange, tablixColumns, tablixRows } from './tablixParts.js';
+import {
+  leafAt,
+  memberAt,
+  memberLeafRange,
+  tablixColumns,
+  tablixRows,
+} from '../tablix/tablixParts.js';
 import { findGroupByName } from './scopeNames.js';
 
 export type SetGroupExpressionCommand = Extract<RdlcCommand, { cmd: 'setGroupExpression' }>;

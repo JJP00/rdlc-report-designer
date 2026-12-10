@@ -18,6 +18,12 @@ export function cellSpan(cell: RdlcNode, tag: 'ColSpan' | 'RowSpan'): number {
   return Number.isFinite(value) && value > 0 ? value : 1;
 }
 
+const CELL_METADATA = ['ColSpan', 'RowSpan', 'Height'];
+
+export function cellContent(contents: RdlcNode | undefined): RdlcNode | undefined {
+  return contents?.children().find((child) => !CELL_METADATA.includes(child.tagName));
+}
+
 export interface PositionedCell {
   cell: RdlcNode;
   index: number;
@@ -93,7 +99,7 @@ export function cellStartColumns(row: RdlcNode): number[] {
   return positionedCells(row).map((entry) => entry.col);
 }
 
-function memberChildren(container: RdlcNode): RdlcNode[] {
+export function memberChildren(container: RdlcNode): RdlcNode[] {
   return container.children('TablixMember');
 }
 

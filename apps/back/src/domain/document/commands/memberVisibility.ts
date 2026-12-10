@@ -5,7 +5,7 @@ import type { RdlcNode } from '../tree/RdlcNode.js';
 import type { CommandContext, CommandOutcome } from './CommandContext.js';
 import { insertAfterTags } from './nodeChanges.js';
 import { clearHidden, visibilityValue, writeHidden } from './setVisibility.js';
-import { memberAt, tablixHierarchy } from './tablixParts.js';
+import { memberAt, tablixHierarchy } from '../tablix/tablixParts.js';
 
 export type SetMemberVisibilityCommand = Extract<RdlcCommand, { cmd: 'setMemberVisibility' }>;
 export type SetMemberToggleItemCommand = Extract<RdlcCommand, { cmd: 'setMemberToggleItem' }>;

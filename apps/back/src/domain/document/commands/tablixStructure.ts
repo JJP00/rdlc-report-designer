@@ -19,7 +19,7 @@ import {
   usesSlotCells,
   type MemberRef,
   type PositionedCell,
-} from './tablixParts.js';
+} from '../tablix/tablixParts.js';
 
 export type AddRowCommand = Extract<RdlcCommand, { cmd: 'addRow' }>;
 export type DeleteRowCommand = Extract<RdlcCommand, { cmd: 'deleteRow' }>;

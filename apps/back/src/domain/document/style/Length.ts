@@ -1,6 +1,6 @@
 import type { Length as LengthDto, LengthUnit } from '@rdlc-designer/contracts';
 
-const LENGTH_RE = /^(-?\d+(?:\.\d+)?)(cm|mm|in|pt)?$/;
+const LENGTH_RE = /^(-?(?:\d+(?:\.\d+)?|\.\d+))(cm|mm|in|pt|pc)?$/;
 
 const CM_PER_UNIT: Record<LengthUnit, number> = {
   cm: 1,
@@ -15,9 +15,10 @@ export function parseLength(raw: string | undefined): Length | undefined {
   if (raw === undefined) return undefined;
   const match = LENGTH_RE.exec(raw.trim());
   if (!match) return undefined;
-  const value = Number(match[1]);
+  const picas = match[2] === 'pc';
+  const value = Number(match[1]) * (picas ? 12 : 1);
   if (!Number.isFinite(value)) return undefined;
-  return { value, unit: (match[2] as LengthUnit | undefined) ?? 'cm' };
+  return { value, unit: picas ? 'pt' : ((match[2] as LengthUnit | undefined) ?? 'cm') };
 }
 
 export function formatLength(length: Length): string {

@@ -13,7 +13,7 @@ import {
   tablixRows,
   usesSlotCells,
   type PositionedCell,
-} from './tablixParts.js';
+} from '../tablix/tablixParts.js';
 
 export interface CellClipboardEntry {
   dRow: number;

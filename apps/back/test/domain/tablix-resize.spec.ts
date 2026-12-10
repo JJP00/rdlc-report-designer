@@ -10,7 +10,7 @@ import {
   memberLeafRange,
   positionedCells,
   tablixRows,
-} from '../../src/domain/document/commands/tablixParts.js';
+} from '../../src/domain/document/tablix/tablixParts.js';
 import { TrueFormatProjectionAdapter } from '../../src/infrastructure/rdlc/TrueFormatProjectionAdapter.js';
 import { TrueFormatXmlAdapter } from '../../src/infrastructure/rdlc/TrueFormatXmlAdapter.js';
 import { LibXml2SchemaValidatorAdapter } from '../../src/infrastructure/validation/LibXml2SchemaValidatorAdapter.js';
