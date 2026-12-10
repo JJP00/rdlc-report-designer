@@ -1,0 +1,4214 @@
+{
+  "sessionId": "corpus",
+  "version": 1,
+  "reportName": "BTCQualityControl",
+  "meta": {
+    "code": {
+      "text": "Public Function BlankZero(ByVal Value As Decimal)\r\n    if Value = 0 then\r\n        Return \"\"\r\n    end if\r\n    Return Value\r\nEnd Function\r\n\r\nPublic Function BlankPos(ByVal Value As Decimal)\r\n    if Value > 0 then\r\n        Return \"\"\r\n    end if\r\n    Return Value\r\nEnd Function\r\n\r\nPublic Function BlankZeroAndPos(ByVal Value As Decimal)\r\n    if Value >= 0 then\r\n        Return \"\"\r\n    end if\r\n    Return Value\r\nEnd Function\r\n\r\nPublic Function BlankNeg(ByVal Value As Decimal)\r\n    if Value < 0 then\r\n        Return \"\"\r\n    end if\r\n    Return Value\r\nEnd Function\r\n\r\nPublic Function BlankNegAndZero(ByVal Value As Decimal)\r\n    if Value <= 0 then\r\n        Return \"\"\r\n    end if\r\n    Return Value\r\nEnd Function\r\n",
+      "functions": [
+        {
+          "name": "BlankZero",
+          "parameters": [
+            "Value"
+          ]
+        },
+        {
+          "name": "BlankPos",
+          "parameters": [
+            "Value"
+          ]
+        },
+        {
+          "name": "BlankZeroAndPos",
+          "parameters": [
+            "Value"
+          ]
+        },
+        {
+          "name": "BlankNeg",
+          "parameters": [
+            "Value"
+          ]
+        },
+        {
+          "name": "BlankNegAndZero",
+          "parameters": [
+            "Value"
+          ]
+        }
+      ]
+    },
+    "fields": [
+      {
+        "name": "BTCAssessedByLbl"
+      },
+      {
+        "name": "BTCAssessementTeamLbl"
+      },
+      {
+        "name": "BTCAssigned_To"
+      },
+      {
+        "name": "BTCCheckNoLbl"
+      },
+      {
+        "name": "BTCCommentsLbl"
+      },
+      {
+        "name": "BTCCompanyLogo"
+      },
+      {
+        "name": "BTCCreate_Date"
+      },
+      {
+        "name": "BTCCreationDateLbl"
+      },
+      {
+        "name": "BTCDocument_No_"
+      },
+      {
+        "name": "BTCDocument_Type"
+      },
+      {
+        "name": "BTCDocumentTypeLbl"
+      },
+      {
+        "name": "BTCGGN"
+      },
+      {
+        "name": "BTCGGNLbl"
+      },
+      {
+        "name": "BTCItem_Description"
+      },
+      {
+        "name": "BTCItemNoLbL"
+      },
+      {
+        "name": "BTCLocation_Code"
+      },
+      {
+        "name": "BTCLocationLbl"
+      },
+      {
+        "name": "BTCLot_No_"
+      },
+      {
+        "name": "BTCLotNoLbl"
+      },
+      {
+        "name": "BTCNo_"
+      },
+      {
+        "name": "BTCOrigin"
+      },
+      {
+        "name": "BTCOriginLbl"
+      },
+      {
+        "name": "BTCOverallScoreLbl"
+      },
+      {
+        "name": "BTCPageLbl"
+      },
+      {
+        "name": "BTCPlanLbl"
+      },
+      {
+        "name": "BTCDocumentNoLbl"
+      },
+      {
+        "name": "BTCQC_Plan_Code"
+      },
+      {
+        "name": "BTCQC_Score"
+      },
+      {
+        "name": "BTCQC_Team"
+      },
+      {
+        "name": "BTCQuestionLbl"
+      },
+      {
+        "name": "BTCReportTitleLbl"
+      },
+      {
+        "name": "BTCResponseLbl"
+      },
+      {
+        "name": "BTCUoMLbl"
+      },
+      {
+        "name": "BTCVendorLbl"
+      },
+      {
+        "name": "BTCVendorNoLbl"
+      },
+      {
+        "name": "BTCVendor_No_"
+      },
+      {
+        "name": "BTCVendorName"
+      },
+      {
+        "name": "BTCLine_No_"
+      },
+      {
+        "name": "BTCLineNo"
+      },
+      {
+        "name": "BTCLineNoFormat"
+      },
+      {
+        "name": "BTCQC_Answer"
+      },
+      {
+        "name": "BTCQC_Question_Code"
+      },
+      {
+        "name": "BTCQC_Question_Description"
+      },
+      {
+        "name": "BTCQC_Unit_of_Measure"
+      },
+      {
+        "name": "BTCEntry_No_"
+      },
+      {
+        "name": "BTCHasImage"
+      },
+      {
+        "name": "BTCImage"
+      }
+    ],
+    "parameters": [],
+    "embeddedImages": []
+  },
+  "page": {
+    "width": {
+      "value": 21,
+      "unit": "cm"
+    },
+    "height": {
+      "value": 29.7,
+      "unit": "cm"
+    },
+    "margins": {
+      "top": {
+        "value": 1,
+        "unit": "cm"
+      },
+      "bottom": {
+        "value": 1,
+        "unit": "cm"
+      },
+      "left": {
+        "value": 1,
+        "unit": "cm"
+      },
+      "right": {
+        "value": 1,
+        "unit": "cm"
+      }
+    },
+    "header": {
+      "width": {
+        "value": 19,
+        "unit": "cm"
+      },
+      "height": {
+        "value": 3,
+        "unit": "cm"
+      },
+      "items": [
+        {
+          "id": "Image1",
+          "top": {
+            "value": 0,
+            "unit": "cm"
+          },
+          "left": {
+            "value": 10.72667,
+            "unit": "cm"
+          },
+          "width": {
+            "value": 8.27333,
+            "unit": "cm"
+          },
+          "height": {
+            "value": 2.55833,
+            "unit": "cm"
+          },
+          "style": {
+            "border": {
+              "top": {
+                "style": "None"
+              },
+              "left": {
+                "style": "None"
+              },
+              "bottom": {
+                "style": "None"
+              },
+              "right": {
+                "style": "None"
+              }
+            }
+          },
+          "kind": "image",
+          "source": "Database",
+          "value": "=First(Fields!BTCCompanyLogo.Value, \"DataSet_Result\")",
+          "mimeType": "image/png",
+          "sizing": "FitProportional"
+        },
+        {
+          "id": "Textbox1",
+          "top": {
+            "value": 0,
+            "unit": "cm"
+          },
+          "left": {
+            "value": 0.7112,
+            "unit": "cm"
+          },
+          "width": {
+            "value": 9.1675,
+            "unit": "cm"
+          },
+          "height": {
+            "value": 1.15563,
+            "unit": "cm"
+          },
+          "zIndex": 1,
+          "style": {
+            "verticalAlign": "Top",
+            "padding": {
+              "top": {
+                "value": 2,
+                "unit": "pt"
+              },
+              "left": {
+                "value": 2,
+                "unit": "pt"
+              },
+              "bottom": {
+                "value": 2,
+                "unit": "pt"
+              },
+              "right": {
+                "value": 2,
+                "unit": "pt"
+              }
+            },
+            "border": {
+              "top": {
+                "style": "None"
+              },
+              "left": {
+                "style": "None"
+              },
+              "bottom": {
+                "style": "None"
+              },
+              "right": {
+                "style": "None"
+              }
+            }
+          },
+          "kind": "textbox",
+          "paragraphs": [
+            {
+              "style": {
+                "textAlign": "Left"
+              },
+              "runs": [
+                {
+                  "value": "=Fields!BTCReportTitleLbl.Value",
+                  "style": {
+                    "fontSize": {
+                      "value": 18,
+                      "unit": "pt"
+                    },
+                    "fontWeight": "Bold"
+                  }
+                }
+              ]
+            }
+          ],
+          "canGrow": true,
+          "keepTogether": true
+        },
+        {
+          "id": "Line1",
+          "top": {
+            "value": 2.88933,
+            "unit": "cm"
+          },
+          "left": {
+            "value": 0,
+            "unit": "cm"
+          },
+          "width": {
+            "value": 19,
+            "unit": "cm"
+          },
+          "height": {
+            "value": 0,
+            "unit": "cm"
+          },
+          "zIndex": 2,
+          "style": {
+            "border": {
+              "top": {
+                "style": "Solid",
+                "color": "LimeGreen"
+              },
+              "left": {
+                "style": "Solid",
+                "color": "LimeGreen"
+              },
+              "bottom": {
+                "style": "Solid",
+                "color": "LimeGreen"
+              },
+              "right": {
+                "style": "Solid",
+                "color": "LimeGreen"
+              }
+            }
+          },
+          "kind": "line"
+        }
+      ],
+      "printOnFirstPage": true,
+      "printOnLastPage": true,
+      "present": true
+    },
+    "body": {
+      "width": {
+        "value": 19,
+        "unit": "cm"
+      },
+      "height": {
+        "value": 31.02083,
+        "unit": "cm"
+      },
+      "items": [
+        {
+          "id": "Tablix1",
+          "top": {
+            "value": 0.17639,
+            "unit": "cm"
+          },
+          "left": {
+            "value": 0,
+            "unit": "cm"
+          },
+          "width": {
+            "value": 19,
+            "unit": "cm"
+          },
+          "height": {
+            "value": 30.84444,
+            "unit": "cm"
+          },
+          "style": {
+            "border": {
+              "top": {
+                "style": "None"
+              },
+              "left": {
+                "style": "None"
+              },
+              "bottom": {
+                "style": "None"
+              },
+              "right": {
+                "style": "None"
+              }
+            }
+          },
+          "kind": "tablix",
+          "body": {
+            "columns": [
+              {
+                "value": 19,
+                "unit": "cm"
+              }
+            ],
+            "rows": [
+              {
+                "height": {
+                  "value": 30.84444,
+                  "unit": "cm"
+                },
+                "cells": [
+                  {
+                    "content": {
+                      "id": "Rectangle1",
+                      "top": {
+                        "value": 0,
+                        "unit": "cm"
+                      },
+                      "left": {
+                        "value": 0,
+                        "unit": "cm"
+                      },
+                      "width": {
+                        "value": 19,
+                        "unit": "cm"
+                      },
+                      "height": {
+                        "value": 30.84444,
+                        "unit": "cm"
+                      },
+                      "pageBreak": "Start",
+                      "style": {
+                        "border": {
+                          "top": {
+                            "style": "None"
+                          },
+                          "left": {
+                            "style": "None"
+                          },
+                          "bottom": {
+                            "style": "None"
+                          },
+                          "right": {
+                            "style": "None"
+                          }
+                        }
+                      },
+                      "kind": "rectangle",
+                      "children": [
+                        {
+                          "id": "Tablix2",
+                          "top": {
+                            "value": 0,
+                            "unit": "cm"
+                          },
+                          "left": {
+                            "value": 0.03175,
+                            "unit": "cm"
+                          },
+                          "width": {
+                            "value": 18.93648,
+                            "unit": "cm"
+                          },
+                          "height": {
+                            "value": 4.8,
+                            "unit": "cm"
+                          },
+                          "style": {
+                            "border": {
+                              "top": {
+                                "style": "None"
+                              },
+                              "left": {
+                                "style": "None"
+                              },
+                              "bottom": {
+                                "style": "None"
+                              },
+                              "right": {
+                                "style": "None"
+                              }
+                            }
+                          },
+                          "kind": "tablix",
+                          "body": {
+                            "columns": [
+                              {
+                                "value": 4.73412,
+                                "unit": "cm"
+                              },
+                              {
+                                "value": 4.73412,
+                                "unit": "cm"
+                              },
+                              {
+                                "value": 4.73412,
+                                "unit": "cm"
+                              },
+                              {
+                                "value": 4.73412,
+                                "unit": "cm"
+                              }
+                            ],
+                            "rows": [
+                              {
+                                "height": {
+                                  "value": 0.6,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Textbox8",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCOverallScoreLbl.Value",
+                                              "style": {
+                                                "fontSize": {
+                                                  "value": 12,
+                                                  "unit": "pt"
+                                                },
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox10",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCQC_Score.Value",
+                                              "style": {
+                                                "fontSize": {
+                                                  "value": 12,
+                                                  "unit": "pt"
+                                                },
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox147",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox148",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": ""
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "height": {
+                                  "value": 0.6,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Textbox19",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCCheckNoLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox20",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCNo_.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox27",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCCreationDateLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox28",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCCreate_Date.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "height": {
+                                  "value": 0.6,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Textbox5",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCDocumentTypeLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox13",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCDocument_Type.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox21",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCDocumentNoLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox22",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCDocument_No_.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "height": {
+                                  "value": 0.6,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Textbox30",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCVendorLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox31",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCVendorName.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox17",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCVendorNoLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox25",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCVendor_No_.Value",
+                                              "style": {
+                                                "fontWeight": "Normal"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "height": {
+                                  "value": 0.6,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Textbox9",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCLotNoLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox11",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCLot_No_.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox49",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCItemNoLbL.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox50",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCItem_Description.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "height": {
+                                  "value": 0.6,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Textbox3",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCGGNLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox4",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCGGN.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox53",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCLocationLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox54",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCLocation_Code.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "height": {
+                                  "value": 0.6,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Textbox57",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCOriginLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox58",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCOrigin.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox41",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCPlanLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox42",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCQC_Plan_Code.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "height": {
+                                  "value": 0.6,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Textbox23",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCAssessedByLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox24",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCAssigned_To.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox61",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCAssessementTeamLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox62",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 4.73412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCQC_Team.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "rowHierarchy": [
+                            {
+                              "path": [
+                                0
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                1
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                2
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                3
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                4
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                5
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                6
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                7
+                              ],
+                              "total": "none",
+                              "children": []
+                            }
+                          ],
+                          "columnHierarchy": [
+                            {
+                              "path": [
+                                0
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                1
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                2
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                3
+                              ],
+                              "total": "none",
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "Tablix4",
+                          "top": {
+                            "value": 5.35023,
+                            "unit": "cm"
+                          },
+                          "left": {
+                            "value": 0.03175,
+                            "unit": "cm"
+                          },
+                          "width": {
+                            "value": 18.93648,
+                            "unit": "cm"
+                          },
+                          "height": {
+                            "value": 1.2,
+                            "unit": "cm"
+                          },
+                          "zIndex": 1,
+                          "style": {
+                            "border": {
+                              "top": {
+                                "style": "None"
+                              },
+                              "left": {
+                                "style": "None"
+                              },
+                              "bottom": {
+                                "style": "None"
+                              },
+                              "right": {
+                                "style": "None"
+                              }
+                            }
+                          },
+                          "kind": "tablix",
+                          "body": {
+                            "columns": [
+                              {
+                                "value": 2.48412,
+                                "unit": "cm"
+                              },
+                              {
+                                "value": 6.98412,
+                                "unit": "cm"
+                              },
+                              {
+                                "value": 2.48412,
+                                "unit": "cm"
+                              },
+                              {
+                                "value": 6.98412,
+                                "unit": "cm"
+                              }
+                            ],
+                            "rows": [
+                              {
+                                "height": {
+                                  "value": 0.6,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Textbox71",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 9.46824,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "backgroundColor": "#5ba546",
+                                        "verticalAlign": "Middle",
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "left": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "bottom": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "right": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "style": {
+                                            "textAlign": "Left"
+                                          },
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCQuestionLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold",
+                                                "color": "White"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    },
+                                    "colSpan": 2
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox63",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 2.48412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "backgroundColor": "#5ba546",
+                                        "verticalAlign": "Middle",
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "left": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "bottom": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "right": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCUoMLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold",
+                                                "color": "White"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox65",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 6.98412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "backgroundColor": "#5ba546",
+                                        "verticalAlign": "Middle",
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "left": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "bottom": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "right": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCResponseLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold",
+                                                "color": "White"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "height": {
+                                  "value": 0.6,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Textbox72",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 9.46824,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "backgroundColor": "=IIF((Fields!BTCLineNo.Value \\ 10000) Mod 2 = 0, \"#eff5e5\", \"White\")",
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "left": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "bottom": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "right": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCQC_Question_Code.Value"
+                                            },
+                                            {
+                                              "value": " - "
+                                            },
+                                            {
+                                              "value": "=Fields!BTCQC_Question_Description.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    },
+                                    "colSpan": 2
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox64",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 2.48412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "backgroundColor": "=IIF((Fields!BTCLineNo.Value \\ 10000) Mod 2 = 0, \"#eff5e5\", \"White\")",
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "left": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "bottom": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "right": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCQC_Unit_of_Measure.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  },
+                                  {
+                                    "content": {
+                                      "id": "Textbox66",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 6.98412,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "backgroundColor": "=IIF((Fields!BTCLineNo.Value \\ 10000) Mod 2 = 0, \"#eff5e5\", \"White\")",
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "left": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "bottom": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          },
+                                          "right": {
+                                            "style": "Solid",
+                                            "color": "#5ba546"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCQC_Answer.Value"
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "rowHierarchy": [
+                            {
+                              "path": [
+                                0
+                              ],
+                              "total": "none",
+                              "children": [],
+                              "keepWithGroup": "After"
+                            },
+                            {
+                              "path": [
+                                1
+                              ],
+                              "total": "none",
+                              "children": [],
+                              "name": "Details1",
+                              "expression": "=Fields!BTCLine_No_.Value"
+                            }
+                          ],
+                          "columnHierarchy": [
+                            {
+                              "path": [
+                                0
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                1
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                2
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                3
+                              ],
+                              "total": "none",
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "Tablix5",
+                          "top": {
+                            "value": 7.07002,
+                            "unit": "cm"
+                          },
+                          "left": {
+                            "value": 0.03175,
+                            "unit": "cm"
+                          },
+                          "width": {
+                            "value": 18.9365,
+                            "unit": "cm"
+                          },
+                          "height": {
+                            "value": 1.2,
+                            "unit": "cm"
+                          },
+                          "zIndex": 2,
+                          "style": {
+                            "border": {
+                              "top": {
+                                "style": "None"
+                              },
+                              "left": {
+                                "style": "None"
+                              },
+                              "bottom": {
+                                "style": "None"
+                              },
+                              "right": {
+                                "style": "None"
+                              }
+                            }
+                          },
+                          "kind": "tablix",
+                          "body": {
+                            "columns": [
+                              {
+                                "value": 18.9365,
+                                "unit": "cm"
+                              }
+                            ],
+                            "rows": [
+                              {
+                                "height": {
+                                  "value": 0.6,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Textbox73",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 18.9365,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCCommentsLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "height": {
+                                  "value": 0.6,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Textbox74",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 18.9365,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": ""
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "rowHierarchy": [
+                            {
+                              "path": [
+                                0
+                              ],
+                              "total": "none",
+                              "children": []
+                            },
+                            {
+                              "path": [
+                                1
+                              ],
+                              "total": "none",
+                              "children": []
+                            }
+                          ],
+                          "columnHierarchy": [
+                            {
+                              "path": [
+                                0
+                              ],
+                              "total": "none",
+                              "children": []
+                            }
+                          ]
+                        },
+                        {
+                          "id": "Tablix3",
+                          "top": {
+                            "value": 8.74444,
+                            "unit": "cm"
+                          },
+                          "left": {
+                            "value": 0.03175,
+                            "unit": "cm"
+                          },
+                          "width": {
+                            "value": 18.93648,
+                            "unit": "cm"
+                          },
+                          "height": {
+                            "value": 22.1,
+                            "unit": "cm"
+                          },
+                          "zIndex": 3,
+                          "style": {
+                            "border": {
+                              "top": {
+                                "style": "None"
+                              },
+                              "left": {
+                                "style": "None"
+                              },
+                              "bottom": {
+                                "style": "None"
+                              },
+                              "right": {
+                                "style": "None"
+                              }
+                            }
+                          },
+                          "kind": "tablix",
+                          "body": {
+                            "columns": [
+                              {
+                                "value": 18.93648,
+                                "unit": "cm"
+                              }
+                            ],
+                            "rows": [
+                              {
+                                "height": {
+                                  "value": 0.6,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Textbox80",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 18.93648,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 0.6,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "top": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "left": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "bottom": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          },
+                                          "right": {
+                                            "value": 2,
+                                            "unit": "pt"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "left": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "bottom": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          },
+                                          "right": {
+                                            "style": "None",
+                                            "color": "LightGrey"
+                                          }
+                                        }
+                                      },
+                                      "kind": "textbox",
+                                      "paragraphs": [
+                                        {
+                                          "runs": [
+                                            {
+                                              "value": "=Fields!BTCCheckNoLbl.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            },
+                                            {
+                                              "value": " ",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            },
+                                            {
+                                              "value": "=Fields!BTCNo_.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            },
+                                            {
+                                              "value": " ",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            },
+                                            {
+                                              "value": "=Fields!BTCQC_Question_Description.Value",
+                                              "style": {
+                                                "fontWeight": "Bold"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ],
+                                      "canGrow": true,
+                                      "keepTogether": true
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "height": {
+                                  "value": 21.5,
+                                  "unit": "cm"
+                                },
+                                "cells": [
+                                  {
+                                    "content": {
+                                      "id": "Image2",
+                                      "top": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "left": {
+                                        "value": 0,
+                                        "unit": "cm"
+                                      },
+                                      "width": {
+                                        "value": 18.93648,
+                                        "unit": "cm"
+                                      },
+                                      "height": {
+                                        "value": 21.5,
+                                        "unit": "cm"
+                                      },
+                                      "style": {
+                                        "padding": {
+                                          "left": {
+                                            "value": 1,
+                                            "unit": "cm"
+                                          }
+                                        },
+                                        "border": {
+                                          "top": {
+                                            "style": "None"
+                                          },
+                                          "left": {
+                                            "style": "None"
+                                          },
+                                          "bottom": {
+                                            "style": "None"
+                                          },
+                                          "right": {
+                                            "style": "None"
+                                          }
+                                        }
+                                      },
+                                      "kind": "image",
+                                      "source": "Database",
+                                      "value": "=Fields!BTCImage.Value",
+                                      "mimeType": "image/png",
+                                      "sizing": "FitProportional"
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "rowHierarchy": [
+                            {
+                              "path": [
+                                0
+                              ],
+                              "total": "none",
+                              "children": [
+                                {
+                                  "path": [
+                                    0,
+                                    0
+                                  ],
+                                  "total": "none",
+                                  "children": []
+                                },
+                                {
+                                  "path": [
+                                    0,
+                                    1
+                                  ],
+                                  "total": "none",
+                                  "children": []
+                                }
+                              ],
+                              "name": "Details2",
+                              "expression": "=Fields!BTCEntry_No_.Value",
+                              "hidden": "=Fields!BTCHasImage.Value <> 1",
+                              "pageBreaks": [
+                                "Between",
+                                "Start"
+                              ]
+                            }
+                          ],
+                          "columnHierarchy": [
+                            {
+                              "path": [
+                                0
+                              ],
+                              "total": "none",
+                              "children": []
+                            }
+                          ]
+                        }
+                      ],
+                      "keepTogether": true
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "rowHierarchy": [
+            {
+              "path": [
+                0
+              ],
+              "total": "none",
+              "children": [],
+              "name": "Details",
+              "expression": "=Fields!BTCNo_.Value"
+            }
+          ],
+          "columnHierarchy": [
+            {
+              "path": [
+                0
+              ],
+              "total": "none",
+              "children": []
+            }
+          ]
+        }
+      ],
+      "present": true
+    },
+    "footer": {
+      "width": {
+        "value": 19,
+        "unit": "cm"
+      },
+      "height": {
+        "value": 0.6,
+        "unit": "cm"
+      },
+      "items": [
+        {
+          "id": "Textbox2",
+          "top": {
+            "value": 0,
+            "unit": "cm"
+          },
+          "left": {
+            "value": 14.23411,
+            "unit": "cm"
+          },
+          "width": {
+            "value": 4.76589,
+            "unit": "cm"
+          },
+          "height": {
+            "value": 0.6,
+            "unit": "cm"
+          },
+          "style": {
+            "verticalAlign": "Middle",
+            "padding": {
+              "top": {
+                "value": 2,
+                "unit": "pt"
+              },
+              "left": {
+                "value": 2,
+                "unit": "pt"
+              },
+              "bottom": {
+                "value": 2,
+                "unit": "pt"
+              },
+              "right": {
+                "value": 2,
+                "unit": "pt"
+              }
+            },
+            "border": {
+              "top": {
+                "style": "None"
+              },
+              "left": {
+                "style": "None"
+              },
+              "bottom": {
+                "style": "None"
+              },
+              "right": {
+                "style": "None"
+              }
+            }
+          },
+          "kind": "textbox",
+          "paragraphs": [
+            {
+              "style": {
+                "textAlign": "Right"
+              },
+              "runs": [
+                {
+                  "value": "=Replace(Replace(Fields!BTCPageLbl.Value, \"%1\", Globals!PageNumber), \"%2\", Globals!TotalPages)",
+                  "style": {
+                    "format": "d"
+                  }
+                }
+              ]
+            }
+          ],
+          "canGrow": true,
+          "keepTogether": true
+        }
+      ],
+      "printOnFirstPage": true,
+      "printOnLastPage": true,
+      "present": true
+    }
+  }
+}

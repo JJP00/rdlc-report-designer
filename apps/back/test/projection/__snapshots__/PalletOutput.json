@@ -1,0 +1,949 @@
+{
+  "sessionId": "corpus",
+  "version": 1,
+  "reportName": "PalletOutput",
+  "meta": {
+    "code": {
+      "text": "Public Function BlankZero(ByVal Value As Decimal)\r\n    if Value = 0 then\r\n        Return \"\"\r\n    end if\r\n    Return Value\r\nEnd Function\r\n\r\nPublic Function BlankPos(ByVal Value As Decimal)\r\n    if Value > 0 then\r\n        Return \"\"\r\n    end if\r\n    Return Value\r\nEnd Function\r\n\r\nPublic Function BlankZeroAndPos(ByVal Value As Decimal)\r\n    if Value >= 0 then\r\n        Return \"\"\r\n    end if\r\n    Return Value\r\nEnd Function\r\n\r\nPublic Function BlankNeg(ByVal Value As Decimal)\r\n    if Value < 0 then\r\n        Return \"\"\r\n    end if\r\n    Return Value\r\nEnd Function\r\n\r\nPublic Function BlankNegAndZero(ByVal Value As Decimal)\r\n    if Value <= 0 then\r\n        Return \"\"\r\n    end if\r\n    Return Value\r\nEnd Function\r\n",
+      "functions": [
+        {
+          "name": "BlankZero",
+          "parameters": [
+            "Value"
+          ]
+        },
+        {
+          "name": "BlankPos",
+          "parameters": [
+            "Value"
+          ]
+        },
+        {
+          "name": "BlankZeroAndPos",
+          "parameters": [
+            "Value"
+          ]
+        },
+        {
+          "name": "BlankNeg",
+          "parameters": [
+            "Value"
+          ]
+        },
+        {
+          "name": "BlankNegAndZero",
+          "parameters": [
+            "Value"
+          ]
+        }
+      ]
+    },
+    "fields": [
+      {
+        "name": "GTIN_Lbl"
+      },
+      {
+        "name": "LotNo_Lbl"
+      },
+      {
+        "name": "PalletNo_Lbl"
+      },
+      {
+        "name": "Quantity_Lbl"
+      },
+      {
+        "name": "Lot_No"
+      },
+      {
+        "name": "Package_No"
+      },
+      {
+        "name": "BarcodeText1"
+      },
+      {
+        "name": "BarcodeText2"
+      },
+      {
+        "name": "GTIN"
+      },
+      {
+        "name": "Item_Description"
+      },
+      {
+        "name": "Item_No"
+      },
+      {
+        "name": "Qty"
+      },
+      {
+        "name": "QtyFormat"
+      },
+      {
+        "name": "UnformattedBarcodeText1"
+      },
+      {
+        "name": "UnformattedBarcodeText2"
+      }
+    ],
+    "parameters": [],
+    "embeddedImages": []
+  },
+  "page": {
+    "width": {
+      "value": 21,
+      "unit": "cm"
+    },
+    "height": {
+      "value": 29.7,
+      "unit": "cm"
+    },
+    "margins": {
+      "top": {
+        "value": 2.5,
+        "unit": "cm"
+      },
+      "bottom": {
+        "value": 2.5,
+        "unit": "cm"
+      },
+      "left": {
+        "value": 1.9,
+        "unit": "cm"
+      },
+      "right": {
+        "value": 1.9,
+        "unit": "cm"
+      }
+    },
+    "header": {
+      "width": {
+        "value": 21.59,
+        "unit": "cm"
+      },
+      "height": {
+        "value": 0,
+        "unit": "cm"
+      },
+      "items": [],
+      "present": false
+    },
+    "body": {
+      "width": {
+        "value": 21.59,
+        "unit": "cm"
+      },
+      "height": {
+        "value": 27.94,
+        "unit": "cm"
+      },
+      "items": [
+        {
+          "id": "Tablix4",
+          "top": {
+            "value": 5.04903,
+            "unit": "cm"
+          },
+          "left": {
+            "value": 3.0142,
+            "unit": "cm"
+          },
+          "width": {
+            "value": 15.5616,
+            "unit": "cm"
+          },
+          "height": {
+            "value": 17.84194,
+            "unit": "cm"
+          },
+          "style": {
+            "border": {
+              "top": {
+                "style": "None"
+              },
+              "left": {
+                "style": "None"
+              },
+              "bottom": {
+                "style": "None"
+              },
+              "right": {
+                "style": "None"
+              }
+            }
+          },
+          "kind": "tablix",
+          "body": {
+            "columns": [
+              {
+                "value": 15.5616,
+                "unit": "cm"
+              }
+            ],
+            "rows": [
+              {
+                "height": {
+                  "value": 17.84194,
+                  "unit": "cm"
+                },
+                "cells": [
+                  {
+                    "content": {
+                      "id": "Rectangle1",
+                      "top": {
+                        "value": 0,
+                        "unit": "cm"
+                      },
+                      "left": {
+                        "value": 0,
+                        "unit": "cm"
+                      },
+                      "width": {
+                        "value": 15.5616,
+                        "unit": "cm"
+                      },
+                      "height": {
+                        "value": 17.84194,
+                        "unit": "cm"
+                      },
+                      "style": {
+                        "border": {
+                          "top": {
+                            "style": "None"
+                          },
+                          "left": {
+                            "style": "None"
+                          },
+                          "bottom": {
+                            "style": "None"
+                          },
+                          "right": {
+                            "style": "None"
+                          }
+                        }
+                      },
+                      "kind": "rectangle",
+                      "children": [
+                        {
+                          "id": "Textbox25",
+                          "top": {
+                            "value": 0,
+                            "unit": "cm"
+                          },
+                          "left": {
+                            "value": 0,
+                            "unit": "cm"
+                          },
+                          "width": {
+                            "value": 15.5616,
+                            "unit": "cm"
+                          },
+                          "height": {
+                            "value": 1.31438,
+                            "unit": "cm"
+                          },
+                          "style": {
+                            "verticalAlign": "Middle",
+                            "padding": {
+                              "top": {
+                                "value": 2,
+                                "unit": "pt"
+                              },
+                              "left": {
+                                "value": 2,
+                                "unit": "pt"
+                              },
+                              "bottom": {
+                                "value": 2,
+                                "unit": "pt"
+                              },
+                              "right": {
+                                "value": 2,
+                                "unit": "pt"
+                              }
+                            },
+                            "border": {
+                              "top": {
+                                "style": "Solid",
+                                "width": {
+                                  "value": 1,
+                                  "unit": "pt"
+                                }
+                              },
+                              "left": {
+                                "style": "Solid",
+                                "width": {
+                                  "value": 1,
+                                  "unit": "pt"
+                                }
+                              },
+                              "bottom": {
+                                "style": "Solid",
+                                "width": {
+                                  "value": 1,
+                                  "unit": "pt"
+                                }
+                              },
+                              "right": {
+                                "style": "Solid",
+                                "width": {
+                                  "value": 1,
+                                  "unit": "pt"
+                                }
+                              }
+                            }
+                          },
+                          "kind": "textbox",
+                          "paragraphs": [
+                            {
+                              "style": {
+                                "textAlign": "Center"
+                              },
+                              "runs": [
+                                {
+                                  "value": "("
+                                },
+                                {
+                                  "value": "=Fields!Item_No.Value"
+                                },
+                                {
+                                  "value": ") "
+                                },
+                                {
+                                  "value": "=Fields!Item_Description.Value"
+                                }
+                              ]
+                            }
+                          ],
+                          "canGrow": true,
+                          "keepTogether": true
+                        },
+                        {
+                          "id": "Rectangle2",
+                          "top": {
+                            "value": 1.31438,
+                            "unit": "cm"
+                          },
+                          "left": {
+                            "value": 0,
+                            "unit": "cm"
+                          },
+                          "width": {
+                            "value": 15.5616,
+                            "unit": "cm"
+                          },
+                          "height": {
+                            "value": 2.48708,
+                            "unit": "cm"
+                          },
+                          "zIndex": 1,
+                          "style": {
+                            "border": {
+                              "top": {
+                                "style": "Solid",
+                                "width": {
+                                  "value": 1,
+                                  "unit": "pt"
+                                }
+                              },
+                              "left": {
+                                "style": "Solid",
+                                "width": {
+                                  "value": 1,
+                                  "unit": "pt"
+                                }
+                              },
+                              "bottom": {
+                                "style": "Solid",
+                                "width": {
+                                  "value": 1,
+                                  "unit": "pt"
+                                }
+                              },
+                              "right": {
+                                "style": "Solid",
+                                "width": {
+                                  "value": 1,
+                                  "unit": "pt"
+                                }
+                              }
+                            }
+                          },
+                          "kind": "rectangle",
+                          "children": [
+                            {
+                              "id": "Textbox28",
+                              "top": {
+                                "value": 0.32604,
+                                "unit": "cm"
+                              },
+                              "left": {
+                                "value": 0.3175,
+                                "unit": "cm"
+                              },
+                              "width": {
+                                "value": 6.81833,
+                                "unit": "cm"
+                              },
+                              "height": {
+                                "value": 0.6,
+                                "unit": "cm"
+                              },
+                              "style": {
+                                "padding": {
+                                  "top": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "left": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "bottom": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "right": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  }
+                                },
+                                "border": {
+                                  "top": {
+                                    "style": "None"
+                                  },
+                                  "left": {
+                                    "style": "None"
+                                  },
+                                  "bottom": {
+                                    "style": "None"
+                                  },
+                                  "right": {
+                                    "style": "None"
+                                  }
+                                }
+                              },
+                              "kind": "textbox",
+                              "paragraphs": [
+                                {
+                                  "runs": [
+                                    {
+                                      "value": "=Fields!GTIN_Lbl.Value",
+                                      "style": {
+                                        "fontSize": {
+                                          "value": 12,
+                                          "unit": "pt"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "value": " ",
+                                      "style": {
+                                        "fontSize": {
+                                          "value": 12,
+                                          "unit": "pt"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "value": "=Fields!GTIN.Value",
+                                      "style": {
+                                        "fontSize": {
+                                          "value": 12,
+                                          "unit": "pt"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ],
+                              "canGrow": true,
+                              "keepTogether": true
+                            },
+                            {
+                              "id": "Textbox30",
+                              "top": {
+                                "value": 0.32604,
+                                "unit": "cm"
+                              },
+                              "left": {
+                                "value": 8.6202,
+                                "unit": "cm"
+                              },
+                              "width": {
+                                "value": 6.53709,
+                                "unit": "cm"
+                              },
+                              "height": {
+                                "value": 0.6,
+                                "unit": "cm"
+                              },
+                              "zIndex": 1,
+                              "style": {
+                                "padding": {
+                                  "top": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "left": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "bottom": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "right": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  }
+                                },
+                                "border": {
+                                  "top": {
+                                    "style": "None"
+                                  },
+                                  "left": {
+                                    "style": "None"
+                                  },
+                                  "bottom": {
+                                    "style": "None"
+                                  },
+                                  "right": {
+                                    "style": "None"
+                                  }
+                                }
+                              },
+                              "kind": "textbox",
+                              "paragraphs": [
+                                {
+                                  "style": {
+                                    "textAlign": "Right"
+                                  },
+                                  "runs": [
+                                    {
+                                      "value": "=Fields!LotNo_Lbl.Value",
+                                      "style": {
+                                        "fontSize": {
+                                          "value": 12,
+                                          "unit": "pt"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "value": " ",
+                                      "style": {
+                                        "fontSize": {
+                                          "value": 12,
+                                          "unit": "pt"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "value": "=Fields!Lot_No.Value",
+                                      "style": {
+                                        "fontSize": {
+                                          "value": 12,
+                                          "unit": "pt"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ],
+                              "canGrow": true,
+                              "keepTogether": true
+                            },
+                            {
+                              "id": "Textbox32",
+                              "top": {
+                                "value": 1.60486,
+                                "unit": "cm"
+                              },
+                              "left": {
+                                "value": 0.32411,
+                                "unit": "cm"
+                              },
+                              "width": {
+                                "value": 6.81172,
+                                "unit": "cm"
+                              },
+                              "height": {
+                                "value": 0.6,
+                                "unit": "cm"
+                              },
+                              "zIndex": 2,
+                              "style": {
+                                "padding": {
+                                  "top": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "left": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "bottom": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "right": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  }
+                                },
+                                "border": {
+                                  "top": {
+                                    "style": "None"
+                                  },
+                                  "left": {
+                                    "style": "None"
+                                  },
+                                  "bottom": {
+                                    "style": "None"
+                                  },
+                                  "right": {
+                                    "style": "None"
+                                  }
+                                }
+                              },
+                              "kind": "textbox",
+                              "paragraphs": [
+                                {
+                                  "style": {
+                                    "textAlign": "Left"
+                                  },
+                                  "runs": [
+                                    {
+                                      "value": "=Fields!PalletNo_Lbl.Value",
+                                      "style": {
+                                        "fontSize": {
+                                          "value": 12,
+                                          "unit": "pt"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "value": " ",
+                                      "style": {
+                                        "fontSize": {
+                                          "value": 12,
+                                          "unit": "pt"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "value": "=Fields!Package_No.Value",
+                                      "style": {
+                                        "fontSize": {
+                                          "value": 12,
+                                          "unit": "pt"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ],
+                              "canGrow": true,
+                              "keepTogether": true
+                            }
+                          ],
+                          "keepTogether": true
+                        },
+                        {
+                          "id": "Rectangle3",
+                          "top": {
+                            "value": 3.80146,
+                            "unit": "cm"
+                          },
+                          "left": {
+                            "value": 0,
+                            "unit": "cm"
+                          },
+                          "width": {
+                            "value": 15.5616,
+                            "unit": "cm"
+                          },
+                          "height": {
+                            "value": 14.04048,
+                            "unit": "cm"
+                          },
+                          "zIndex": 2,
+                          "style": {
+                            "border": {
+                              "top": {
+                                "style": "Solid",
+                                "width": {
+                                  "value": 1,
+                                  "unit": "pt"
+                                }
+                              },
+                              "left": {
+                                "style": "Solid",
+                                "width": {
+                                  "value": 1,
+                                  "unit": "pt"
+                                }
+                              },
+                              "bottom": {
+                                "style": "Solid",
+                                "width": {
+                                  "value": 1,
+                                  "unit": "pt"
+                                }
+                              },
+                              "right": {
+                                "style": "Solid",
+                                "width": {
+                                  "value": 1,
+                                  "unit": "pt"
+                                }
+                              }
+                            }
+                          },
+                          "kind": "rectangle",
+                          "children": [
+                            {
+                              "id": "Textbox4",
+                              "top": {
+                                "value": 2.04823,
+                                "unit": "cm"
+                              },
+                              "left": {
+                                "value": 1.905,
+                                "unit": "cm"
+                              },
+                              "width": {
+                                "value": 11.82656,
+                                "unit": "cm"
+                              },
+                              "height": {
+                                "value": 2.88825,
+                                "unit": "cm"
+                              },
+                              "style": {
+                                "padding": {
+                                  "top": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "left": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "bottom": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "right": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  }
+                                },
+                                "border": {
+                                  "top": {
+                                    "style": "None"
+                                  },
+                                  "left": {
+                                    "style": "None"
+                                  },
+                                  "bottom": {
+                                    "style": "None"
+                                  },
+                                  "right": {
+                                    "style": "None"
+                                  }
+                                }
+                              },
+                              "kind": "textbox",
+                              "paragraphs": [
+                                {
+                                  "style": {
+                                    "textAlign": "Center"
+                                  },
+                                  "runs": [
+                                    {
+                                      "value": "=Fields!BarcodeText1.Value",
+                                      "style": {
+                                        "fontFamily": "IDAutomationC128M",
+                                        "fontSize": {
+                                          "value": 28,
+                                          "unit": "pt"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "style": {
+                                    "textAlign": "Center"
+                                  },
+                                  "runs": [
+                                    {
+                                      "value": "=Fields!UnformattedBarcodeText1.Value",
+                                      "style": {
+                                        "fontSize": {
+                                          "value": 12,
+                                          "unit": "pt"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ],
+                              "canGrow": true,
+                              "keepTogether": true
+                            },
+                            {
+                              "id": "Textbox6",
+                              "top": {
+                                "value": 7.54034,
+                                "unit": "cm"
+                              },
+                              "left": {
+                                "value": 1.905,
+                                "unit": "cm"
+                              },
+                              "width": {
+                                "value": 11.82656,
+                                "unit": "cm"
+                              },
+                              "height": {
+                                "value": 2.88825,
+                                "unit": "cm"
+                              },
+                              "zIndex": 1,
+                              "style": {
+                                "padding": {
+                                  "top": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "left": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "bottom": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  },
+                                  "right": {
+                                    "value": 2,
+                                    "unit": "pt"
+                                  }
+                                },
+                                "border": {
+                                  "top": {
+                                    "style": "None"
+                                  },
+                                  "left": {
+                                    "style": "None"
+                                  },
+                                  "bottom": {
+                                    "style": "None"
+                                  },
+                                  "right": {
+                                    "style": "None"
+                                  }
+                                }
+                              },
+                              "kind": "textbox",
+                              "paragraphs": [
+                                {
+                                  "style": {
+                                    "textAlign": "Center"
+                                  },
+                                  "runs": [
+                                    {
+                                      "value": "=Fields!BarcodeText2.Value",
+                                      "style": {
+                                        "fontFamily": "IDAutomationC128M",
+                                        "fontSize": {
+                                          "value": 28,
+                                          "unit": "pt"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "style": {
+                                    "textAlign": "Center"
+                                  },
+                                  "runs": [
+                                    {
+                                      "value": "=Fields!UnformattedBarcodeText2.Value",
+                                      "style": {
+                                        "fontSize": {
+                                          "value": 12,
+                                          "unit": "pt"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ],
+                              "canGrow": true,
+                              "keepTogether": true
+                            }
+                          ],
+                          "keepTogether": true
+                        }
+                      ],
+                      "keepTogether": true
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "rowHierarchy": [
+            {
+              "path": [
+                0
+              ],
+              "total": "none",
+              "children": [
+                {
+                  "path": [
+                    0,
+                    0
+                  ],
+                  "total": "none",
+                  "children": []
+                }
+              ],
+              "name": "LotNo",
+              "expression": "=Fields!Package_No.Value",
+              "sortExpressions": [
+                {
+                  "value": "=Fields!Lot_No.Value"
+                }
+              ]
+            }
+          ],
+          "columnHierarchy": [
+            {
+              "path": [
+                0
+              ],
+              "total": "none",
+              "children": []
+            }
+          ]
+        }
+      ],
+      "present": true
+    },
+    "footer": {
+      "width": {
+        "value": 21.59,
+        "unit": "cm"
+      },
+      "height": {
+        "value": 0,
+        "unit": "cm"
+      },
+      "items": [],
+      "present": false
+    }
+  }
+}
