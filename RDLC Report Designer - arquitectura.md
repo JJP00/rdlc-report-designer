@@ -131,7 +131,7 @@ Guarda un journal por sesión: `{ document, undoStack, redoStack }`. Si el docum
 
 - `execute`: `getEditTarget` → `applyCommand` → apila el `DocumentChange`, vacía el redo → `rebuildIndex` → `touch` (con proyección completa si el comando la pide; ver [Catálogo de comandos](#catálogo-de-comandos)).
 - `undo` / `redo`: `change.undo()` / `change.redo()` → `rebuildIndex` → `touch` con proyección completa → `refreshDirty`.
-- `copy`, `cut` (copia + `batch` de `deleteItem`), `paste`, `copyCells` y `pasteCells` usan el portapapeles de la sesión y los comandos internos `insertClones` / `insertCellClones`.
+- `copy`, `cut` (copia + `deleteItems`), `paste`, `copyCells` y `pasteCells` usan el portapapeles de la sesión y los comandos internos `insertClones` / `insertCellClones`.
 - `drop(sessionId)` borra el journal. **Lo tiene que llamar quien cierra la sesión**: hoy `IpcController` (canal `close`) y tres sitios de `mcp/tools.ts`.
 
 ### `UpdateService`
@@ -394,8 +394,13 @@ type CommandResult =
 | `moveItem`         | `{ id, toScope, toIndex, top?, left? }`: cambia de contenedor u orden                                           | sí    |
 | `duplicateItem`    | `{ id, name? }`: clona el subárbol XML exacto                                                                   | sí    |
 | `batch`            | `{ commands: BatchableCommand[] }`: varios comandos en un paso de undo                                          | sí    |
+| `moveItems`        | `{ ids, dx, dy }`: desplaza varios; omite el contenido de celda                                                 | no    |
+| `deleteItems`      | `{ ids }`                                                                                                       | sí    |
+| `duplicateItems`   | `{ ids }`                                                                                                       | sí    |
 
-`BatchableCommand`: `setLocation`, `setSize`, `setBounds`, `resizeTable`, `setZIndex`, `setName`, `setVisibility`, `setItemOptions`, `setItemPageBreak`, `setStyle`, `setParagraphs`, `deleteItem`, `duplicateItem`.
+`BatchableCommand`: `moveItems`, `deleteItems`, `duplicateItems`, `setLocation`, `setSize`, `setBounds`, `resizeTable`, `setZIndex`, `setName`, `setVisibility`, `setItemOptions`, `setItemPageBreak`, `setStyle`, `setParagraphs`, `deleteItem`, `duplicateItem`.
+
+**Comandos sobre un conjunto.** Una acción sobre la selección usa `moveItems`, `deleteItems`, `duplicateItems`, `copy` o `cut`, nunca un lote de comandos por elemento. El dominio reduce los `ids` a los de más arriba (`selection/selectionRoots.ts`): lo que va dentro de otro elemento listado no se toca por separado. Una operación nueva se añade a la tabla de `commands/itemsCommand.ts` y solo describe qué hacer con cada uno.
 
 `NewItemSpec`: `textbox` (con `text?`), `rectangle`, `line`, `image` o `tablix`, con `name?`, `top`, `left`, `width`, `height` y `style?`.
 
