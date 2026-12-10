@@ -54,6 +54,7 @@ import { applySetVisibility } from './setVisibility.js';
 import { applySetZIndex } from './setZIndex.js';
 import { applySetMemberToggleItem, applySetMemberVisibility } from './memberVisibility.js';
 import { applyBatch } from './batch.js';
+import { applyItemsCommand } from './itemsCommand.js';
 import {
   applyAddColumnGroup,
   applyAddColumnToGroup,
@@ -200,6 +201,10 @@ function dispatch(
       return applyMoveItem(ctx, command);
     case 'batch':
       return applyBatch(ctx, command);
+    case 'moveItems':
+    case 'deleteItems':
+    case 'duplicateItems':
+      return applyItemsCommand(ctx, command);
 
     case 'insertClone':
       return applyInsertClone(ctx, command);

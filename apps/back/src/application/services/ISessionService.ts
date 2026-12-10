@@ -56,7 +56,7 @@ export interface ISessionService {
 
   getEditTarget(sessionId: string): Either<DomainError, EditTarget>;
 
-  copyToClipboard(sessionId: string, ids: string[]): Either<DomainError, void>;
+  copyToClipboard(sessionId: string, ids: string[]): Either<DomainError, string[]>;
   copyCellsToClipboard(
     sessionId: string,
     id: string,

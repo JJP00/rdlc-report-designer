@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { IPC_EVENTS } from '@rdlc-designer/contracts';
 import type { ListedSession, ProjectionDto } from '@rdlc-designer/contracts';
 import { Injectable, Inject } from '@nestjs/common';
+import { selectionRoots } from '../../domain/document/selection/selectionRoots.js';
 import { copyCellContents } from '../../domain/document/commands/pasteCells.js';
 import { DocumentIndex } from '../../domain/document/index/DocumentIndex.js';
 import { lintDocument } from '../../domain/lint/lintDocument.js';
@@ -330,18 +331,19 @@ export class SessionService implements ISessionService {
     return right({ document: session.document, index: session.index });
   }
 
-  copyToClipboard(sessionId: string, ids: string[]): Either<DomainError, void> {
+  copyToClipboard(sessionId: string, ids: string[]): Either<DomainError, string[]> {
     const session = this.sessions.get(sessionId);
     if (!session) return left(UnknownSessionError.create(sessionId));
 
+    const roots = selectionRoots(session.index, ids);
     const nodes: RdlcNode[] = [];
-    for (const id of ids) {
+    for (const id of roots) {
       const node = session.index.get(id);
       if (!node) return left(CommandRejectedError.of('itemMissing', { id }));
       nodes.push(node.clone());
     }
     session.clipboard = { kind: 'items', nodes };
-    return right(undefined);
+    return right(roots);
   }
 
   copyCellsToClipboard(

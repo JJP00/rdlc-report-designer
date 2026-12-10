@@ -20,7 +20,7 @@ const commandOf = (
   commands: BatchableCommand[],
   id: string,
 ): { cmd: string; top: number; left: number; width: number; height: number } => {
-  const command = commands.find((entry) => entry.id === id);
+  const command = commands.find((entry) => 'id' in entry && entry.id === id);
   if (!command || (command.cmd !== 'setBounds' && command.cmd !== 'resizeTable')) {
     throw new Error(`sin setBounds/resizeTable para ${id}`);
   }

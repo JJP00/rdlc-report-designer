@@ -68,6 +68,9 @@ const RESENDS_PROJECTION: Record<DomainCommand['cmd'], boolean> = {
   deleteItem: true,
   moveItem: true,
   batch: true,
+  moveItems: false,
+  deleteItems: true,
+  duplicateItems: true,
   insertClone: true,
   insertClones: true,
   insertCellClones: true,
@@ -102,16 +105,15 @@ export class CommandService implements ICommandService {
   copy(sessionId: string, ids: string[]): Either<DomainError, CommandResult> {
     const copied = this.sessions.copyToClipboard(sessionId, ids);
     if (copied.isLeft()) return left(copied.value);
-    return right({ ok: true, version: this.sessions.versionOf(sessionId) });
+    return right({ ok: true, version: this.sessions.versionOf(sessionId), ids: copied.value });
   }
 
   cut(sessionId: string, ids: string[]): Either<DomainError, CommandResult> {
     const copied = this.sessions.copyToClipboard(sessionId, ids);
     if (copied.isLeft()) return left(copied.value);
-    return this.execute(sessionId, {
-      cmd: 'batch',
-      commands: ids.map((id) => ({ cmd: 'deleteItem' as const, id })),
-    });
+    const deleted = this.execute(sessionId, { cmd: 'deleteItems', ids: copied.value });
+    if (deleted.isLeft()) return left(deleted.value);
+    return right({ ...deleted.value, ids: copied.value });
   }
 
   paste(sessionId: string, scope: ScopeRef, index: number): Either<DomainError, CommandResult> {

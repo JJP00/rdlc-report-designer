@@ -457,7 +457,29 @@ const setMemberOptions = z.object({
   keepTogether: z.boolean().optional(),
 });
 
+const itemIds = z.array(z.string().min(1)).min(1);
+
+const moveItems = z.object({
+  cmd: z.literal('moveItems'),
+  ids: itemIds,
+  dx: lengthSchema,
+  dy: lengthSchema,
+});
+
+const deleteItems = z.object({
+  cmd: z.literal('deleteItems'),
+  ids: itemIds,
+});
+
+const duplicateItems = z.object({
+  cmd: z.literal('duplicateItems'),
+  ids: itemIds,
+});
+
 const batchableCommandSchema = z.discriminatedUnion('cmd', [
+  moveItems,
+  deleteItems,
+  duplicateItems,
   setLocation,
   setSize,
   setBounds,
@@ -480,6 +502,9 @@ const batch = z.object({
 });
 
 export const commandSchema = z.discriminatedUnion('cmd', [
+  moveItems,
+  deleteItems,
+  duplicateItems,
   setLocation,
   setSize,
   setBounds,
