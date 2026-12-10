@@ -199,3 +199,13 @@ test('cortar con todo seleccionado quita la tabla y deshacer la devuelve', async
   await page.keyboard.press('Control+z');
   await expect.poll(positions).toEqual(before);
 });
+
+test('suprimir con todo seleccionado quita la tabla y deshacer la devuelve', async () => {
+  const ids = await bodyIds();
+  const before = await positions();
+  await selectEverything();
+  await page.keyboard.press('Delete');
+  await expect.poll(async () => (await bodyIds()).length).toBe(ids.length - 1);
+  await page.keyboard.press('Control+z');
+  await expect.poll(positions).toEqual(before);
+});
