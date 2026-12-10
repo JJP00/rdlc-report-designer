@@ -5,7 +5,7 @@ import { IPC_CHANNELS } from '@rdlc-designer/contracts';
 import { dialog } from 'electron';
 import { describe, expect, it, vi } from 'vitest';
 import { IpcController } from '../../src/presentation/ipc/IpcController.js';
-import { LocaleRuntime } from '../../src/infrastructure/locale/LocaleRuntime.js';
+import { LocaleRuntime } from '../../src/application/services/LocaleRuntime.js';
 import { right } from '../../src/shared/either.js';
 
 const ipcHandlers = new Map<string, (...args: unknown[]) => unknown>();

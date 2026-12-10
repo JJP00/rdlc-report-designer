@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { IPC_CHANNELS, IPC_EVENTS } from '@rdlc-designer/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { IpcController } from '../../src/presentation/ipc/IpcController.js';
-import { LocaleRuntime } from '../../src/infrastructure/locale/LocaleRuntime.js';
+import { LocaleRuntime } from '../../src/application/services/LocaleRuntime.js';
 import { left, right } from '../../src/shared/either.js';
 import { UnknownSessionError } from '../../src/shared/domainError.js';
 

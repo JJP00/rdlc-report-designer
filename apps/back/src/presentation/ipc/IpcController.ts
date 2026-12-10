@@ -58,7 +58,7 @@ import type { RecentFilesPort } from '../../application/ports/out/RecentFilesPor
 import { RECENT_FILES_PORT } from '../../application/ports/out/RecentFilesPort.js';
 import { left, right, type Either } from '../../shared/either.js';
 import { CommandRejectedError, type DomainError } from '../../shared/domainError.js';
-import { LocaleRuntime } from '../../infrastructure/locale/LocaleRuntime.js';
+import { LocaleRuntime } from '../../application/services/LocaleRuntime.js';
 import { PendingOpenQueue } from './PendingOpenQueue.js';
 import { toIpcError, unexpectedToIpcError } from './ipcErrorMapper.js';
 

@@ -7,7 +7,7 @@ import {
   type Locale,
   type Translator,
 } from '@rdlc-designer/i18n';
-import type { LocalePreferencePort } from '../../application/ports/out/LocalePreferencePort.js';
+import type { LocalePreferencePort } from '../ports/out/LocalePreferencePort.js';
 
 export class LocaleRuntime {
   private saved: string | null = null;

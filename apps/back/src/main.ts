@@ -10,7 +10,7 @@ import { IPC_CHANNELS, IPC_EVENTS, windowCloseConfirmationSchema } from '@rdlc-d
 import { AppModule } from './app.module.js';
 import { UpdateService } from './application/services/UpdateService.js';
 import { ElectronEventBusAdapter } from './infrastructure/events/ElectronEventBusAdapter.js';
-import { LocaleRuntime } from './infrastructure/locale/LocaleRuntime.js';
+import { LocaleRuntime } from './application/services/LocaleRuntime.js';
 import { IpcController } from './presentation/ipc/IpcController.js';
 import { UpdateController } from './presentation/ipc/UpdateController.js';
 import { findRdlcArg } from './lifecycle/reportArgs.js';

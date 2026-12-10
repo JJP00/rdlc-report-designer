@@ -19,7 +19,7 @@ import { BusinessCentralFontsAdapter } from '../infrastructure/fonts/BusinessCen
 import { ChokidarWatcherAdapter } from '../infrastructure/fs/ChokidarWatcherAdapter.js';
 import { NodeFileSystemAdapter } from '../infrastructure/fs/NodeFileSystemAdapter.js';
 import { JsonLocalePreferenceAdapter } from '../infrastructure/locale/JsonLocalePreferenceAdapter.js';
-import { LocaleRuntime } from '../infrastructure/locale/LocaleRuntime.js';
+import { LocaleRuntime } from '../application/services/LocaleRuntime.js';
 import { JsonRecentFilesAdapter } from '../infrastructure/recent/JsonRecentFilesAdapter.js';
 import { ElectronUpdaterAdapter } from '../infrastructure/updates/ElectronUpdaterAdapter.js';
 import { JsonUpdatePreferenceAdapter } from '../infrastructure/updates/JsonUpdatePreferenceAdapter.js';
